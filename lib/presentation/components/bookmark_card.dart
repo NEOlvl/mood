@@ -114,12 +114,14 @@ class BookmarkCard extends StatelessWidget {
                       ),
                       if (onEdit != null)
                         SizedBox(
-                          width: 28,
-                          height: 28,
+                          width: MoodLayoutTokens.minTapTarget,
+                          height: MoodLayoutTokens.minTapTarget,
                           child: IconButton(
+                            key: Key('bookmark-edit-${bookmark.id}'),
                             onPressed: onEdit,
                             tooltip: l10n.editBookmark,
                             padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
                             icon: Icon(
                               LucideIcons.squarePen,
                               size: 16,

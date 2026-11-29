@@ -426,4 +426,132 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bookmarkNotFoundToast => 'Закладка не найдена';
+
+  @override
+  String get continueAction => 'Продолжить';
+
+  @override
+  String continueMetaChapterPage(int chapter, int page) {
+    return 'Глава $chapter, стр. $page';
+  }
+
+  @override
+  String continueMetaChapter(int chapter) {
+    return 'Глава $chapter';
+  }
+
+  @override
+  String get continueMetaStart => 'Начать чтение';
+
+  @override
+  String get bookEmptyToast => 'Эта книга пока пустая';
+
+  @override
+  String get addedToFavoritesToast => 'Добавлено в избранное';
+
+  @override
+  String get removedFromFavoritesToast => 'Убрано из избранного';
+
+  @override
+  String pagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count страницы',
+      many: '$count страниц',
+      few: '$count страницы',
+      one: '$count страница',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String percentValue(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get readingProgressSemantic => 'Прогресс чтения';
+
+  @override
+  String get ratePromptTitle => 'Как вам книга?';
+
+  @override
+  String get ratingTitle1 => 'Не моя история';
+
+  @override
+  String get ratingSubtitle1 => 'Бывает, и это нормально';
+
+  @override
+  String get ratingTitle2 => 'Прошла мимо';
+
+  @override
+  String get ratingSubtitle2 => 'Пролистал и пошёл дальше';
+
+  @override
+  String get ratingTitle3 => 'Приятное знакомство';
+
+  @override
+  String get ratingSubtitle3 => 'Хорошо провёл вечер';
+
+  @override
+  String get ratingTitle4 => 'Тепло на душе';
+
+  @override
+  String get ratingSubtitle4 => 'Хочется рассказать друзьям';
+
+  @override
+  String get ratingTitle5 => 'Книга на всю жизнь';
+
+  @override
+  String get ratingSubtitle5 => 'Буду возвращаться';
+
+  @override
+  String ratingOptionLabel(int rating, String title) {
+    return 'Оценка $rating: $title';
+  }
+
+  @override
+  String get bestQuotesTitle => 'Лучшие цитаты';
+
+  @override
+  String bestQuotesCount(int count, int max) {
+    return '$count из $max';
+  }
+
+  @override
+  String get bestQuotesEmpty =>
+      'Сохраните закладку в читалке, и её можно будет вынести сюда';
+
+  @override
+  String get quotePickerOpen => 'Выбрать из закладок';
+
+  @override
+  String quotePickerCounter(int count, int max) {
+    return 'Отмечено $count из $max';
+  }
+
+  @override
+  String get quotePickerEmpty => 'В этой книге пока нет сохранённых закладок';
+
+  @override
+  String get quotePickerEmptyFragments =>
+      'Пока нет закладок с фрагментами — выделите текст в читалке';
+
+  @override
+  String get quoteLimitToast => 'Можно выбрать не больше трёх цитат';
+
+  @override
+  String get removeQuoteTooltip => 'Убрать цитату';
+
+  @override
+  String get doneButton => 'Готово';
+
+  @override
+  String chapterLabelTitled(int chapter, String title) {
+    return 'Глава $chapter · $title';
+  }
+
+  @override
+  String get bookEmptyMeta => 'В этой книге пока нет страниц';
 }

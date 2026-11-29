@@ -11,6 +11,7 @@ class Bookmark {
     this.note,
     this.title,
     this.page,
+    this.chapterTitle,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class Bookmark {
   final String? title;
   final String color;
   final int? page;
+  final String? chapterTitle;
   final DateTime createdAt;
   final DateTime updatedAt;
 }

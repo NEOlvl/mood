@@ -844,6 +844,210 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Закладка не найдена'**
   String get bookmarkNotFoundToast;
+
+  /// No description provided for @continueAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get continueAction;
+
+  /// No description provided for @continueMetaChapterPage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Глава {chapter}, стр. {page}'**
+  String continueMetaChapterPage(int chapter, int page);
+
+  /// No description provided for @continueMetaChapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Глава {chapter}'**
+  String continueMetaChapter(int chapter);
+
+  /// No description provided for @continueMetaStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Начать чтение'**
+  String get continueMetaStart;
+
+  /// No description provided for @bookEmptyToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта книга пока пустая'**
+  String get bookEmptyToast;
+
+  /// No description provided for @addedToFavoritesToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлено в избранное'**
+  String get addedToFavoritesToast;
+
+  /// No description provided for @removedFromFavoritesToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрано из избранного'**
+  String get removedFromFavoritesToast;
+
+  /// No description provided for @pagesCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} страница} few{{count} страницы} many{{count} страниц} other{{count} страницы}}'**
+  String pagesCount(int count);
+
+  /// No description provided for @percentValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'{percent}%'**
+  String percentValue(int percent);
+
+  /// No description provided for @readingProgressSemantic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прогресс чтения'**
+  String get readingProgressSemantic;
+
+  /// No description provided for @ratePromptTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как вам книга?'**
+  String get ratePromptTitle;
+
+  /// No description provided for @ratingTitle1.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не моя история'**
+  String get ratingTitle1;
+
+  /// No description provided for @ratingSubtitle1.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бывает, и это нормально'**
+  String get ratingSubtitle1;
+
+  /// No description provided for @ratingTitle2.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прошла мимо'**
+  String get ratingTitle2;
+
+  /// No description provided for @ratingSubtitle2.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пролистал и пошёл дальше'**
+  String get ratingSubtitle2;
+
+  /// No description provided for @ratingTitle3.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приятное знакомство'**
+  String get ratingTitle3;
+
+  /// No description provided for @ratingSubtitle3.
+  ///
+  /// In ru, this message translates to:
+  /// **'Хорошо провёл вечер'**
+  String get ratingSubtitle3;
+
+  /// No description provided for @ratingTitle4.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тепло на душе'**
+  String get ratingTitle4;
+
+  /// No description provided for @ratingSubtitle4.
+  ///
+  /// In ru, this message translates to:
+  /// **'Хочется рассказать друзьям'**
+  String get ratingSubtitle4;
+
+  /// No description provided for @ratingTitle5.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга на всю жизнь'**
+  String get ratingTitle5;
+
+  /// No description provided for @ratingSubtitle5.
+  ///
+  /// In ru, this message translates to:
+  /// **'Буду возвращаться'**
+  String get ratingSubtitle5;
+
+  /// No description provided for @ratingOptionLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оценка {rating}: {title}'**
+  String ratingOptionLabel(int rating, String title);
+
+  /// No description provided for @bestQuotesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лучшие цитаты'**
+  String get bestQuotesTitle;
+
+  /// No description provided for @bestQuotesCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count} из {max}'**
+  String bestQuotesCount(int count, int max);
+
+  /// No description provided for @bestQuotesEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохраните закладку в читалке, и её можно будет вынести сюда'**
+  String get bestQuotesEmpty;
+
+  /// No description provided for @quotePickerOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать из закладок'**
+  String get quotePickerOpen;
+
+  /// No description provided for @quotePickerCounter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмечено {count} из {max}'**
+  String quotePickerCounter(int count, int max);
+
+  /// No description provided for @quotePickerEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой книге пока нет сохранённых закладок'**
+  String get quotePickerEmpty;
+
+  /// No description provided for @quotePickerEmptyFragments.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока нет закладок с фрагментами — выделите текст в читалке'**
+  String get quotePickerEmptyFragments;
+
+  /// No description provided for @quoteLimitToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Можно выбрать не больше трёх цитат'**
+  String get quoteLimitToast;
+
+  /// No description provided for @removeQuoteTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать цитату'**
+  String get removeQuoteTooltip;
+
+  /// No description provided for @doneButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get doneButton;
+
+  /// No description provided for @chapterLabelTitled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Глава {chapter} · {title}'**
+  String chapterLabelTitled(int chapter, String title);
+
+  /// No description provided for @bookEmptyMeta.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой книге пока нет страниц'**
+  String get bookEmptyMeta;
 }
 
 class _AppLocalizationsDelegate

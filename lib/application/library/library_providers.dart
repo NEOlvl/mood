@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mood/application/database/database_provider.dart';
 import 'package:mood/data/repositories/demo_data_seeder.dart';
+import 'package:mood/data/repositories/drift_best_quote_repository.dart';
 import 'package:mood/data/repositories/drift_bookmark_repository.dart';
 import 'package:mood/data/repositories/drift_library_repository.dart';
 import 'package:mood/domain/entities/book.dart';
+import 'package:mood/domain/entities/best_quote.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/domain/entities/reading_progress.dart';
+import 'package:mood/domain/repositories/best_quote_repository.dart';
 import 'package:mood/domain/repositories/bookmark_repository.dart';
 import 'package:mood/domain/repositories/library_repository.dart';
 
@@ -16,6 +19,16 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
 final bookmarkRepositoryProvider = Provider<BookmarkRepository>((ref) {
   return DriftBookmarkRepository(ref.watch(appDatabaseProvider));
 });
+
+final bestQuoteRepositoryProvider = Provider<BestQuoteRepository>((ref) {
+  return DriftBestQuoteRepository(ref.watch(appDatabaseProvider));
+});
+
+final bestQuotesForBookProvider =
+    StreamProvider.family<List<BestQuote>, String>((ref, bookId) {
+      ref.watch(libraryBootstrapProvider);
+      return ref.watch(bestQuoteRepositoryProvider).watchForBook(bookId);
+    });
 
 final libraryBootstrapProvider = FutureProvider<void>((ref) {
   return DemoDataSeeder.seedIfEmpty(ref.watch(appDatabaseProvider));

@@ -5,10 +5,10 @@ import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/components/bookmark_card.dart';
+import 'package:mood/presentation/components/bookmark_editor_modal.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_page_header.dart';
 import 'package:mood/presentation/components/mood_section_header.dart';
-import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 class BookmarkBookScreen extends ConsumerWidget {
@@ -105,7 +105,12 @@ class BookmarkBookScreen extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               MoodSectionHeader(
-                                l10n.chapterLabel(group.chapterIndex + 1),
+                                group.chapterTitle == null
+                                    ? l10n.chapterLabel(group.chapterIndex + 1)
+                                    : l10n.chapterLabelTitled(
+                                        group.chapterIndex + 1,
+                                        group.chapterTitle!,
+                                      ),
                               ),
                               const SizedBox(height: 7),
                               for (final bookmark in group.bookmarks) ...[
@@ -117,9 +122,10 @@ class BookmarkBookScreen extends ConsumerWidget {
                                     '/reader/${bookmark.bookId}'
                                     '?cfi=${Uri.encodeComponent(bookmark.location)}',
                                   ),
-                                  onEdit: () => MoodToast.show(
+                                  onEdit: () => openBookmarkEditor(
                                     context,
-                                    l10n.bookmarkEditComingSoon,
+                                    ref,
+                                    bookmark,
                                   ),
                                 ),
                                 const SizedBox(height: 9),
@@ -169,4 +175,14 @@ class _ChapterGroup {
 
   final int chapterIndex;
   final List<Bookmark> bookmarks;
+
+  String? get chapterTitle {
+    for (final bookmark in bookmarks) {
+      final title = bookmark.chapterTitle?.trim();
+      if (title != null && title.isNotEmpty) {
+        return title;
+      }
+    }
+    return null;
+  }
 }

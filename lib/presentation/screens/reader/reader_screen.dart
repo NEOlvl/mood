@@ -177,6 +177,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           title: title.isNotEmpty ? title : _defaultTitle(editing.quoteText),
           note: note.isNotEmpty ? note : null,
           page: editing.page,
+          chapterTitle: editing.chapterTitle,
         ),
       );
       if (mounted) {
@@ -201,6 +202,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           title: title.isNotEmpty ? title : _defaultTitle(selection.text),
           note: note.isNotEmpty ? note : null,
           page: _page,
+          chapterTitle: _chapterTitle.isNotEmpty ? _chapterTitle : null,
         ),
       );
       if (mounted) {
@@ -274,6 +276,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           updatedAt: now,
           title: _chapterTitle,
           page: _page,
+          chapterTitle: _chapterTitle.isNotEmpty ? _chapterTitle : null,
         ),
       );
       if (mounted) {
