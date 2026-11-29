@@ -1218,6 +1218,15 @@ class $BookmarksTable extends Bookmarks
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _pageMeta = const VerificationMeta('page');
+  @override
+  late final GeneratedColumn<int> page = GeneratedColumn<int>(
+    'page',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1250,6 +1259,7 @@ class $BookmarksTable extends Bookmarks
     note,
     title,
     color,
+    page,
     createdAt,
     updatedAt,
   ];
@@ -1323,6 +1333,12 @@ class $BookmarksTable extends Bookmarks
     } else if (isInserting) {
       context.missing(_colorMeta);
     }
+    if (data.containsKey('page')) {
+      context.handle(
+        _pageMeta,
+        page.isAcceptableOrUnknown(data['page']!, _pageMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1380,6 +1396,10 @@ class $BookmarksTable extends Bookmarks
         DriftSqlType.string,
         data['${effectivePrefix}color'],
       )!,
+      page: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1406,6 +1426,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
   final String? note;
   final String? title;
   final String color;
+  final int? page;
   final DateTime createdAt;
   final DateTime updatedAt;
   const Bookmark({
@@ -1417,6 +1438,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     this.note,
     this.title,
     required this.color,
+    this.page,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1437,6 +1459,9 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       map['title'] = Variable<String>(title);
     }
     map['color'] = Variable<String>(color);
+    if (!nullToAbsent || page != null) {
+      map['page'] = Variable<int>(page);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -1456,6 +1481,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
           ? const Value.absent()
           : Value(title),
       color: Value(color),
+      page: page == null && nullToAbsent ? const Value.absent() : Value(page),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1475,6 +1501,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       note: serializer.fromJson<String?>(json['note']),
       title: serializer.fromJson<String?>(json['title']),
       color: serializer.fromJson<String>(json['color']),
+      page: serializer.fromJson<int?>(json['page']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1491,6 +1518,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       'note': serializer.toJson<String?>(note),
       'title': serializer.toJson<String?>(title),
       'color': serializer.toJson<String>(color),
+      'page': serializer.toJson<int?>(page),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1505,6 +1533,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     Value<String?> note = const Value.absent(),
     Value<String?> title = const Value.absent(),
     String? color,
+    Value<int?> page = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => Bookmark(
@@ -1516,6 +1545,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     note: note.present ? note.value : this.note,
     title: title.present ? title.value : this.title,
     color: color ?? this.color,
+    page: page.present ? page.value : this.page,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1531,6 +1561,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       note: data.note.present ? data.note.value : this.note,
       title: data.title.present ? data.title.value : this.title,
       color: data.color.present ? data.color.value : this.color,
+      page: data.page.present ? data.page.value : this.page,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1547,6 +1578,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
           ..write('note: $note, ')
           ..write('title: $title, ')
           ..write('color: $color, ')
+          ..write('page: $page, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1563,6 +1595,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     note,
     title,
     color,
+    page,
     createdAt,
     updatedAt,
   );
@@ -1578,6 +1611,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
           other.note == this.note &&
           other.title == this.title &&
           other.color == this.color &&
+          other.page == this.page &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1591,6 +1625,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
   final Value<String?> note;
   final Value<String?> title;
   final Value<String> color;
+  final Value<int?> page;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -1603,6 +1638,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     this.note = const Value.absent(),
     this.title = const Value.absent(),
     this.color = const Value.absent(),
+    this.page = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1616,6 +1652,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     this.note = const Value.absent(),
     this.title = const Value.absent(),
     required String color,
+    this.page = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -1635,6 +1672,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     Expression<String>? note,
     Expression<String>? title,
     Expression<String>? color,
+    Expression<int>? page,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -1648,6 +1686,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
       if (note != null) 'note': note,
       if (title != null) 'title': title,
       if (color != null) 'color': color,
+      if (page != null) 'page': page,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1663,6 +1702,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     Value<String?>? note,
     Value<String?>? title,
     Value<String>? color,
+    Value<int?>? page,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -1676,6 +1716,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
       note: note ?? this.note,
       title: title ?? this.title,
       color: color ?? this.color,
+      page: page ?? this.page,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1709,6 +1750,9 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     if (color.present) {
       map['color'] = Variable<String>(color.value);
     }
+    if (page.present) {
+      map['page'] = Variable<int>(page.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1732,6 +1776,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
           ..write('note: $note, ')
           ..write('title: $title, ')
           ..write('color: $color, ')
+          ..write('page: $page, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -3449,6 +3494,7 @@ typedef $$BookmarksTableCreateCompanionBuilder = BookmarksCompanion Function({
   Value<String?> note,
   Value<String?> title,
   required String color,
+  Value<int?> page,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<int> rowid,
@@ -3462,6 +3508,7 @@ typedef $$BookmarksTableUpdateCompanionBuilder = BookmarksCompanion Function({
   Value<String?> note,
   Value<String?> title,
   Value<String> color,
+  Value<int?> page,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -3548,6 +3595,11 @@ class $$BookmarksTableFilterComposer
 
   ColumnFilters<String> get color => $composableBuilder(
     column: $table.color,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get page => $composableBuilder(
+    column: $table.page,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3654,6 +3706,11 @@ class $$BookmarksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -3719,6 +3776,9 @@ class $$BookmarksTableAnnotationComposer
 
   GeneratedColumn<String> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<int> get page =>
+      $composableBuilder(column: $table.page, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -3811,6 +3871,7 @@ class $$BookmarksTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String> color = const Value.absent(),
+                Value<int?> page = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -3823,6 +3884,7 @@ class $$BookmarksTableTableManager
                 note: note,
                 title: title,
                 color: color,
+                page: page,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -3837,6 +3899,7 @@ class $$BookmarksTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 required String color,
+                Value<int?> page = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -3849,6 +3912,7 @@ class $$BookmarksTableTableManager
                 note: note,
                 title: title,
                 color: color,
+                page: page,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,

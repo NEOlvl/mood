@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/library/library_providers.dart';
@@ -112,9 +113,9 @@ class BookmarkBookScreen extends ConsumerWidget {
                                   bookmark: bookmark,
                                   compactMeta: true,
                                   showRibbon: false,
-                                  onTap: () => MoodToast.show(
-                                    context,
-                                    l10n.readerStageComingSoon,
+                                  onTap: () => context.push(
+                                    '/reader/${bookmark.bookId}'
+                                    '?cfi=${Uri.encodeComponent(bookmark.location)}',
                                   ),
                                   onEdit: () => MoodToast.show(
                                     context,

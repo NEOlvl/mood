@@ -54,6 +54,30 @@ class ReaderReadyEvent {
   final List<ReaderTocItem> toc;
 }
 
+class ReaderSelection {
+  const ReaderSelection({
+    required this.cfi,
+    required this.text,
+    required this.chapterIndex,
+  });
+
+  final String cfi;
+  final String text;
+  final int chapterIndex;
+}
+
+class ReaderHighlight {
+  const ReaderHighlight({
+    required this.id,
+    required this.cfi,
+    required this.color,
+  });
+
+  final String id;
+  final String cfi;
+  final String color;
+}
+
 class ReaderEngineException implements Exception {
   const ReaderEngineException(this.message);
 
@@ -71,6 +95,10 @@ abstract interface class ReaderEngineController {
   Stream<ReaderEngineException> get errors;
 
   Stream<void> get centerTaps;
+
+  Stream<ReaderSelection?> get selections;
+
+  Stream<String> get highlightTaps;
 
   Future<void> openBook(
     ReaderBookSource source, {
@@ -90,6 +118,10 @@ abstract interface class ReaderEngineController {
   Future<void> goToHref(String href);
 
   Future<void> goToFraction(double fraction);
+
+  Future<void> setHighlights(List<ReaderHighlight> highlights);
+
+  Future<void> clearSelection();
 
   Widget buildView(BuildContext context);
 

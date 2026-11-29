@@ -9,9 +9,12 @@ import 'package:mood/application/reader/progress_saver.dart';
 import 'package:mood/application/reader/reader_engine.dart';
 import 'package:mood/application/reader/reader_providers.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
+import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
+import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
+import 'package:uuid/uuid.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 
@@ -25,7 +28,9 @@ class ReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-enum _ReaderSheetMode { none, toc, view }
+enum _ReaderSheetMode { none, toc, view, bookmarks, editor }
+
+const _bookmarkPalette = ['#D9A9A6', '#F0CBA0', '#A96673', '#8F4E55'];
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   late final ReaderEngineController _engine;
@@ -38,8 +43,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _sliderActive = false;
   String _chapterTitle = '';
   int _chapterIndex = 0;
+  String _currentCfi = '';
   List<ReaderTocItem> _toc = const [];
   _ReaderSheetMode _sheetMode = _ReaderSheetMode.none;
+  ReaderSelection? _selection;
+  bool _selectionPillVisible = false;
+  Bookmark? _editingBookmark;
   int _page = 0;
   int _totalPages = 0;
   double _fraction = 0;
@@ -82,6 +91,195 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         setState(() => _barsVisible = !_barsVisible);
       }),
     );
+    _subscriptions.add(
+      _engine.selections.listen((selection) {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _selection = selection;
+          // the pill is latched: tapping it can itself collapse the document
+          // selection, so it stays visible until the editor opens or the
+          // reader relocates; a tap without a live selection toasts instead
+          if (selection != null) {
+            _selectionPillVisible = true;
+          }
+        });
+      }),
+    );
+    _subscriptions.add(
+      _engine.highlightTaps.listen((bookmarkId) {
+        if (!mounted) {
+          return;
+        }
+        _openEditorForBookmarkId(bookmarkId);
+      }),
+    );
+  }
+
+  List<Bookmark> get _bookmarks =>
+      ref.read(bookmarksForBookProvider(widget.bookId)).asData?.value ??
+      const [];
+
+  void _pushHighlights(List<Bookmark> bookmarks) {
+    unawaited(
+      _engine.setHighlights([
+        for (final bookmark in bookmarks)
+          if (bookmark.quoteText != null)
+            ReaderHighlight(
+              id: bookmark.id,
+              cfi: bookmark.location,
+              color: bookmark.color,
+            ),
+      ]),
+    );
+  }
+
+  void _openEditorForBookmarkId(String bookmarkId) {
+    final bookmark = _bookmarks
+        .where((item) => item.id == bookmarkId)
+        .firstOrNull;
+    if (bookmark == null) {
+      final l10n = AppLocalizations.of(context);
+      MoodToast.show(context, l10n.bookmarkNotFoundToast);
+      return;
+    }
+    setState(() {
+      _editingBookmark = bookmark;
+      _sheetMode = _ReaderSheetMode.editor;
+    });
+  }
+
+  String _defaultTitle(String? quoteText) {
+    final quote = quoteText?.trim() ?? '';
+    if (quote.isNotEmpty) {
+      return quote.length <= 40 ? quote : '${quote.substring(0, 40)}…';
+    }
+    return _chapterTitle;
+  }
+
+  Future<void> _saveEditor(String title, String note) async {
+    final l10n = AppLocalizations.of(context);
+    final repository = ref.read(bookmarkRepositoryProvider);
+    final now = DateTime.now().toUtc();
+    final editing = _editingBookmark;
+    if (editing != null) {
+      await repository.upsertBookmark(
+        Bookmark(
+          id: editing.id,
+          bookId: editing.bookId,
+          chapterIndex: editing.chapterIndex,
+          location: editing.location,
+          color: editing.color,
+          createdAt: editing.createdAt,
+          updatedAt: now,
+          quoteText: editing.quoteText,
+          title: title.isNotEmpty ? title : _defaultTitle(editing.quoteText),
+          note: note.isNotEmpty ? note : null,
+          page: editing.page,
+        ),
+      );
+      if (mounted) {
+        MoodToast.show(context, l10n.bookmarkUpdatedToast);
+      }
+    } else {
+      final selection = _selection;
+      if (selection == null) {
+        return;
+      }
+      final existing = _bookmarks;
+      await repository.upsertBookmark(
+        Bookmark(
+          id: const Uuid().v7(),
+          bookId: widget.bookId,
+          chapterIndex: selection.chapterIndex,
+          location: selection.cfi,
+          color: _bookmarkPalette[existing.length % _bookmarkPalette.length],
+          createdAt: now,
+          updatedAt: now,
+          quoteText: selection.text,
+          title: title.isNotEmpty ? title : _defaultTitle(selection.text),
+          note: note.isNotEmpty ? note : null,
+          page: _page,
+        ),
+      );
+      if (mounted) {
+        MoodToast.show(context, l10n.bookmarkSavedToast);
+      }
+      unawaited(_engine.clearSelection());
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _sheetMode = _ReaderSheetMode.none;
+      _editingBookmark = null;
+    });
+    _pushHighlights(_bookmarks);
+  }
+
+  Future<void> _deleteEditingBookmark() async {
+    final l10n = AppLocalizations.of(context);
+    final editing = _editingBookmark;
+    if (editing == null) {
+      return;
+    }
+    await ref.read(bookmarkRepositoryProvider).deleteBookmark(editing.id);
+    if (!mounted) {
+      return;
+    }
+    MoodToast.show(context, l10n.bookmarkDeletedToast);
+    setState(() {
+      _sheetMode = _ReaderSheetMode.none;
+      _editingBookmark = null;
+    });
+    _pushHighlights(_bookmarks);
+  }
+
+  Bookmark? get _pageBookmark {
+    if (_currentCfi.isEmpty) {
+      return null;
+    }
+    for (final bookmark in _bookmarks) {
+      if (bookmark.quoteText == null && bookmark.location == _currentCfi) {
+        return bookmark;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _togglePageBookmark() async {
+    final l10n = AppLocalizations.of(context);
+    final repository = ref.read(bookmarkRepositoryProvider);
+    final existing = _pageBookmark;
+    if (existing != null) {
+      await repository.deleteBookmark(existing.id);
+      if (mounted) {
+        MoodToast.show(context, l10n.pageBookmarkRemovedToast);
+      }
+    } else {
+      if (_currentCfi.isEmpty) {
+        return;
+      }
+      final now = DateTime.now().toUtc();
+      final count = _bookmarks.length;
+      await repository.upsertBookmark(
+        Bookmark(
+          id: const Uuid().v7(),
+          bookId: widget.bookId,
+          chapterIndex: _chapterIndex,
+          location: _currentCfi,
+          color: _bookmarkPalette[count % _bookmarkPalette.length],
+          createdAt: now,
+          updatedAt: now,
+          title: _chapterTitle,
+          page: _page,
+        ),
+      );
+      if (mounted) {
+        MoodToast.show(context, l10n.pageBookmarkAddedToast);
+      }
+    }
   }
 
   void _onRelocate(ReaderRelocateEvent event) {
@@ -92,7 +290,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       if (event.chapterTitle.isNotEmpty) {
         _chapterTitle = event.chapterTitle;
       }
+      _selectionPillVisible = false;
       _chapterIndex = event.chapterIndex;
+      _currentCfi = event.cfi;
       _page = event.page;
       _totalPages = event.totalPages;
       if (!_sliderActive) {
@@ -171,6 +371,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         );
       }
     });
+
+    ref.listen(bookmarksForBookProvider(widget.bookId), (previous, next) {
+      next.whenData(_pushHighlights);
+    });
+    final bookmarks =
+        ref.watch(bookmarksForBookProvider(widget.bookId)).asData?.value ??
+        const <Bookmark>[];
 
     final source = ref.watch(readerBookSourceProvider(widget.bookId));
 
@@ -281,8 +488,110 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           .setLineHeight(height),
                     ),
                   ),
+                  _ReaderSheetMode.bookmarks => ReaderBookmarksSheet(
+                    title: l10n.readerBookmarksPanelTitle(_chapterIndex + 1),
+                    bookmarks: [
+                      ...bookmarks.where(
+                        (item) => item.chapterIndex == _chapterIndex,
+                      ),
+                      ...bookmarks.where(
+                        (item) => item.chapterIndex != _chapterIndex,
+                      ),
+                    ],
+                    tokens: tokens,
+                    emptyText: l10n.readerBookmarksEmptyChapter,
+                    onJump: (bookmark) {
+                      setState(() => _sheetMode = _ReaderSheetMode.none);
+                      unawaited(_engine.goToCfi(bookmark.location));
+                    },
+                    onEdit: (bookmark) {
+                      setState(() {
+                        _editingBookmark = bookmark;
+                        _sheetMode = _ReaderSheetMode.editor;
+                      });
+                    },
+                  ),
+                  _ReaderSheetMode.editor => BookmarkEditorSheet(
+                    key: ValueKey(_editingBookmark?.id ?? 'new'),
+                    tokens: tokens,
+                    quoteText: _editingBookmark?.quoteText ?? _selection?.text,
+                    metaText: _chapterTitle,
+                    initialTitle: _editingBookmark?.title ?? '',
+                    initialNote: _editingBookmark?.note ?? '',
+                    isEditing: _editingBookmark != null,
+                    onSave: (title, note) =>
+                        unawaited(_saveEditor(title, note)),
+                    onCancel: () => setState(() {
+                      _sheetMode = _ReaderSheetMode.none;
+                      _editingBookmark = null;
+                    }),
+                    onDelete: _editingBookmark != null
+                        ? () => unawaited(_deleteEditingBookmark())
+                        : null,
+                  ),
                   _ReaderSheetMode.none => const SizedBox.shrink(),
                 },
+              ),
+            if (!failed &&
+                _selectionPillVisible &&
+                _sheetMode == _ReaderSheetMode.none)
+              Positioned(
+                bottom: 148,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Semantics(
+                    button: true,
+                    label: l10n.readerSelectionBookmarkButton,
+                    child: Material(
+                      key: const Key('selection-pill'),
+                      color: tokens.primary,
+                      borderRadius: BorderRadius.circular(999),
+                      elevation: 6,
+                      shadowColor: tokens.textPrimary.withValues(alpha: 0.28),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () {
+                          if (_selection == null) {
+                            setState(() => _selectionPillVisible = false);
+                            MoodToast.show(context, l10n.selectTextFirstToast);
+                            return;
+                          }
+                          setState(() {
+                            _selectionPillVisible = false;
+                            _editingBookmark = null;
+                            _sheetMode = _ReaderSheetMode.editor;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.bookmarkPlus,
+                                size: 17,
+                                color: tokens.onPrimary,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                l10n.readerSelectionBookmarkButton,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.onPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -332,11 +641,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(LucideIcons.bookmark, size: 20),
+                  key: const Key('reader-quick-bookmark'),
+                  icon: Icon(
+                    _pageBookmark != null
+                        ? LucideIcons.bookmarkCheck
+                        : LucideIcons.bookmark,
+                    size: 20,
+                  ),
                   tooltip: l10n.readerQuickBookmarkTooltip,
-                  color: tokens.textSecondary,
-                  onPressed: () =>
-                      MoodToast.show(context, l10n.readerBookmarkComingSoon),
+                  color: _pageBookmark != null
+                      ? tokens.primary
+                      : tokens.textSecondary,
+                  onPressed: () => unawaited(_togglePageBookmark()),
                 ),
               ],
             ),
@@ -452,9 +768,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       icon: const Icon(LucideIcons.bookmark, size: 24),
                       label: l10n.readerBookmarksLabel,
                       tokens: tokens,
-                      onTap: () => MoodToast.show(
-                        context,
-                        l10n.readerBookmarkComingSoon,
+                      onTap: () => setState(
+                        () => _sheetMode = _ReaderSheetMode.bookmarks,
                       ),
                     ),
                   ],

@@ -7,7 +7,9 @@ import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/application/reader/reader_engine.dart';
 import 'package:mood/application/reader/reader_providers.dart';
 import 'package:mood/domain/entities/book.dart';
+import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/domain/entities/reading_progress.dart';
+import 'package:mood/domain/repositories/bookmark_repository.dart';
 import 'package:mood/domain/entities/reader_settings.dart';
 import 'package:mood/domain/repositories/library_repository.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
@@ -29,7 +31,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          libraryBootstrapProvider.overrideWith((ref) async {}),
           libraryRepositoryProvider.overrideWithValue(repository),
+          bookmarkRepositoryProvider.overrideWithValue(
+            FakeBookmarkRepository(),
+          ),
           readerEngineFactoryProvider.overrideWithValue(() => engine),
           readerBookSourceProvider.overrideWith(
             (ref, bookId) async => const ReaderBookSource(filePath: 'fake'),
@@ -134,7 +140,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          libraryBootstrapProvider.overrideWith((ref) async {}),
           libraryRepositoryProvider.overrideWithValue(_FakeLibraryRepository()),
+          bookmarkRepositoryProvider.overrideWithValue(
+            FakeBookmarkRepository(),
+          ),
           readerEngineFactoryProvider.overrideWithValue(() => engine),
           readerBookSourceProvider.overrideWith(
             (ref, bookId) async => const ReaderBookSource(filePath: 'fake'),
@@ -166,14 +176,19 @@ void main() {
   Future<FakeReaderEngineController> pumpReader(
     WidgetTester tester, {
     _FakeLibraryRepository? repository,
+    FakeBookmarkRepository? bookmarkRepository,
   }) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final engine = FakeReaderEngineController();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          libraryBootstrapProvider.overrideWith((ref) async {}),
           libraryRepositoryProvider.overrideWithValue(
             repository ?? _FakeLibraryRepository(),
+          ),
+          bookmarkRepositoryProvider.overrideWithValue(
+            bookmarkRepository ?? FakeBookmarkRepository(),
           ),
           readerEngineFactoryProvider.overrideWithValue(() => engine),
           readerBookSourceProvider.overrideWith(
@@ -335,9 +350,7 @@ void main() {
     expect(engine.requestedFractions.last, greaterThan(0.3));
   });
 
-  testWidgets('search and bookmarks buttons show coming-soon toast', (
-    tester,
-  ) async {
+  testWidgets('search button shows coming-soon toast', (tester) async {
     await pumpReader(tester);
 
     await tester.tap(find.byKey(const Key('reader-search-button')));
@@ -346,10 +359,220 @@ void main() {
       find.text('Поиск по тексту появится на следующих этапах'),
       findsOneWidget,
     );
+  });
+  Bookmark makeBookmark({
+    String id = 'bm-1',
+    String location = 'epubcfi(/6/4!/4/2,/1:0,/1:20)',
+    String? quoteText = 'Выделенный фрагмент',
+    int chapterIndex = 1,
+    String? title = 'Закладка одна',
+    int? page = 30,
+  }) {
+    final now = DateTime.utc(2026, 1, 1);
+    return Bookmark(
+      id: id,
+      bookId: 'book-1',
+      chapterIndex: chapterIndex,
+      location: location,
+      color: '#D9A9A6',
+      createdAt: now,
+      updatedAt: now,
+      quoteText: quoteText,
+      title: title,
+      page: page,
+    );
+  }
+
+  testWidgets('selection pill opens editor and save creates bookmark', (
+    tester,
+  ) async {
+    final repository = FakeBookmarkRepository();
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    engine.emitSelection(
+      const ReaderSelection(
+        cfi: 'epubcfi(/6/4!/4/2,/1:0,/1:20)',
+        text: 'Выделенный фрагмент',
+        chapterIndex: 1,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('selection-pill')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('selection-pill')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Новая закладка'), findsOneWidget);
+    expect(find.text('Выделенный фрагмент'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('bookmark-editor-save')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.bookmarks, hasLength(1));
+    final bookmark = repository.bookmarks.first;
+    expect(bookmark.location, 'epubcfi(/6/4!/4/2,/1:0,/1:20)');
+    expect(bookmark.quoteText, 'Выделенный фрагмент');
+    expect(bookmark.chapterIndex, 1);
+    expect(bookmark.title, isNotEmpty);
+    expect(engine.selectionClearedByDart, isTrue);
+    expect(find.text('Закладка сохранена'), findsOneWidget);
+
+    await tester.pump();
+    expect(engine.lastHighlights, hasLength(1));
+    expect(engine.lastHighlights.first.cfi, bookmark.location);
+  });
+
+  testWidgets('pill tap without selection shows toast', (tester) async {
+    final repository = FakeBookmarkRepository();
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    engine.emitSelection(
+      const ReaderSelection(
+        cfi: 'epubcfi(/6/4!/4/2,/1:0,/1:20)',
+        text: 'Фрагмент',
+        chapterIndex: 1,
+      ),
+    );
+    await tester.pump();
+    engine.emitSelection(null);
+    await tester.pump();
+
+    // the pill stays latched even after the selection collapses
+    expect(find.byKey(const Key('selection-pill')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('selection-pill')));
+    await tester.pump();
+
+    expect(find.text('Сначала выделите фрагмент текста'), findsOneWidget);
+    expect(repository.bookmarks, isEmpty);
+  });
+
+  testWidgets('quick page bookmark toggles create and delete', (tester) async {
+    final repository = FakeBookmarkRepository();
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('reader-quick-bookmark')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.bookmarks, hasLength(1));
+    final created = repository.bookmarks.first;
+    expect(created.quoteText, isNull);
+    expect(created.location, 'epubcfi(/6/4!/2)');
+    expect(created.page, 30);
+    expect(find.text('Страница добавлена в закладки'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('reader-quick-bookmark')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.bookmarks, isEmpty);
+    expect(find.text('Закладка страницы удалена'), findsOneWidget);
+  });
+
+  testWidgets('bookmarks sheet lists, jumps, edits and deletes', (
+    tester,
+  ) async {
+    final repository = FakeBookmarkRepository();
+    repository.bookmarks.add(makeBookmark());
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
 
     await tester.tap(find.byKey(const Key('reader-bookmarks-button')));
     await tester.pump();
-    expect(find.text('Закладки появятся на следующих этапах'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Закладки · глава 2'), findsOneWidget);
+    expect(find.byKey(const Key('reader-bookmark-row-bm-1')), findsOneWidget);
+    expect(find.text('Закладка одна'), findsOneWidget);
+
+    // jump
+    await tester.tap(find.byKey(const Key('reader-bookmark-row-bm-1')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.goToCfiCalls, contains('epubcfi(/6/4!/4/2,/1:0,/1:20)'));
+
+    // edit -> editor opens
+    await tester.tap(find.byKey(const Key('reader-bookmarks-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('reader-bookmark-edit-bm-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Редактировать закладку'), findsOneWidget);
+
+    // save updated title
+    await tester.enterText(
+      find.byKey(const Key('bookmark-editor-title')),
+      'Новое название',
+    );
+    await tester.tap(find.byKey(const Key('bookmark-editor-save')));
+    await tester.pump();
+    await tester.pump();
+    expect(repository.bookmarks.first.title, 'Новое название');
+    expect(find.text('Закладка обновлена'), findsOneWidget);
+  });
+
+  testWidgets('highlight tap opens the bookmark editor', (tester) async {
+    final repository = FakeBookmarkRepository();
+    repository.bookmarks.add(makeBookmark());
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    engine.emitHighlightTap('bm-1');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Редактировать закладку'), findsOneWidget);
+  });
+
+  testWidgets('editor delete removes bookmark with two-tap arm', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final repository = FakeBookmarkRepository();
+    repository.bookmarks.add(makeBookmark());
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    engine.emitHighlightTap('bm-1');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Редактировать закладку'), findsOneWidget);
+
+    tester
+        .widget<TextButton>(find.byKey(const Key('bookmark-editor-delete')))
+        .onPressed!();
+    await tester.pump();
+    expect(find.text('Нажмите ещё раз, чтобы удалить'), findsOneWidget);
+    tester
+        .widget<TextButton>(find.byKey(const Key('bookmark-editor-delete')))
+        .onPressed!();
+    await tester.pump();
+    await tester.pump();
+    expect(repository.bookmarks, isEmpty);
+    expect(find.text('Закладка удалена'), findsOneWidget);
   });
 }
 
@@ -358,6 +581,32 @@ class FakeReaderEngineController implements ReaderEngineController {
   final _readyEvents = StreamController<ReaderReadyEvent>.broadcast();
   final _errors = StreamController<ReaderEngineException>.broadcast();
   final _centerTaps = StreamController<void>.broadcast();
+  final _selections = StreamController<ReaderSelection?>.broadcast();
+  final _highlightTaps = StreamController<String>.broadcast();
+
+  List<ReaderHighlight> lastHighlights = const [];
+  bool selectionClearedByDart = false;
+  final goToCfiCalls = <String>[];
+
+  void emitSelection(ReaderSelection? selection) => _selections.add(selection);
+
+  void emitHighlightTap(String id) => _highlightTaps.add(id);
+
+  @override
+  Stream<ReaderSelection?> get selections => _selections.stream;
+
+  @override
+  Stream<String> get highlightTaps => _highlightTaps.stream;
+
+  @override
+  Future<void> setHighlights(List<ReaderHighlight> highlights) async {
+    lastHighlights = highlights;
+  }
+
+  @override
+  Future<void> clearSelection() async {
+    selectionClearedByDart = true;
+  }
 
   ReaderBookSource? openedSource;
   String? openedCfi;
@@ -413,7 +662,9 @@ class FakeReaderEngineController implements ReaderEngineController {
   Future<void> prev() async {}
 
   @override
-  Future<void> goToCfi(String cfi) async {}
+  Future<void> goToCfi(String cfi) async {
+    goToCfiCalls.add(cfi);
+  }
 
   @override
   Future<void> goToHref(String href) async {
@@ -492,5 +743,57 @@ class _FakeLibraryRepository implements LibraryRepository {
   @override
   Future<void> upsertProgress(ReadingProgress progress) async {
     savedProgress.add(progress);
+  }
+}
+
+class FakeBookmarkRepository implements BookmarkRepository {
+  final bookmarks = <Bookmark>[];
+  final _updates = StreamController<List<Bookmark>>.broadcast();
+
+  void _emit() {
+    _updates.add(List.of(bookmarks));
+  }
+
+  List<Bookmark> _forBook(String bookId) {
+    return bookmarks.where((item) => item.bookId == bookId).toList();
+  }
+
+  @override
+  Stream<List<Bookmark>> watchBookmarks() async* {
+    yield List.of(bookmarks);
+    yield* _updates.stream;
+  }
+
+  @override
+  Stream<List<Bookmark>> watchBookmarksForBook(String bookId) async* {
+    yield _forBook(bookId);
+    yield* _updates.stream.map((_) => _forBook(bookId));
+  }
+
+  @override
+  Future<Bookmark?> getBookmarkById(String bookmarkId) async {
+    for (final bookmark in bookmarks) {
+      if (bookmark.id == bookmarkId) {
+        return bookmark;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> upsertBookmark(Bookmark bookmark) async {
+    final index = bookmarks.indexWhere((item) => item.id == bookmark.id);
+    if (index >= 0) {
+      bookmarks[index] = bookmark;
+    } else {
+      bookmarks.add(bookmark);
+    }
+    _emit();
+  }
+
+  @override
+  Future<void> deleteBookmark(String bookmarkId) async {
+    bookmarks.removeWhere((item) => item.id == bookmarkId);
+    _emit();
   }
 }

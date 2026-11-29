@@ -365,4 +365,65 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get readerLineHeightLoose => 'Свободно';
+
+  @override
+  String get readerSelectionBookmarkButton => 'В закладки';
+
+  @override
+  String get readerNewBookmarkTitle => 'Новая закладка';
+
+  @override
+  String get bookmarkTitleFieldLabel => 'Название закладки';
+
+  @override
+  String get bookmarkTitleFieldHint => 'Например: Важная мысль';
+
+  @override
+  String get bookmarkNoteFieldLabel => 'Личная заметка';
+
+  @override
+  String get bookmarkNoteFieldHint =>
+      'Добавьте комментарий, мысль или впечатление';
+
+  @override
+  String get cancelButton => 'Отмена';
+
+  @override
+  String get saveButton => 'Сохранить';
+
+  @override
+  String get deleteBookmarkButton => 'Удалить закладку';
+
+  @override
+  String get deleteBookmarkArmed => 'Нажмите ещё раз, чтобы удалить';
+
+  @override
+  String get bookmarkSavedToast => 'Закладка сохранена';
+
+  @override
+  String get bookmarkUpdatedToast => 'Закладка обновлена';
+
+  @override
+  String get bookmarkDeletedToast => 'Закладка удалена';
+
+  @override
+  String get selectTextFirstToast => 'Сначала выделите фрагмент текста';
+
+  @override
+  String get readerBookmarksEmptyChapter =>
+      'В этой главе пока нет закладок. Выделите текст, чтобы добавить первую.';
+
+  @override
+  String readerBookmarksPanelTitle(int chapter) {
+    return 'Закладки · глава $chapter';
+  }
+
+  @override
+  String get pageBookmarkAddedToast => 'Страница добавлена в закладки';
+
+  @override
+  String get pageBookmarkRemovedToast => 'Закладка страницы удалена';
+
+  @override
+  String get bookmarkNotFoundToast => 'Закладка не найдена';
 }

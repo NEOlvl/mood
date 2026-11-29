@@ -730,6 +730,120 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Свободно'**
   String get readerLineHeightLoose;
+
+  /// No description provided for @readerSelectionBookmarkButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'В закладки'**
+  String get readerSelectionBookmarkButton;
+
+  /// No description provided for @readerNewBookmarkTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая закладка'**
+  String get readerNewBookmarkTitle;
+
+  /// No description provided for @bookmarkTitleFieldLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название закладки'**
+  String get bookmarkTitleFieldLabel;
+
+  /// No description provided for @bookmarkTitleFieldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Например: Важная мысль'**
+  String get bookmarkTitleFieldHint;
+
+  /// No description provided for @bookmarkNoteFieldLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Личная заметка'**
+  String get bookmarkNoteFieldLabel;
+
+  /// No description provided for @bookmarkNoteFieldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте комментарий, мысль или впечатление'**
+  String get bookmarkNoteFieldHint;
+
+  /// No description provided for @cancelButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get cancelButton;
+
+  /// No description provided for @saveButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get saveButton;
+
+  /// No description provided for @deleteBookmarkButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить закладку'**
+  String get deleteBookmarkButton;
+
+  /// No description provided for @deleteBookmarkArmed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите ещё раз, чтобы удалить'**
+  String get deleteBookmarkArmed;
+
+  /// No description provided for @bookmarkSavedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладка сохранена'**
+  String get bookmarkSavedToast;
+
+  /// No description provided for @bookmarkUpdatedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладка обновлена'**
+  String get bookmarkUpdatedToast;
+
+  /// No description provided for @bookmarkDeletedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладка удалена'**
+  String get bookmarkDeletedToast;
+
+  /// No description provided for @selectTextFirstToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала выделите фрагмент текста'**
+  String get selectTextFirstToast;
+
+  /// No description provided for @readerBookmarksEmptyChapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой главе пока нет закладок. Выделите текст, чтобы добавить первую.'**
+  String get readerBookmarksEmptyChapter;
+
+  /// No description provided for @readerBookmarksPanelTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладки · глава {chapter}'**
+  String readerBookmarksPanelTitle(int chapter);
+
+  /// No description provided for @pageBookmarkAddedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Страница добавлена в закладки'**
+  String get pageBookmarkAddedToast;
+
+  /// No description provided for @pageBookmarkRemovedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладка страницы удалена'**
+  String get pageBookmarkRemovedToast;
+
+  /// No description provided for @bookmarkNotFoundToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладка не найдена'**
+  String get bookmarkNotFoundToast;
 }
 
 class _AppLocalizationsDelegate
