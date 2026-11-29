@@ -41,6 +41,7 @@ class Bookmarks extends Table {
   TextColumn get note => text().nullable()();
   TextColumn get title => text().nullable()();
   TextColumn get color => text()();
+  IntColumn get page => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 

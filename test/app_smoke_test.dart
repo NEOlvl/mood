@@ -121,6 +121,9 @@ class _FakeBookmarkRepository implements BookmarkRepository {
       Stream.value(bookmarks);
 
   @override
+  Future<Bookmark?> getBookmarkById(String bookmarkId) async => null;
+
+  @override
   Future<void> upsertBookmark(Bookmark bookmark) async {}
 
   @override

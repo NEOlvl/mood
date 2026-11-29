@@ -27,6 +27,14 @@ class DriftBookmarkRepository implements BookmarkRepository {
   }
 
   @override
+  Future<Bookmark?> getBookmarkById(String bookmarkId) async {
+    final query = _database.select(_database.bookmarks)
+      ..where((table) => table.id.equals(bookmarkId));
+    final row = await query.getSingleOrNull();
+    return row == null ? null : _mapBookmark(row);
+  }
+
+  @override
   Future<void> upsertBookmark(Bookmark bookmark) {
     return _database
         .into(_database.bookmarks)
@@ -40,6 +48,7 @@ class DriftBookmarkRepository implements BookmarkRepository {
             note: Value(bookmark.note),
             title: Value(bookmark.title),
             color: Value(bookmark.color),
+            page: Value(bookmark.page),
             createdAt: Value(bookmark.createdAt.toUtc()),
             updatedAt: Value(bookmark.updatedAt.toUtc()),
           ),
@@ -63,6 +72,7 @@ class DriftBookmarkRepository implements BookmarkRepository {
       note: row.note,
       title: row.title,
       color: row.color,
+      page: row.page,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );

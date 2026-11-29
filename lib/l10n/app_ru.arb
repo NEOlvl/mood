@@ -149,5 +149,29 @@
   "readerLineHeightLabel": "Интерлиньяж",
   "readerLineHeightTight": "Плотно",
   "readerLineHeightNormal": "Обычно",
-  "readerLineHeightLoose": "Свободно"
+  "readerLineHeightLoose": "Свободно",
+  "readerSelectionBookmarkButton": "В закладки",
+  "readerNewBookmarkTitle": "Новая закладка",
+  "bookmarkTitleFieldLabel": "Название закладки",
+  "bookmarkTitleFieldHint": "Например: Важная мысль",
+  "bookmarkNoteFieldLabel": "Личная заметка",
+  "bookmarkNoteFieldHint": "Добавьте комментарий, мысль или впечатление",
+  "cancelButton": "Отмена",
+  "saveButton": "Сохранить",
+  "deleteBookmarkButton": "Удалить закладку",
+  "deleteBookmarkArmed": "Нажмите ещё раз, чтобы удалить",
+  "bookmarkSavedToast": "Закладка сохранена",
+  "bookmarkUpdatedToast": "Закладка обновлена",
+  "bookmarkDeletedToast": "Закладка удалена",
+  "selectTextFirstToast": "Сначала выделите фрагмент текста",
+  "readerBookmarksEmptyChapter": "В этой главе пока нет закладок. Выделите текст, чтобы добавить первую.",
+  "readerBookmarksPanelTitle": "Закладки · глава {chapter}",
+  "@readerBookmarksPanelTitle": {
+    "placeholders": {
+      "chapter": {"type": "int"}
+    }
+  },
+  "pageBookmarkAddedToast": "Страница добавлена в закладки",
+  "pageBookmarkRemovedToast": "Закладка страницы удалена",
+  "bookmarkNotFoundToast": "Закладка не найдена"
 }

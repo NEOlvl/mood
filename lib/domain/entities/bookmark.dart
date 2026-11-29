@@ -10,6 +10,7 @@ class Bookmark {
     this.quoteText,
     this.note,
     this.title,
+    this.page,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class Bookmark {
   final String? note;
   final String? title;
   final String color;
+  final int? page;
   final DateTime createdAt;
   final DateTime updatedAt;
 }

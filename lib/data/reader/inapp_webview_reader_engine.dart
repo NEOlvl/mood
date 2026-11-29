@@ -28,6 +28,8 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   final _readyEvents = StreamController<ReaderReadyEvent>.broadcast();
   final _errors = StreamController<ReaderEngineException>.broadcast();
   final _centerTaps = StreamController<void>.broadcast();
+  final _selections = StreamController<ReaderSelection?>.broadcast();
+  final _highlightTaps = StreamController<String>.broadcast();
 
   InAppWebViewController? _controller;
   bool _bridgeReady = false;
@@ -50,6 +52,12 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
 
   @override
   Stream<void> get centerTaps => _centerTaps.stream;
+
+  @override
+  Stream<ReaderSelection?> get selections => _selections.stream;
+
+  @override
+  Stream<String> get highlightTaps => _highlightTaps.stream;
 
   @override
   Future<void> openBook(
@@ -147,6 +155,23 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   Future<void> goToFraction(double fraction) =>
       _evaluate('window.moodReader?.goToFraction($fraction)');
 
+  @override
+  Future<void> setHighlights(List<ReaderHighlight> highlights) {
+    final payload = jsonEncode([
+      for (final highlight in highlights)
+        <String, Object?>{
+          'id': highlight.id,
+          'cfi': highlight.cfi,
+          'color': highlight.color,
+        },
+    ]);
+    return _evaluate('window.moodReader?.setHighlights($payload)');
+  }
+
+  @override
+  Future<void> clearSelection() =>
+      _evaluate('window.moodReader?.clearSelection()');
+
   void _onWebViewCreated(InAppWebViewController controller) {
     _controller = controller;
     controller.addJavaScriptHandler(
@@ -221,6 +246,43 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       handlerName: 'tapCenter',
       callback: (args) {
         _centerTaps.add(null);
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'selection',
+      callback: (args) {
+        final payload = _payload(args);
+        if (payload == null) {
+          return;
+        }
+        final cfi = payload['cfi']?.toString() ?? '';
+        final text = payload['text']?.toString() ?? '';
+        if (cfi.isEmpty || text.isEmpty) {
+          return;
+        }
+        _selections.add(
+          ReaderSelection(
+            cfi: cfi,
+            text: text,
+            chapterIndex: _intValue(payload['chapterIndex']),
+          ),
+        );
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'selectionCleared',
+      callback: (args) {
+        _selections.add(null);
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'highlightTap',
+      callback: (args) {
+        final payload = _payload(args);
+        final id = payload?['id']?.toString() ?? '';
+        if (id.isNotEmpty) {
+          _highlightTaps.add(id);
+        }
       },
     );
   }
@@ -377,5 +439,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     unawaited(_readyEvents.close());
     unawaited(_errors.close());
     unawaited(_centerTaps.close());
+    unawaited(_selections.close());
+    unawaited(_highlightTaps.close());
   }
 }

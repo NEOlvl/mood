@@ -1,4 +1,5 @@
 import './foliate/view.js'
+import { Overlayer } from './foliate/overlayer.js'
 
 const view = document.getElementById('view')
 
@@ -97,8 +98,13 @@ const applyStyle = () => {
     }
 }
 
+let selectionActive = false
+
 const handleTap = (x, target) => {
     if (target && target.closest && target.closest('a')) return
+    // while text is selected a tap must not flip pages or toggle bars:
+    // the tap exists to collapse the selection
+    if (selectionActive) return
     if (x < 0.3) view.goLeft()
     else if (x > 0.7) view.goRight()
     else post('tapCenter')
@@ -113,12 +119,50 @@ const setupTapZones = doc => {
         const frame = doc.defaultView.frameElement
         const rect = frame?.getBoundingClientRect()
         const hostX = (rect?.left ?? 0) + e.clientX
-        handleTap(hostX / (view.clientWidth || 1), e.target)
+        // the overlayer svg is pointer-events: none, so a tap on a highlight
+        // reaches this listener first; defer the zone handling to the next
+        // tick, by which time the overlayer hit test has already run
+        setTimeout(() => {
+            if (Date.now() - lastHighlightTapAt < 60) return
+            handleTap(hostX / (view.clientWidth || 1), e.target)
+        }, 0)
     }, true)
+}
+
+const selectionText = sel => (sel?.toString() ?? '').trim()
+
+const setupSelection = (doc, index) => {
+    let timer = null
+    doc.addEventListener('selectionchange', () => {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+            const sel = doc.defaultView.getSelection()
+            const text = selectionText(sel)
+            if (!sel || sel.isCollapsed || !text) {
+                if (selectionActive) {
+                    selectionActive = false
+                    post('selectionCleared')
+                }
+                return
+            }
+            selectionActive = true
+            try {
+                const range = sel.getRangeAt(0)
+                post('selection', {
+                    cfi: view.getCFI(index, range) ?? '',
+                    text,
+                    chapterIndex: index,
+                })
+            } catch (error) {
+                post('selectionCleared')
+            }
+        }, 150)
+    })
 }
 
 view.addEventListener('load', e => {
     setupTapZones(e.detail.doc)
+    setupSelection(e.detail.doc, e.detail.index)
 })
 
 // clicks in the margins around the iframe never reach the section document,
@@ -177,6 +221,35 @@ const flattenToc = items => {
     return out
 }
 
+const highlightColors = new Map()
+let highlightValues = new Map()
+
+view.addEventListener('draw-annotation', e => {
+    const { draw, annotation } = e.detail
+    const color = highlightColors.get(annotation.value) ?? '#F0CBA0'
+    draw(Overlayer.highlight, { color })
+})
+
+let lastHighlightTapAt = 0
+
+view.addEventListener('show-annotation', e => {
+    const value = e.detail.value ?? ''
+    const id = highlightValues.get(value)
+    if (id) {
+        lastHighlightTapAt = Date.now()
+        post('highlightTap', { id })
+    }
+})
+
+const clearSelectionInFrames = () => {
+    for (const frame of document.querySelectorAll('iframe')) {
+        try {
+            frame.contentWindow?.getSelection()?.removeAllRanges()
+        } catch (error) { /* cross-origin frame, nothing to clear */ }
+    }
+    selectionActive = false
+}
+
 window.moodReader = {
     async open(options) {
         try {
@@ -233,6 +306,34 @@ window.moodReader = {
     setStyle(config) {
         styleConfig = { ...styleConfig, ...(config ?? {}) }
         applyStyle()
+    },
+    async setHighlights(list) {
+        const next = new Map()
+        for (const item of list ?? []) {
+            if (!item?.cfi || !item?.id) continue
+            next.set(item.cfi, item.id)
+            if (item.color) highlightColors.set(item.cfi, item.color)
+        }
+        for (const cfi of highlightValues.keys()) {
+            if (!next.has(cfi)) {
+                highlightValues.delete(cfi)
+                highlightColors.delete(cfi)
+                try { await view.deleteAnnotation({ value: cfi }) } catch (error) {}
+            }
+        }
+        highlightValues = next
+        for (const cfi of next.keys()) {
+            try { await view.addAnnotation({ value: cfi }) } catch (error) {}
+        }
+    },
+    async removeHighlight(cfi) {
+        if (!cfi) return
+        highlightValues.delete(cfi)
+        highlightColors.delete(cfi)
+        try { await view.deleteAnnotation({ value: cfi }) } catch (error) {}
+    },
+    clearSelection() {
+        clearSelectionInFrames()
     },
 }
 
