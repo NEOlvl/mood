@@ -1,0 +1,381 @@
+// Serving approach: the reader HTML/JS, foliate-js modules, bundled fonts and
+// the book file itself are served to the WebView over the custom scheme
+// `moodreader://app/...` via `onLoadResourceWithCustomScheme`, which the plugin
+// implements on both Android (inside shouldInterceptRequest) and iOS
+// (WKURLSchemeHandler). A non-file origin is required because ES modules are
+// blocked on file:// URLs (CORS, null origin), and a custom scheme avoids
+// both cleartext traffic flags and running a localhost server. Book bytes are
+// read once into memory on first request (books are local files of a few MB),
+// so large books never travel the async JS bridge as base64 strings and the
+// UI is not blocked by chunk transfers.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:mood/application/reader/reader_engine.dart';
+import 'package:mood/domain/entities/reader_settings.dart';
+import 'package:mood/presentation/theme/reader_theme_tokens.dart';
+
+class InAppWebViewReaderEngine implements ReaderEngineController {
+  InAppWebViewReaderEngine();
+
+  static const origin = 'moodreader://app';
+
+  final _relocations = StreamController<ReaderRelocateEvent>.broadcast();
+  final _readyEvents = StreamController<ReaderReadyEvent>.broadcast();
+  final _errors = StreamController<ReaderEngineException>.broadcast();
+  final _centerTaps = StreamController<void>.broadcast();
+
+  InAppWebViewController? _controller;
+  bool _bridgeReady = false;
+  String? _pendingOpenCfi;
+  String? _bookPath;
+  List<int>? _bookBytes;
+  ReaderSettings? _settings;
+  ReaderThemeTokens? _theme;
+  bool _openRequested = false;
+  bool _disposed = false;
+
+  @override
+  Stream<ReaderRelocateEvent> get relocations => _relocations.stream;
+
+  @override
+  Stream<ReaderReadyEvent> get readyEvents => _readyEvents.stream;
+
+  @override
+  Stream<ReaderEngineException> get errors => _errors.stream;
+
+  @override
+  Stream<void> get centerTaps => _centerTaps.stream;
+
+  @override
+  Future<void> openBook(
+    ReaderBookSource source, {
+    String? initialCfi,
+    required ReaderSettings settings,
+    required ReaderThemeTokens theme,
+  }) async {
+    _bookPath = source.filePath;
+    _bookBytes = null;
+    _pendingOpenCfi = initialCfi;
+    _settings = settings;
+    _theme = theme;
+    _openRequested = true;
+    await _flushOpen();
+  }
+
+  Future<void> _flushOpen() async {
+    final controller = _controller;
+    if (!_bridgeReady || controller == null || !_openRequested || _disposed) {
+      return;
+    }
+    _openRequested = false;
+    final settings = _settings ?? ReaderSettings.initial;
+    final theme = _theme ?? ReaderThemeTokens.light;
+    await _evaluate(
+      'window.moodReader && window.moodReader.setStyle'
+      '(${jsonEncode(_styleConfig(settings, theme))})',
+    );
+    final cfi = _pendingOpenCfi;
+    await _evaluate(
+      'window.moodReader && window.moodReader.open('
+      '${jsonEncode(<String, Object?>{'cfi': cfi})})',
+    );
+  }
+
+  Map<String, Object?> _styleConfig(
+    ReaderSettings settings,
+    ReaderThemeTokens theme,
+  ) {
+    return <String, Object?>{
+      'fontSize': settings.fontSize,
+      'fontFamily': settings.fontFamily.name,
+      'lineHeight': settings.lineHeight.value,
+      'background': _hexColor(theme.background),
+      'text': _hexColor(theme.textPrimary),
+    };
+  }
+
+  static String _hexColor(Color color) {
+    final r = (color.r * 255).round().toRadixString(16).padLeft(2, '0');
+    final g = (color.g * 255).round().toRadixString(16).padLeft(2, '0');
+    final b = (color.b * 255).round().toRadixString(16).padLeft(2, '0');
+    return '#$r$g$b'.toUpperCase();
+  }
+
+  Future<void> _evaluate(String source) async {
+    try {
+      await _controller?.evaluateJavascript(source: source);
+    } catch (_) {
+      // webview not ready yet or already gone
+    }
+  }
+
+  @override
+  Future<void> applySettings(
+    ReaderSettings settings,
+    ReaderThemeTokens theme,
+  ) async {
+    _settings = settings;
+    _theme = theme;
+    if (_bridgeReady) {
+      await _evaluate(
+        'window.moodReader && window.moodReader.setStyle'
+        '(${jsonEncode(_styleConfig(settings, theme))})',
+      );
+    }
+  }
+
+  @override
+  Future<void> next() => _evaluate('window.moodReader?.next()');
+
+  @override
+  Future<void> prev() => _evaluate('window.moodReader?.prev()');
+
+  @override
+  Future<void> goToCfi(String cfi) =>
+      _evaluate('window.moodReader?.goToCfi(${jsonEncode(cfi)})');
+
+  @override
+  Future<void> goToHref(String href) =>
+      _evaluate('window.moodReader?.goToHref(${jsonEncode(href)})');
+
+  @override
+  Future<void> goToFraction(double fraction) =>
+      _evaluate('window.moodReader?.goToFraction($fraction)');
+
+  void _onWebViewCreated(InAppWebViewController controller) {
+    _controller = controller;
+    controller.addJavaScriptHandler(
+      handlerName: 'bridgeReady',
+      callback: (args) {
+        _bridgeReady = true;
+        unawaited(_flushOpen());
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'ready',
+      callback: (args) {
+        final payload = _payload(args);
+        if (payload == null) {
+          return;
+        }
+        final toc = <ReaderTocItem>[];
+        final rawToc = payload['toc'];
+        if (rawToc is List) {
+          for (final item in rawToc) {
+            if (item is Map) {
+              toc.add(
+                ReaderTocItem(
+                  label: item['label']?.toString() ?? '',
+                  href: item['href']?.toString() ?? '',
+                  depth: _intValue(item['depth']),
+                ),
+              );
+            }
+          }
+        }
+        _readyEvents.add(
+          ReaderReadyEvent(
+            title: payload['title']?.toString() ?? '',
+            author: payload['author']?.toString() ?? '',
+            sectionCount: _intValue(payload['sectionCount']),
+            toc: toc,
+          ),
+        );
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'relocate',
+      callback: (args) {
+        final payload = _payload(args);
+        if (payload == null) {
+          return;
+        }
+        _relocations.add(
+          ReaderRelocateEvent(
+            cfi: payload['cfi']?.toString() ?? '',
+            fraction: _doubleValue(payload['fraction']),
+            chapterIndex: _intValue(payload['chapterIndex']),
+            chapterCount: _intValue(payload['chapterCount']),
+            chapterTitle: payload['chapterTitle']?.toString() ?? '',
+            page: _intValue(payload['page']),
+            totalPages: _intValue(payload['totalPages']),
+          ),
+        );
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'error',
+      callback: (args) {
+        final payload = _payload(args);
+        _errors.add(
+          ReaderEngineException(payload?['message']?.toString() ?? 'error'),
+        );
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'tapCenter',
+      callback: (args) {
+        _centerTaps.add(null);
+      },
+    );
+  }
+
+  Map<dynamic, dynamic>? _payload(List<dynamic> args) {
+    if (args.isEmpty) {
+      return null;
+    }
+    final first = args.first;
+    return first is Map ? first : null;
+  }
+
+  int _intValue(Object? value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is double) {
+      return value.round();
+    }
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  double _doubleValue(Object? value) {
+    if (value is double) {
+      return value;
+    }
+    if (value is int) {
+      return value.toDouble();
+    }
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  Future<CustomSchemeResponse?> _onCustomScheme(
+    WebResourceRequest request,
+  ) async {
+    final resource = await _resolveResource(request);
+    if (resource == null) {
+      return null;
+    }
+    final (contentType, bytes) = resource;
+    return CustomSchemeResponse(
+      contentType: contentType,
+      data: bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+    );
+  }
+
+  Future<(String, List<int>)?> _resolveResource(
+    WebResourceRequest request,
+  ) async {
+    final url = request.url;
+    if (url.scheme != 'moodreader') {
+      return null;
+    }
+    final path = url.path.isEmpty ? '/reader.html' : url.path;
+    try {
+      if (path == '/book') {
+        final bytes = await _readBookBytes();
+        if (bytes == null) {
+          return null;
+        }
+        return ('application/epub+zip', bytes);
+      }
+      final assetKey = _assetKey(path);
+      if (assetKey == null) {
+        return null;
+      }
+      final data = await rootBundle.load(assetKey);
+      return (_contentType(path), data.buffer.asUint8List());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<int>?> _readBookBytes() async {
+    final cached = _bookBytes;
+    if (cached != null) {
+      return cached;
+    }
+    final path = _bookPath;
+    if (path == null) {
+      return null;
+    }
+    try {
+      final bytes = await File(path).readAsBytes();
+      _bookBytes = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _assetKey(String path) {
+    if (path == '/' || path == '/reader.html') {
+      return 'assets/reader/reader.html';
+    }
+    if (path == '/reader_bridge.js') {
+      return 'assets/reader/reader_bridge.js';
+    }
+    if (path.startsWith('/foliate/')) {
+      return 'assets/reader$path';
+    }
+    if (path.startsWith('/fonts/')) {
+      return 'assets$path';
+    }
+    return null;
+  }
+
+  String _contentType(String path) {
+    if (path.endsWith('.html')) {
+      return 'text/html';
+    }
+    if (path.endsWith('.js')) {
+      return 'application/javascript';
+    }
+    if (path.endsWith('.ttf')) {
+      return 'font/ttf';
+    }
+    if (path.endsWith('.css')) {
+      return 'text/css';
+    }
+    return 'application/octet-stream';
+  }
+
+  @override
+  Widget buildView(BuildContext context) {
+    return InAppWebView(
+      initialUrlRequest: URLRequest(url: WebUri('$origin/reader.html')),
+      initialSettings: InAppWebViewSettings(
+        resourceCustomSchemes: const ['moodreader'],
+        transparentBackground: true,
+        disableVerticalScroll: true,
+        disableHorizontalScroll: true,
+        supportZoom: false,
+        javaScriptEnabled: true,
+        domStorageEnabled: false,
+      ),
+      onWebViewCreated: _onWebViewCreated,
+      onLoadResourceWithCustomScheme: (controller, request) =>
+          _onCustomScheme(request),
+      onLoadStop: (controller, url) {
+        // safety net: module scripts have executed by the load event, so if
+        // the bridgeReady handler was missed the open can still be flushed
+        _bridgeReady = true;
+        unawaited(_flushOpen());
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _controller = null;
+    unawaited(_relocations.close());
+    unawaited(_readyEvents.close());
+    unawaited(_errors.close());
+    unawaited(_centerTaps.close());
+  }
+}

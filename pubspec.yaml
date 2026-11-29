@@ -29,6 +29,7 @@ dependencies:
   archive: 4.7.1
   app_links: 7.2.2
   charset: 2.0.1
+  flutter_inappwebview: 6.1.5
 
 dev_dependencies:
   flutter_test:
@@ -38,12 +39,16 @@ dev_dependencies:
   flutter_lints: 6.0.0
   build_runner: 2.17.1
   drift_dev: 2.35.3
+  fake_async: 1.3.3
 
 flutter:
   uses-material-design: true
   generate: true
   assets:
     - assets/fonts/
+    - assets/reader/
+    - assets/reader/foliate/
+    - assets/reader/foliate/vendor/
   fonts:
     - family: Lora
       fonts:

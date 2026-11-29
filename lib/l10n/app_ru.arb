@@ -123,5 +123,12 @@
   "settingsStageComingSoon": "Этот раздел настроек появится на следующих этапах",
   "bootstrapHeadline": "Фундамент приложения готов",
   "bootstrapMessage": "Структура, темы, локализация и база данных подготовлены для следующих этапов.",
-  "bootstrapBadge": "Этап 0"
+  "bootstrapBadge": "Этап 0",
+  "readerQuickBookmarkTooltip": "Быстрая закладка",
+  "readerBookmarkComingSoon": "Закладки появятся на следующих этапах",
+  "pdfReaderComingSoon": "Читалка PDF появится на следующих этапах",
+  "readerOpenErrorTitle": "Не удалось открыть книгу",
+  "readerOpenErrorMessage": "Файл книги недоступен или повреждён.",
+  "readerOpeningLabel": "Открываем книгу…",
+  "readingProgressSliderLabel": "Прогресс чтения"
 }

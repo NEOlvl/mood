@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mood/domain/entities/reader_settings.dart';
 
-enum ReaderThemeKind { light, sepia, dark }
+export 'package:mood/domain/entities/reader_settings.dart' show ReaderThemeKind;
 
 class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
   const ReaderThemeTokens({
