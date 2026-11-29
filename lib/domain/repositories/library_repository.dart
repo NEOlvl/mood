@@ -10,6 +10,8 @@ abstract interface class LibraryRepository {
 
   Stream<Book?> watchBook(String bookId);
 
+  Future<Book?> getBookByContentHash(String contentHash);
+
   Stream<List<ReadingProgress>> watchReadingProgress();
 
   Future<ReadingProgress?> getReadingProgress(String bookId);

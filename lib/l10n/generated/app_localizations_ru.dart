@@ -77,6 +77,51 @@ class AppLocalizationsRu extends AppLocalizations {
       'Файл будет сохранён в локальную библиотеку. Для одинаковых книг проверяется hash, чтобы не создавать дубликаты.';
 
   @override
+  String get openingFilePicker => 'Открываем выбор файла…';
+
+  @override
+  String get bookFileFallbackName => 'Файл книги';
+
+  @override
+  String get importingBook => 'Импорт и разбор файла…';
+
+  @override
+  String get importFailedTitle => 'Не удалось импортировать книгу';
+
+  @override
+  String get bookAddedToast => 'Книга добавлена в библиотеку';
+
+  @override
+  String get bookDuplicateToast => 'Эта книга уже есть в библиотеке';
+
+  @override
+  String get openBook => 'Открыть книгу';
+
+  @override
+  String get openExistingBook => 'Открыть существующую';
+
+  @override
+  String get tryAgain => 'Выбрать другой файл';
+
+  @override
+  String get importUnsupportedError =>
+      'Формат не поддерживается. Выберите EPUB, FB2 или PDF.';
+
+  @override
+  String get importCorruptedError =>
+      'Файл повреждён или не является книгой выбранного формата.';
+
+  @override
+  String get importDrmError =>
+      'Книга защищена DRM и не может быть импортирована.';
+
+  @override
+  String get importCancelled => 'Импорт отменён.';
+
+  @override
+  String get importIoError => 'Не удалось прочитать выбранный файл.';
+
+  @override
   String get emptyLibraryTitle => 'В библиотеке пока пусто';
 
   @override

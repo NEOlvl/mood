@@ -215,6 +215,90 @@ abstract class AppLocalizations {
   /// **'Файл будет сохранён в локальную библиотеку. Для одинаковых книг проверяется hash, чтобы не создавать дубликаты.'**
   String get addBookSupportMessage;
 
+  /// No description provided for @openingFilePicker.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открываем выбор файла…'**
+  String get openingFilePicker;
+
+  /// No description provided for @bookFileFallbackName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл книги'**
+  String get bookFileFallbackName;
+
+  /// No description provided for @importingBook.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импорт и разбор файла…'**
+  String get importingBook;
+
+  /// No description provided for @importFailedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось импортировать книгу'**
+  String get importFailedTitle;
+
+  /// No description provided for @bookAddedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга добавлена в библиотеку'**
+  String get bookAddedToast;
+
+  /// No description provided for @bookDuplicateToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта книга уже есть в библиотеке'**
+  String get bookDuplicateToast;
+
+  /// No description provided for @openBook.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть книгу'**
+  String get openBook;
+
+  /// No description provided for @openExistingBook.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть существующую'**
+  String get openExistingBook;
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать другой файл'**
+  String get tryAgain;
+
+  /// No description provided for @importUnsupportedError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Формат не поддерживается. Выберите EPUB, FB2 или PDF.'**
+  String get importUnsupportedError;
+
+  /// No description provided for @importCorruptedError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл повреждён или не является книгой выбранного формата.'**
+  String get importCorruptedError;
+
+  /// No description provided for @importDrmError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга защищена DRM и не может быть импортирована.'**
+  String get importDrmError;
+
+  /// No description provided for @importCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импорт отменён.'**
+  String get importCancelled;
+
+  /// No description provided for @importIoError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать выбранный файл.'**
+  String get importIoError;
+
   /// No description provided for @emptyLibraryTitle.
   ///
   /// In ru, this message translates to:
