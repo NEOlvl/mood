@@ -1,0 +1,3055 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F0E4E1">
+<title>Mood — библиотека и закладки</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23D9A9A6'/%3E%3Cpath d='M22 12h20v40l-10-7-10 7z' fill='%23F0CBA0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* ============ база ============ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: #E5D6D3;
+  background-image: radial-gradient(circle at 30% 20%, #EFE0DD 0%, #E5D6D3 60%);
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh;
+  font-family: 'Inter', -apple-system, sans-serif;
+  padding: 24px;
+}
+:root { --focus: #6E363C; }
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex="-1"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .38; }
+html { -webkit-tap-highlight-color: transparent; }
+body, button, input, textarea, a { touch-action: manipulation; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============ телефон ============ */
+.phone {
+  width: 390px; height: 844px;
+  max-height: calc(100vh - 48px);
+  border-radius: 44px;
+  overflow: hidden;
+  overflow: clip;
+  position: relative;
+  box-shadow: 0 30px 80px rgba(46,32,35, .35), 0 0 0 10px #22201d, 0 0 0 12px #3a3835;
+  background: #000;
+}
+@media (max-width: 480px) {
+  body { padding: 0; }
+  .phone { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; }
+}
+
+.screen {
+  position: absolute; inset: 0;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+.screen.active { display: flex; }
+.scroll { flex: 1; overflow-y: auto; scrollbar-width: none; }
+.s-home .scroll, .s-favorites .scroll, .s-bookmarks .scroll, .s-settings .scroll { padding-bottom: 92px; }
+.s-book .scroll { padding-bottom: 28px; }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* ============================================================
+   БИБЛИОТЕКА — пудра / пыльная роза / блаш, Lora + Inter
+   ============================================================ */
+.s-home, .s-favorites, .s-bookmarks, .s-settings, .s-book {
+  --bg: #F0E4E1;
+  --surface: #F8F0EE;
+  --accent: #D9A9A6;
+  --active: #8F4E55;
+  --hl: #F0CBA0;
+  --text: #3A2A2D;
+  --text2: #6E5655;
+  --border: rgba(58,42,45, .12);
+  background: var(--bg);
+  color: var(--text);
+}
+.s-book {
+  --book-action: #7B2741;
+  --book-pill: color-mix(in srgb, var(--active) 16%, var(--surface) 84%);
+}
+
+.m-title {
+  font-family: 'Lora', Georgia, serif;
+  font-size: 24px; font-weight: 600;
+  padding: calc(60px + env(safe-area-inset-top, 0px)) 20px 14px;
+  margin: 0;
+}
+
+/* поиск-капсула */
+.m-search {
+  margin: 48px 18px 0;
+  height: 38px;
+  background: var(--accent);
+  border-radius: 9999px;
+  display: flex; align-items: center;
+  padding: 0 6px 0 16px;
+  transition: box-shadow .15s;
+}
+.m-search:focus-within { box-shadow: 0 0 0 2px var(--active); }
+.m-search input {
+  flex: 1; border: 0; background: none; outline: none;
+  font: 400 14px 'Inter', sans-serif;
+  color: var(--text);
+}
+.m-search input::placeholder { color: rgba(58,42,45, .82); }
+.m-search svg { flex: none; margin: 0 8px 0 10px; color: var(--text); }
+
+
+.m-section { padding: 14px 20px 0; }
+.m-section-label { font: 600 15px 'Inter', sans-serif; margin: 0 0 12px; }
+
+/* карточка «продолжить чтение» */
+.m-cont {
+  display: flex; gap: 16px;
+  background: var(--surface);
+  border: 0;
+  border-radius: 18px;
+  padding: 14px;
+}
+.m-cont-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.m-cont-title { font-family: 'Lora', serif; font-size: 17px; font-weight: 600; line-height: 1.25; }
+.m-cont-author { color: var(--text2); font-size: 13px; margin-top: 3px; }
+.m-cont-bottom { margin-top: auto; }
+.m-track { height: 6px; border-radius: 3px; background: rgba(58,42,45,.13); overflow: hidden; }
+.m-fill { height: 100%; border-radius: 3px; background: var(--active); }
+.m-page { color: var(--text2); font-size: 13px; margin: 6px 0 10px; }
+
+.m-btn {
+  width: 100%; min-height: 44px;
+  border: 0; border-radius: 14px;
+  background: var(--accent);
+  color: var(--text);
+  font: 600 15px 'Inter', sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background .15s, transform .05s;
+}
+.m-btn:hover { box-shadow: inset 0 0 0 999px rgba(58,42,45,.07); }
+.m-btn:disabled { opacity: .55; cursor: default; }
+.m-btn:disabled:hover { background: var(--accent); }
+.m-btn:active { transform: scale(.98); background: var(--active); color: #F8F0EE; }
+.m-btn.ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.m-btn.ghost:hover { background: rgba(58,42,45, .07); }
+
+/* обложки */
+.cov {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 10px rgba(58,42,45, .10);
+  aspect-ratio: 2 / 3;
+  padding: 9px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  color: #fff;
+  font-family: 'Lora', serif;
+  cursor: pointer;
+  transition: transform .15s;
+  overflow: hidden;
+  position: relative;
+  text-align: left;
+}
+button.cov { width: 100%; }
+.cov:hover { transform: translateY(-2px); }
+.cov-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  z-index: 2;
+  pointer-events: none;
+}
+.cov::before {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.22) 0%, rgba(0,0,0,.05) 6%, rgba(255,255,255,.08) 8%, rgba(255,255,255,0) 12%),
+    linear-gradient(105deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 40%);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cov span {
+  font-size: 11px; font-weight: 600; line-height: 1.25;
+  text-shadow: 0 1px 3px rgba(0,0,0,.3);
+  position: relative; z-index: 1;
+}
+.cov small {
+  font-size: 9px; opacity: .85; font-family: 'Inter', sans-serif;
+  display: block; margin-top: 2px;
+  position: relative; z-index: 1;
+}
+
+/* недавние — горизонтальная полоса */
+.m-recent { display: flex; gap: 14px; }
+.m-recent .cov { width: 104px; flex: none; }
+
+/* кнопка добавить */
+.m-add {
+  margin: 18px 20px 0;
+  width: calc(100% - 40px);
+  min-height: 52px;
+  background: transparent;
+  color: var(--active);
+  border: 1.5px dashed var(--active);
+  border-radius: 14px;
+  font: 600 15px 'Inter', sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background .15s;
+}
+.m-add:hover { background: rgba(58,42,45, .07); }
+
+/* сетка библиотеки */
+.m-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px 12px;
+}
+.m-grid .cov { width: 100%; }
+.m-book-name {
+  font-family: 'Lora', serif;
+  font-size: 12px; font-weight: 500; line-height: 1.25;
+  margin-top: 6px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.m-book-author { color: var(--text2); font-size: 11px; margin-top: 2px; }
+
+/* нижняя навигация — шалфей */
+.m-nav {
+  background: var(--accent);
+  border-radius: 28px;
+  position: absolute;
+  left: 10px; right: 10px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  margin: 0;
+  padding: 12px 10px;
+  display: flex; justify-content: space-between;
+  box-shadow: 0 8px 24px rgba(58,42,45, .20), 0 2px 6px rgba(58,42,45, .10);
+}
+.m-nav button {
+  background: none; border: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font: 500 11px 'Inter', sans-serif;
+  color: var(--text);
+  flex: 1; min-width: 0; min-height: 36px;
+  position: relative;
+}
+.m-nav button::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 4px);
+  max-width: 88px;
+  height: 48px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background .18s, box-shadow .18s;
+}
+.m-nav button:hover::before {
+  background: rgba(248,240,238,.32);
+}
+.m-nav button.on::before {
+  background: rgba(248,240,238,.58);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(58,42,45,.38),
+    0 2px 6px rgba(58,42,45,.08);
+}
+.m-nav button svg { color: var(--text); transition: color .15s; position: relative; z-index: 1; }
+.m-nav button.on { font-weight: 600; }
+.m-home-ind {
+  position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+  width: 100px; height: 4px; border-radius: 2px;
+  background: rgba(58,42,45, .45);
+}
+
+/* строки настроек */
+.m-rowitem {
+  display: flex; align-items: center; gap: 14px;
+  min-height: 56px; padding: 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font: 500 15px 'Inter', sans-serif;
+  margin-bottom: 10px;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.m-rowitem:hover { box-shadow: inset 0 0 0 999px rgba(58,42,45, .05); }
+.m-rowitem svg { color: var(--active); }
+.m-rowitem .chev { margin-left: auto; color: var(--text2); }
+
+/* ============================================================
+   СТРАНИЦА КНИГИ
+   ============================================================ */
+.bk-hd {
+  display: flex; align-items: center; gap: 4px;
+  padding: calc(52px + env(safe-area-inset-top, 0px)) 12px 8px;
+}
+.bk-hd-title { font: 600 14px 'Inter', sans-serif; color: var(--text2); }
+.bk-back {
+  width: 40px; height: 40px;
+  border: 0; border-radius: 12px;
+  background: transparent; color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+}
+.bk-back:active { background: rgba(58,42,45,.06); }
+
+.bk-hero {
+  margin: 6px 20px 18px;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 16px;
+  background: var(--surface);
+  border: 0;
+  border-radius: 20px;
+  box-shadow: none;
+}
+.bk-top { display: flex; gap: 16px; }
+.bk-hero .cov {
+  width: 92px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  flex: none;
+  align-self: flex-start;
+}
+.bk-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bk-title { font-family: 'Lora', serif; font-size: 21px; font-weight: 600; line-height: 1.2; margin: 0; }
+.bk-author { color: var(--text2); font-size: 13px; margin-top: 4px; }
+.bk-stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.bk-pill {
+  min-height: 24px; display: inline-flex; align-items: center;
+  padding: 0 9px; border-radius: 999px;
+  background: var(--book-pill);
+  color: var(--active);
+  font: 600 11px 'Inter', sans-serif;
+}
+.bk-prog { display: flex; align-items: center; gap: 10px; width: 100%; }
+.bk-prog .m-track { flex: 1; background: rgba(123,39,65,.13); }
+.bk-prog .m-fill { background: var(--book-action); }
+.bk-prog span { font: 500 13px 'Inter', sans-serif; color: var(--text2); min-width: 34px; text-align: right; }
+.bk-actions { display: flex; align-items: stretch; gap: 13px; }
+.bk-continue {
+  flex: 1;
+  display: flex; align-items: center; gap: 13px;
+  min-height: 60px;
+  border: 0; border-radius: 18px;
+  background: var(--book-action); color: #fff;
+  padding: 10px 14px;
+  text-align: left;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.bk-continue:hover { filter: brightness(1.09); }
+.bk-continue:disabled { opacity: .55; cursor: default; }
+.bk-continue:disabled:hover { filter: none; }
+.bk-play {
+  width: 34px; height: 34px; flex: none;
+  border-radius: 50%;
+  background: rgba(255,255,255,.2);
+  display: flex; align-items: center; justify-content: center;
+}
+.bk-play svg { width: 19px; height: 19px; }
+.bk-ct { flex: 1; display: flex; flex-direction: column; }
+.bk-ct b { font: 600 16px 'Inter', sans-serif; }
+.bk-ct small { font: 12px 'Inter', sans-serif; opacity: .88; margin-top: 2px; }
+.bk-fav {
+  width: 62px; min-height: 60px; flex: none;
+  border: 2px solid var(--book-action); border-radius: 16px;
+  background: transparent; color: var(--book-action);
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+}
+.bk-fav:hover { background: rgba(123,39,65,.06); }
+.bk-fav svg { width: 27px; height: 27px; }
+.bk-fav svg path { fill: transparent; transition: fill .18s; }
+.bk-fav.on { background: rgba(123,39,65,.07); }
+.bk-fav.on svg path { fill: currentColor; }
+
+/* оценка книги */
+.rt-card {
+  padding: 16px 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+}
+.rt-label { color: var(--text2); font: 500 14px 'Inter', sans-serif; margin: 0 0 12px; }
+.rt-row { display: flex; justify-content: space-between; margin-bottom: 18px; }
+.rt-dot {
+  --rating-color: var(--book-pill);
+  width: 48px; height: 48px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(58,42,45,.22);
+  padding: 0;
+  background: var(--rating-color);
+  box-shadow:
+    0 0 0 0 var(--surface),
+    0 0 0 0 transparent;
+  transition: box-shadow 140ms ease, transform 140ms ease;
+}
+.rt-dot:hover { transform: scale(1.07); }
+.rt-dot[data-rating="2"] { --rating-color: color-mix(in srgb, var(--book-pill) 75%, var(--book-action) 25%); }
+.rt-dot[data-rating="3"] { --rating-color: color-mix(in srgb, var(--book-pill) 50%, var(--book-action) 50%); }
+.rt-dot[data-rating="4"] { --rating-color: color-mix(in srgb, var(--book-pill) 25%, var(--book-action) 75%); }
+.rt-dot[data-rating="5"] { --rating-color: var(--book-action); }
+.rt-dot.on {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 4.5px var(--rating-color);
+}
+.rt-title { font: 500 22px/1.25 'Lora', Georgia, serif; text-align: center; margin: 0; }
+.rt-sub { color: var(--text2); font: 15px/1.4 'Inter', sans-serif; text-align: center; margin-top: 4px; }
+
+/* лучшие цитаты */
+.qt-head { display: flex; justify-content: space-between; align-items: baseline; }
+.qt-count { color: var(--text2); font: 500 13px 'Inter', sans-serif; }
+.qt-list { display: flex; flex-direction: column; gap: 10px; }
+.qt-card {
+  position: relative;
+  padding: 14px 48px 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.qt-text { font: 14px/1.45 'Lora', Georgia, serif; }
+.qt-meta { margin-top: 8px; color: var(--text2); font: 500 11px 'Inter', sans-serif; }
+.qt-x {
+  position: absolute; top: 2px; right: 2px;
+  width: 44px; height: 44px;
+  border: 0; background: none; color: var(--text2);
+  display: flex; align-items: center; justify-content: center;
+}
+.qt-x:hover { color: var(--active); }
+.qt-add { margin-top: 12px; }
+.qt-empty {
+  padding: 20px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  color: var(--text2);
+  font-size: 13px; line-height: 1.45;
+  text-align: center;
+}
+
+/* выбор цитат из закладок */
+.pk-overlay {
+  position: absolute; inset: 0;
+  background: rgba(58,42,45,.3);
+  display: none;
+  align-items: flex-end;
+  z-index: 5;
+}
+.pk-overlay.open { display: flex; }
+.pk-sheet {
+  width: 100%; box-sizing: border-box;
+  max-height: 78%;
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  padding: 20px 20px 32px;
+  display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 -8px 30px rgba(58,42,45,.18);
+}
+.pk-title { font: 600 20px 'Lora', serif; }
+.pk-sub { color: var(--text2); font-size: 13px; margin-bottom: 4px; }
+.pk-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.pk-row {
+  display: flex; gap: 12px; align-items: flex-start;
+  min-height: 56px; padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: left; width: 100%; box-sizing: border-box;
+  font-family: inherit; color: var(--text);
+}
+.pk-row:hover { border-color: var(--active); }
+.pk-row.on { border-color: var(--active); }
+.pk-check {
+  width: 24px; height: 24px; flex: none;
+  border-radius: 8px;
+  border: 1.5px solid var(--text2);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+}
+.pk-row.on .pk-check { background: var(--active); border-color: var(--active); }
+.pk-q {
+  font: 13px/1.4 'Lora', serif;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pk-m { color: var(--text2); font: 500 11px 'Inter', sans-serif; margin-top: 4px; display: block; }
+.pk-empty { color: var(--text2); font-size: 13px; line-height: 1.45; text-align: center; padding: 18px 10px; }
+
+/* ============================================================
+   КАРТОЧКИ ЗАКЛАДОК — миниатюрные бумажные вкладки
+   ============================================================ */
+.bookmark-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  border: 1px solid rgba(58,42,45,.13);
+  border-radius: 14px;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.45), rgba(255,255,255,0) 45%),
+    #F8F0EE;
+  box-shadow: 0 3px 10px rgba(58,42,45,.08);
+  padding: 11px 12px 9px 17px;
+  color: var(--text, #3A2A2D);
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+  transition: transform .14s, box-shadow .14s;
+}
+.bookmark-card:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(58,42,45,.11); }
+.bm-hit {
+  position: absolute; inset: 0; z-index: 1;
+  border: 0; border-radius: inherit;
+  background: none; padding: 0;
+}
+.bm-hit:focus-visible { outline-offset: -2px; }
+.bookmark-card:focus-within { box-shadow: 0 5px 14px rgba(58,42,45,.11); }
+.bookmark-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 5px;
+  background: var(--bookmark-color, #D9A9A6);
+}
+.bookmark-card::after {
+  content: ''; position: absolute; right: 13px; top: 0;
+  width: 13px; height: 25px;
+  background: var(--bookmark-color, #D9A9A6);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  opacity: .72;
+}
+.bm-head { display: flex; align-items: flex-start; gap: 8px; padding-right: 22px; }
+.bm-title {
+  flex: 1; min-width: 0;
+  font: 700 12px 'Inter', sans-serif;
+  color: var(--active, #8F4E55);
+}
+.bm-edit {
+  width: 28px; height: 28px; flex: none;
+  margin: -4px -4px 0 0;
+  border: 0; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--text2);
+  position: relative; z-index: 2;
+}
+.bm-edit:hover { background: rgba(58,42,45,.09); color: var(--active); }
+.bm-page-pill {
+  flex: none;
+  align-self: center;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(58,42,45,.09);
+  color: var(--active, #B0686E);
+  font: 700 10px 'Inter', sans-serif;
+  white-space: nowrap;
+}
+.bm-detail .bookmark-card::after { display: none; }
+.bm-detail .bm-head { align-items: center; padding-right: 0; }
+.bm-detail .bm-edit { margin: -5px -5px 0 0; }
+.bm-fragment {
+  margin-top: 5px;
+  font-family: 'Lora', Georgia, serif;
+  font-size: 14px; line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bm-note {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-left: 3px solid var(--hl, #F0CBA0);
+  border-radius: 8px;
+  background: rgba(240,203,160,.25);
+}
+.bm-detail .bm-note {
+  border-left-color: var(--bookmark-color, #D9A9A6);
+  background: rgba(176,104,110,.14);
+}
+.bm-note span {
+  display: block;
+  color: var(--text2);
+  font: 700 11px 'Inter', sans-serif;
+  margin-bottom: 3px;
+}
+.bm-note p {
+  font-size: 12px; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bm-meta {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(58,42,45,.08);
+  display: flex; flex-wrap: wrap; gap: 4px 8px;
+  color: var(--text2, #85706F);
+  font: 500 11px 'Inter', sans-serif;
+}
+.bm-meta span + span::before { content: '·'; margin-right: 8px; color: rgba(58,42,45,.32); }
+
+/* общий экран закладок */
+.bm-empty {
+  margin: 26px 20px;
+  padding: 28px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 20px;
+  text-align: center;
+  color: var(--text2);
+  background: rgba(248,240,238,.55);
+}
+.bm-empty strong {
+  display: block;
+  color: var(--text);
+  font-family: 'Lora', serif;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.bm-group { margin: 0 20px 18px; }
+.bm-chapter-label {
+  margin: 10px 0 7px 2px;
+  color: var(--active);
+  font: 700 12px 'Inter', sans-serif;
+}
+.bm-detail .bm-chapter-label:first-of-type { margin-top: 2px; }
+.bm-group .bookmark-card { margin-bottom: 9px; }
+.bm-book-grid { margin: 0 20px; }
+.s-bookmarks.bm-detail-mode .m-title { display: none; }
+.s-bookmarks.bm-detail-mode #bookmarks-list { padding-top: 48px; }
+
+.bm-back-row { margin: 0 20px 12px; }
+.bm-back-button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(248,240,238,.72);
+  color: var(--text);
+  min-height: 36px;
+  padding: 0 13px;
+  display: inline-flex; align-items: center; gap: 7px;
+  font: 600 12px 'Inter', sans-serif;
+}
+.bm-back-button:hover { background: #F8F0EE; }
+.bm-back-button svg { color: var(--active); }
+
+/* ============================================================
+   ЭКРАНЫ КАРТОЧЕК — блаш / винный rose, Literata + Inter
+   ============================================================ */
+.s-add, .s-reader {
+  --bg: #F7ECE8;
+  --surface: #FCF6F3;
+  --border: #E6CFCB;
+  --primary: #A24F5E;
+  --text: #2E2023;
+  --text2: #7A6465;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.c-hd {
+  display: flex; align-items: center; gap: 4px;
+  padding: calc(56px + env(safe-area-inset-top, 0px)) 8px 12px;
+}
+.c-hd h1 { font-family: 'Literata', serif; margin: 0; font-size: 24px; font-weight: 600; }
+.c-ib {
+  background: none; border: 0;
+  min-width: 44px; min-height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text);
+  border-radius: 12px;
+}
+.c-ib:hover { background: rgba(46,32,35, .07); }
+.c-ib:active { background: rgba(46,32,35, .06); }
+.s-reader[data-theme="dark"] .c-ib:hover { background: rgba(235,221,217, .08); }
+
+.c-btn {
+  background: var(--primary); color: #fff; border: 0;
+  border-radius: 14px; min-height: 52px;
+  font: 600 16px 'Inter', sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: filter .15s, transform .05s;
+}
+.c-btn:hover { filter: brightness(1.1); }
+.c-btn:active { transform: scale(.98); }
+
+/* --- добавление книги --- */
+.c-drop {
+  border: 1.5px dashed var(--primary);
+  border-radius: 20px;
+  padding: 28px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  text-align: center;
+  background: var(--surface);
+  transition: background .15s;
+}
+.c-drop.dragover { box-shadow: inset 0 0 0 999px rgba(46,32,35,.05); }
+.c-drop-title { font-family: 'Literata', serif; font-size: 19px; font-weight: 600; }
+.c-sub { color: var(--text2); font-size: 13px; }
+.c-label { font: 600 15px 'Inter', sans-serif; margin-top: 10px; }
+.c-row {
+  display: flex; align-items: center; gap: 14px;
+  min-height: 60px; padding: 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font: 500 15px 'Inter', sans-serif;
+  width: 100%; text-align: left;
+  color: var(--text);
+  transition: background .15s;
+}
+.c-row:hover { box-shadow: inset 0 0 0 999px rgba(46,32,35,.05); }
+.c-row svg { color: var(--text2); flex: none; }
+.c-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.c-fill { height: 100%; border-radius: 3px; background: var(--primary); transition: width .3s; }
+
+/* --- читалка --- */
+.s-reader { transition: background .25s, color .25s; }
+.r-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(48px + env(safe-area-inset-top, 0px)) 8px 0;
+}
+.r-chapter {
+  color: var(--text2); font-weight: 500; font-size: 14px;
+  max-width: 230px; margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.r-text {
+  font-family: 'Literata', Georgia, serif;
+  padding: 20px 26px;
+  font-size: 18px; line-height: 1.7;
+  flex: 1; overflow-y: auto;
+  scrollbar-width: none;
+  transition: font-size .15s, line-height .15s;
+  user-select: text;
+}
+.r-text::-webkit-scrollbar { display: none; }
+.r-text p { margin: 0 0 16px; }
+mark.bookmark-highlight {
+  color: inherit;
+  background: rgba(162,79,94,.3);
+  border-radius: 3px;
+  padding: 1px 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.r-progress { padding: 0 20px 8px; }
+.r-progress-row { display: flex; align-items: center; gap: 10px; }
+.r-progress-row .c-track { flex: 1; height: 4px; border-radius: 2px; }
+.r-page-btn {
+  width: 34px; height: 34px; flex: none;
+  border: 1px solid var(--border); border-radius: 50%;
+  background: var(--surface); color: inherit;
+  display: flex; align-items: center; justify-content: center;
+}
+.r-page-btn:active:not(:disabled) { transform: scale(.95); }
+.r-page { color: var(--text2); font-size: 13px; margin-top: 8px; text-align: center; }
+.r-bar {
+  margin-top: auto;
+  display: flex; justify-content: space-around;
+  padding: 8px 0 calc(28px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  transition: background .25s, border-color .25s;
+}
+.r-bar button {
+  background: none; border: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font: 500 11px 'Inter', sans-serif;
+  color: inherit;
+  opacity: .75;
+  min-height: 44px; min-width: 64px;
+}
+.r-bar button:hover { opacity: 1; }
+.r-bar button:active { opacity: 1; }
+
+/* темы читалки */
+.s-reader[data-theme="light"] { --bg: #F7ECE8; --surface: #FCF6F3; --border: #E6CFCB; --text: #2E2023; --text2: #7A6465; }
+.s-reader[data-theme="sepia"] { --bg: #F3E6D3; --surface: #F9F0E2; --border: #E0CDB2; --text: #3E2C25; --text2: #705B4E; }
+.s-reader[data-theme="dark"]  { --bg: #241A1D; --surface: #31242A; --border: #4A3A40; --text: #EBDDD9; --text2: #B5A2A2; --focus: #E2A0AC; color-scheme: dark; }
+.s-reader .c-ib { color: inherit; }
+.r-bookmarked svg { fill: var(--primary); stroke: var(--primary); }
+.s-reader[data-theme="dark"] .r-bookmarked svg { fill: #E2A0AC; stroke: #E2A0AC; }
+.s-reader[data-theme="dark"] .c-fill { background: #E2A0AC; }
+.s-reader[data-theme="dark"] .r-page-btn { background: #31242A; }
+.s-reader[data-theme="dark"] mark.bookmark-highlight { background: rgba(226,160,172,.35); }
+.s-reader.sheet-open .r-text, .s-reader.sheet-open .r-top { opacity: .45; transition: opacity .25s; }
+
+/* --- нижние шиты читалки --- */
+.sheet-overlay {
+  position: absolute; inset: 0;
+  background: rgba(46,32,35, 0);
+  display: flex; flex-direction: column;
+  pointer-events: none;
+  visibility: hidden;
+  transition: background .25s, visibility 0s .3s;
+  z-index: 5;
+}
+.sheet-overlay.open {
+  pointer-events: auto;
+  visibility: visible;
+  background: rgba(46,32,35, .08);
+  transition: background .25s;
+}
+.sheet-dim { flex: 1; }
+.sheet {
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  padding: 20px 20px calc(36px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 30px rgba(46,32,35, .15);
+  display: flex; flex-direction: column; gap: 18px;
+  color: var(--text);
+  transform: translateY(105%);
+  transition: transform .3s cubic-bezier(.32, .72, .35, 1);
+  overscroll-behavior: contain;
+}
+.sheet-overlay.open .sheet { transform: translateY(0); }
+.sheet-title { font-family: 'Literata', serif; font-size: 20px; font-weight: 600; }
+
+.sh-slider-row { display: flex; align-items: center; gap: 14px; }
+.sh-slider-row .a-small { font-family: 'Literata', serif; font-size: 14px; }
+.sh-slider-row .a-big { font-family: 'Literata', serif; font-size: 24px; }
+.sh-slider {
+  flex: 1; -webkit-appearance: none; appearance: none;
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, var(--primary) var(--val, 50%), var(--border) var(--val, 50%));
+}
+.sh-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--primary); cursor: pointer;
+  box-shadow: 0 1px 4px rgba(46,32,35, .3);
+}
+.sh-slider::-moz-range-thumb {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--primary); cursor: pointer; border: 0;
+}
+.s-reader[data-theme="dark"] .sh-slider::-webkit-slider-thumb { background: #E2A0AC; }
+.s-reader[data-theme="dark"] .sh-slider::-moz-range-thumb { background: #E2A0AC; }
+.s-reader[data-theme="dark"] .sh-slider { background: linear-gradient(to right, #E2A0AC var(--val, 50%), var(--border) var(--val, 50%)); }
+
+.sh-chips { display: flex; gap: 8px; }
+.sh-chip {
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: 20px;
+  padding: 0 14px; min-height: 36px;
+  font: 500 13px 'Inter', sans-serif;
+  color: var(--text);
+  transition: background .15s, border-color .15s, color .15s;
+}
+.sh-chip:hover { border-color: var(--primary); }
+.sh-chip.on { background: #A24F5E; border-color: #A24F5E; color: #fff; }
+.sh-chip.on:hover { border-color: #A24F5E; }
+.sh-chip.grow { flex: 1; }
+.sh-theme {
+  flex: 1; border-radius: 12px; min-height: 56px;
+  font: 500 13px 'Inter', sans-serif;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.sh-theme:hover { border-color: #A24F5E; }
+.sh-theme[data-t="light"] { background: #F7ECE8; color: #2E2023; }
+.sh-theme[data-t="sepia"] { background: #F3E6D3; color: #3E2C25; }
+.sh-theme[data-t="dark"]  { background: #241A1D; color: #EBDDD9; }
+.sh-theme.on { border: 2px solid #A24F5E; box-shadow: inset 0 0 0 1px #A24F5E; }
+.sh-theme[data-t="dark"].on { border-color: #A24F5E; box-shadow: inset 0 0 0 1px #A24F5E; }
+
+/* панель оглавления и закладок главы */
+.reader-panel-list {
+  max-height: 390px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 9px;
+  padding-right: 2px;
+  overscroll-behavior: contain;
+}
+.toc-row {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 14px;
+  min-height: 58px;
+  padding: 10px 12px;
+  display: flex; align-items: center; gap: 11px;
+  color: var(--text);
+  text-align: left;
+}
+.toc-row:hover { box-shadow: inset 0 0 0 999px rgba(46,32,35, .05); }
+.s-reader[data-theme="dark"] .toc-row:hover { box-shadow: inset 0 0 0 999px rgba(235,221,217, .05); }
+.toc-num {
+  width: 30px; height: 30px; flex: none;
+  border-radius: 9px;
+  background: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font: 700 12px 'Inter', sans-serif;
+}
+.s-reader[data-theme="dark"] .toc-num { background: #E2A0AC; color: #241A1D; }
+.toc-title { flex: 1; min-width: 0; }
+.toc-title strong { display: block; font-family: 'Literata', serif; font-size: 15px; font-weight: 500; }
+.toc-title span { display: block; color: var(--text2); font-size: 12px; margin-top: 2px; }
+.panel-empty {
+  padding: 18px 12px;
+  color: var(--text2);
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  text-align: center;
+  font-size: 13px;
+}
+.reader-panel-list .bookmark-card { --text: #2E2023; --text2: #7A6465; --active: #A24F5E; flex: none; background: linear-gradient(135deg, rgba(255,255,255,.45), rgba(255,255,255,0) 45%), #FCF6F3; }
+
+/* всплывающая кнопка выделения */
+.selection-pop {
+  position: absolute;
+  z-index: 60;
+  display: none;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 6px 16px rgba(46,32,35,.28));
+}
+.selection-pop.show { display: block; }
+.selection-pop button {
+  border: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  display: flex; align-items: center; gap: 7px;
+  background: #A24F5E;
+  color: #fff;
+  font: 600 13px 'Inter', sans-serif;
+  white-space: nowrap;
+}
+.selection-pop svg { color: #F0CBA0; }
+
+/* редактор закладки */
+.modal-overlay {
+  position: absolute; inset: 0;
+  z-index: 80;
+  display: flex; align-items: flex-end;
+  background: rgba(46,32,35,0);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity .22s, background .22s, visibility 0s .3s;
+}
+.modal-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  background: rgba(46,32,35,.28);
+  transition: opacity .22s, background .22s;
+}
+.modal-dim { position: absolute; inset: 0; }
+.bm-editor {
+  --primary: #A24F5E;
+  position: relative;
+  width: 100%;
+  max-height: 84%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #FCF6F3;
+  color: #2E2023;
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -12px 34px rgba(46,32,35,.25);
+  padding: 20px 20px calc(30px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(102%);
+  transition: transform .3s cubic-bezier(.32,.72,.35,1);
+}
+.modal-overlay.open .bm-editor { transform: translateY(0); }
+.bm-editor-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.bm-editor-title { font-family: 'Literata', serif; font-size: 21px; font-weight: 600; }
+.bm-close {
+  width: 36px; height: 36px;
+  border: 0; border-radius: 11px;
+  background: rgba(46,32,35,.06); color: #2E2023;
+  display: flex; align-items: center; justify-content: center;
+}
+.editor-quote {
+  padding: 11px 12px;
+  border-left: 4px solid #A24F5E;
+  border-radius: 10px;
+  background: #F7ECE8;
+  font-family: 'Literata', serif;
+  font-size: 14px;
+  line-height: 1.5;
+  max-height: 112px;
+  overflow-y: auto;
+}
+.editor-meta { color: #7A6465; font-size: 12px; margin-top: 8px; }
+.editor-field { display: block; margin-top: 14px; }
+.editor-field span {
+  display: block;
+  color: #7A6465;
+  font: 600 12px 'Inter', sans-serif;
+  margin-bottom: 6px;
+}
+.editor-field input, .editor-field textarea {
+  width: 100%;
+  border: 1px solid #E6CFCB;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #2E2023;
+  font: 500 14px 'Inter', sans-serif;
+  padding: 11px 12px;
+  outline: none;
+}
+.editor-field textarea { min-height: 94px; resize: vertical; line-height: 1.45; }
+.editor-field input:focus, .editor-field textarea:focus { border-color: #A24F5E; box-shadow: 0 0 0 2px rgba(162,79,94,.16); }
+.editor-actions { display: flex; gap: 10px; margin-top: 18px; }
+.editor-actions .c-btn { flex: 1; min-height: 48px; font-size: 15px; }
+.editor-actions .secondary {
+  background: transparent;
+  color: #A24F5E;
+  border: 1px solid #A24F5E;
+}
+.editor-delete {
+  width: 100%;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #A24F5E;
+  font: 600 13px 'Inter', sans-serif;
+  min-height: 40px;
+  transition: background .15s, color .15s;
+}
+.editor-delete:hover { background: rgba(162,79,94,.08); }
+.editor-delete.armed {
+  background: #A24F5E;
+  color: #fff;
+}
+
+/* анимация появления экранов */
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.screen.active { animation: fadein .22s ease; }
+
+/* тост */
+.toast {
+  position: absolute; left: 50%; bottom: 100px;
+  transform: translateX(-50%) translateY(10px);
+  background: rgba(46,32,35, .88);
+  color: #F7ECE8;
+  font: 500 13px 'Inter', sans-serif;
+  padding: 10px 18px;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity .25s, transform .25s;
+  pointer-events: none;
+  z-index: 100;
+  white-space: nowrap;
+  max-width: calc(100% - 40px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+
+  <!-- ==================== ГЛАВНАЯ ==================== -->
+  <section class="screen s-home active" id="screen-home">
+    <div class="scroll">
+      <h1 class="visually-hidden">Библиотека</h1>
+      <div class="m-search">
+        <input type="search" id="search-input" name="library-search" autocomplete="off" aria-label="Поиск по библиотеке" placeholder="Поиск по библиотеке…">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+      </div>
+
+
+      <div class="m-section">
+        <h2 class="m-section-label">Продолжить чтение</h2>
+        <div id="continue-card"></div>
+      </div>
+
+      <div class="m-section">
+        <h2 class="m-section-label">Недавние</h2>
+        <div class="m-recent" id="recent-row"></div>
+      </div>
+
+      <button type="button" class="m-add" data-action="go-add">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Добавить книгу
+      </button>
+
+      <div class="m-section" style="padding-top:18px;padding-bottom:24px">
+        <div class="m-grid" id="book-grid"></div>
+        <div id="grid-empty" role="status" style="display:none;text-align:center;color:var(--text2);font-size:14px;padding:32px 0">Ничего не найдено</div>
+      </div>
+    </div>
+
+    <nav class="m-nav" aria-label="Основная навигация">
+      <button type="button" class="on" data-nav="screen-home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-favorites">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-bookmarks">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+      <div class="m-home-ind"></div>
+    </nav>
+  </section>
+
+  <!-- ==================== ИЗБРАННОЕ ==================== -->
+  <section class="screen s-favorites" id="screen-favorites">
+    <div class="scroll">
+      <h1 class="m-title">Избранное</h1>
+      <div class="m-section" style="padding-top:0;padding-bottom:24px">
+        <div class="m-grid" id="favorites-grid"></div>
+        <div id="favorites-empty" role="status" style="display:none;text-align:center;color:var(--text2);font-size:14px;padding:42px 24px;line-height:1.5">В избранном пока пусто</div>
+      </div>
+    </div>
+    <nav class="m-nav" aria-label="Основная навигация">
+      <button type="button" data-nav="screen-home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+      </button>
+      <button type="button" class="on" data-nav="screen-favorites">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-bookmarks">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+      <div class="m-home-ind"></div>
+    </nav>
+  </section>
+
+  <!-- ==================== ВСЕ ЗАКЛАДКИ ==================== -->
+  <section class="screen s-bookmarks" id="screen-bookmarks">
+    <div class="scroll">
+      <h1 class="m-title">Закладки</h1>
+      <div id="bookmarks-list" style="padding-bottom:24px"></div>
+    </div>
+    <nav class="m-nav" aria-label="Основная навигация">
+      <button type="button" data-nav="screen-home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-favorites">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+      </button>
+      <button type="button" class="on" data-nav="screen-bookmarks">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+      <div class="m-home-ind"></div>
+    </nav>
+  </section>
+
+  <!-- ==================== НАСТРОЙКИ ==================== -->
+  <section class="screen s-settings" id="screen-settings">
+    <div class="scroll">
+      <h1 class="m-title">Настройки</h1>
+      <div class="m-section" style="padding-bottom:24px">
+        <button type="button" class="m-rowitem" data-action="toast-message" data-message="Раздел в разработке">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+          Профиль
+          <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="m-rowitem" data-action="toast-message" data-message="Раздел тем в разработке">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.4 0 2-.9 2-1.8 0-.8-.5-1.4-.5-2.2 0-1 .8-1.8 1.9-1.8H17a4 4 0 004-4c0-4.5-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10.5" cy="7.5" r="1.1"/><circle cx="15" cy="7.8" r="1.1"/></svg>
+          Темы
+          <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="m-rowitem" data-action="toast-message" data-message="Закладки хранятся локально на этом устройстве">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>
+          Хранилище и импорт
+          <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="m-rowitem" data-action="toast-message" data-message="Mood · версия 0.2 · закладки и заметки">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 12v4"/></svg>
+          О приложении
+          <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="m-nav" aria-label="Основная навигация">
+      <button type="button" data-nav="screen-home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-favorites">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+      </button>
+      <button type="button" data-nav="screen-bookmarks">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
+      <button type="button" class="on" data-nav="screen-settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+      <div class="m-home-ind"></div>
+    </nav>
+  </section>
+
+  <!-- ==================== СТРАНИЦА КНИГИ ==================== -->
+  <section class="screen s-book" id="screen-book">
+    <div class="scroll">
+      <div class="bk-hd">
+        <button type="button" class="bk-back" aria-label="Назад" data-action="back-book-screen">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="bk-hd-title">Книга</div>
+      </div>
+      <div id="book-hero"></div>
+      <div id="book-rating"></div>
+      <div id="book-quotes"></div>
+    </div>
+    <div class="pk-overlay" id="quote-picker" aria-hidden="true"></div>
+  </section>
+
+  <!-- ==================== ДОБАВИТЬ КНИГУ ==================== -->
+  <section class="screen s-add" id="screen-add">
+    <div class="c-hd">
+      <button type="button" class="c-ib" aria-label="Назад" data-action="go-home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1>Добавить книгу</h1>
+    </div>
+    <div class="scroll">
+      <div style="padding:8px 20px;display:flex;flex-direction:column;gap:12px">
+        <div class="c-drop" id="drop-zone">
+          <span style="color:var(--primary)">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>
+          </span>
+          <div class="c-drop-title">Загрузите любой файл книги</div>
+          <div class="c-sub">EPUB, FB2, PDF, TXT, MOBI и другие</div>
+          <button type="button" class="c-btn" style="width:100%;margin-top:8px" data-action="simulate-upload">Выбрать файл</button>
+        </div>
+
+        <div class="c-label">Другие источники</div>
+        <button type="button" class="c-row" data-action="toast-message" data-message="Выбор папки — в прототипе недоступно">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6a3 3 0 00-3 3v13a2 2 0 012-2h7z"/></svg>
+          Папка на телефоне
+        </button>
+        <button type="button" class="c-row" data-action="toast-message" data-message="Облако — в прототипе недоступно">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>
+          Облачное хранилище
+        </button>
+        <button type="button" class="c-row" data-action="toast-message" data-message="Импорт по ссылке — в прототипе недоступно">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Ссылка из интернета
+        </button>
+
+        <div class="c-label">Загрузка</div>
+        <div class="c-row" id="upload-card" style="flex-direction:column;align-items:stretch;justify-content:center;gap:8px;padding:12px 16px;min-height:64px">
+          <div style="display:flex;justify-content:space-between;font-size:14px">
+            <span id="upload-name">книга.epub</span>
+            <span class="c-sub" id="upload-pct">60%</span>
+          </div>
+          <div class="c-track" role="progressbar" aria-label="Прогресс загрузки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" id="upload-track"><div class="c-fill" id="upload-fill" style="width:60%"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ЧИТАЛКА ==================== -->
+  <section class="screen s-reader" id="screen-reader" data-theme="light">
+    <div class="r-top">
+      <button type="button" class="c-ib" aria-label="Назад к книге" data-action="back-book">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1 class="r-chapter" id="reader-chapter">Глава</h1>
+      <button type="button" class="c-ib" id="reader-bookmark" aria-label="Быстрая закладка" data-action="quick-bookmark">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
+    </div>
+
+    <div class="r-text" id="reader-text"></div>
+
+    <div class="r-progress">
+      <div class="r-progress-row">
+        <button type="button" class="r-page-btn" id="prev-page" aria-label="Предыдущая страница" data-action="prev-page">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="c-track" role="progressbar" aria-label="Прогресс чтения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="reader-progress-track"><div class="c-fill" id="reader-progress-fill" style="width:0%"></div></div>
+        <button type="button" class="r-page-btn" id="next-page" aria-label="Следующая страница" data-action="next-page">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="r-page" id="reader-page-label"></div>
+    </div>
+
+    <nav class="r-bar">
+      <button type="button" data-action="open-toc">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Оглавление
+      </button>
+      <button type="button" data-action="open-sheet">
+        <span style="font-family:'Literata',serif;font-size:20px;height:24px;line-height:24px">Aa</span>
+        Вид
+      </button>
+      <button type="button" data-action="toast-message" data-message="Поиск по тексту — в прототипе недоступен">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+        Поиск
+      </button>
+      <button type="button" data-action="open-chapter-bookmarks">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+        Закладки
+      </button>
+    </nav>
+
+    <!-- шит оформления -->
+    <div class="sheet-overlay" id="sheet-overlay">
+      <div class="sheet-dim" data-action="close-sheet"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Оформление текста">
+        <div class="sheet-title">Оформление</div>
+
+        <div class="sh-slider-row">
+          <span class="a-small">А</span>
+          <input type="range" class="sh-slider" id="font-slider" min="14" max="26" value="18" step="1" aria-label="Размер шрифта текста">
+          <span class="a-big">А</span>
+        </div>
+
+        <div class="sh-chips" id="font-chips" role="group" aria-label="Гарнитура">
+          <button type="button" class="sh-chip on" data-font="'Literata', Georgia, serif" style="font-family:'Literata',serif" aria-pressed="true">Literata</button>
+          <button type="button" class="sh-chip" data-font="'Inter', sans-serif" style="font-family:'Inter',sans-serif" aria-pressed="false">Inter</button>
+          <button type="button" class="sh-chip" data-font="Georgia, 'Times New Roman', serif" style="font-family:Georgia,serif" aria-pressed="false">Системный</button>
+        </div>
+
+        <div class="sh-chips" id="theme-chips" role="group" aria-label="Тема чтения">
+          <button type="button" class="sh-theme on" data-t="light" aria-pressed="true">Светлая</button>
+          <button type="button" class="sh-theme" data-t="sepia" aria-pressed="false">Сепия</button>
+          <button type="button" class="sh-theme" data-t="dark" aria-pressed="false">Тёмная</button>
+        </div>
+
+        <div class="sh-chips" id="spacing-chips" role="group" aria-label="Интерлиньяж">
+          <button type="button" class="sh-chip grow" data-lh="1.45" aria-pressed="false">Плотно</button>
+          <button type="button" class="sh-chip grow on" data-lh="1.7" aria-pressed="true">Обычно</button>
+          <button type="button" class="sh-chip grow" data-lh="1.95" aria-pressed="false">Свободно</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- шит оглавления / закладок главы -->
+    <div class="sheet-overlay" id="reader-panel-overlay">
+      <div class="sheet-dim" data-action="close-reader-panel"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reader-panel-title">
+        <div class="sheet-title" id="reader-panel-title">Оглавление</div>
+        <div class="reader-panel-list" id="reader-panel-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- всплывающее действие для выделенного текста -->
+  <div class="selection-pop" id="selection-pop">
+    <button type="button" data-action="bookmark-selection">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7v6M9 10h6"/></svg>
+      В закладки
+    </button>
+  </div>
+
+  <!-- редактор закладки -->
+  <div class="modal-overlay" id="bookmark-modal" aria-hidden="true">
+    <div class="modal-dim" data-action="close-bookmark-modal"></div>
+    <div class="bm-editor" role="dialog" aria-modal="true" aria-labelledby="bookmark-editor-title">
+      <div class="bm-editor-head">
+        <div class="bm-editor-title" id="bookmark-editor-title">Новая закладка</div>
+        <button type="button" class="bm-close" aria-label="Закрыть" data-action="close-bookmark-modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="editor-quote" id="editor-fragment"></div>
+      <div class="editor-meta" id="editor-meta"></div>
+
+      <label class="editor-field">
+        <span>Название закладки</span>
+        <input type="text" id="editor-title" maxlength="60" autocomplete="off" placeholder="Например: Важная мысль">
+      </label>
+      <label class="editor-field">
+        <span>Личная заметка</span>
+        <textarea id="editor-note" placeholder="Добавьте комментарий, мысль или впечатление"></textarea>
+      </label>
+
+      <div class="editor-actions">
+        <button type="button" class="c-btn secondary" data-action="close-bookmark-modal">Отмена</button>
+        <button type="button" class="c-btn" data-action="save-bookmark">Сохранить</button>
+      </div>
+      <button type="button" class="editor-delete" id="editor-delete" data-action="delete-bookmark">Удалить закладку</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+/* ============================================================
+   ДАННЫЕ КНИГ
+   ============================================================ */
+const openLibraryCover = isbn => `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
+
+const BOOK_SEEDS = [
+  { id: 'demo', title: 'Пример книги', author: 'Пример автора', color: '#9E5264', fav: true, isNew: false, empty: false, hero: 'Герой', place: 'город', object: 'рукопись', mood: 'тёплый', variant: 0 },
+  { id: 'hp-1', title: 'Гарри Поттер и философский камень', author: 'Дж. К. Роулинг', color: '#7A2E35', cover: openLibraryCover('0747532745'), fav: true, compact: true, hero: 'Герой', place: 'замок', object: 'письмо', mood: 'густой', variant: 1 },
+  { id: 'hp-2', title: 'Гарри Поттер и Тайная комната', author: 'Дж. К. Роулинг', color: '#2F5D50', cover: openLibraryCover('0747538492'), fav: false, compact: true, hero: 'Герой', place: 'коридор', object: 'ключ', mood: 'холодный', variant: 2 },
+  { id: 'hp-3', title: 'Гарри Поттер и узник Азкабана', author: 'Дж. К. Роулинг', color: '#35446F', cover: openLibraryCover('0747542155'), fav: false, compact: true, hero: 'Герой', place: 'лес', object: 'карта', mood: 'тревожный', variant: 3 },
+  { id: 'hp-4', title: 'Гарри Поттер и Кубок огня', author: 'Дж. К. Роулинг', color: '#8A4A28', cover: openLibraryCover('074754624X'), fav: false, compact: true, hero: 'Герой', place: 'зал', object: 'кубок', mood: 'яркий', variant: 4 },
+  { id: 'hp-5', title: 'Гарри Поттер и Орден Феникса', author: 'Дж. К. Роулинг', color: '#435A7A', cover: openLibraryCover('0747551006'), fav: false, compact: true, hero: 'Герой', place: 'город', object: 'печать', mood: 'плотный', variant: 5 },
+  { id: 'hp-6', title: 'Гарри Поттер и Принц-полукровка', author: 'Дж. К. Роулинг', color: '#5B3D6D', cover: openLibraryCover('0747581088'), fav: false, compact: true, hero: 'Герой', place: 'башня', object: 'дневник', mood: 'горький', variant: 6 },
+  { id: 'hp-7', title: 'Гарри Поттер и Дары Смерти', author: 'Дж. К. Роулинг', color: '#6B4933', cover: openLibraryCover('0747591059'), fav: true, compact: true, hero: 'Герой', place: 'дорога', object: 'медальон', mood: 'суровый', variant: 7 },
+  { id: 'tw-1', title: 'Сумерки', author: 'Стефани Майер', color: '#2C2428', cover: openLibraryCover('0316015849'), fav: true, compact: true, hero: 'Герой', place: 'лес', object: 'зеркало', mood: 'тихий', variant: 8 },
+  { id: 'tw-2', title: 'Новолуние', author: 'Стефани Майер', color: '#6E1F2D', cover: openLibraryCover('0316160199'), fav: false, compact: true, hero: 'Герой', place: 'побережье', object: 'лепесток', mood: 'холодный', variant: 9 },
+  { id: 'tw-3', title: 'Затмение', author: 'Стефани Майер', color: '#7B2430', cover: openLibraryCover('0316160202'), fav: false, compact: true, hero: 'Герой', place: 'поляна', object: 'лента', mood: 'напряжённый', variant: 10 },
+  { id: 'tw-4', title: 'Рассвет', author: 'Стефани Майер', color: '#3B303A', cover: openLibraryCover('031606792X'), fav: false, compact: true, hero: 'Герой', place: 'дом', object: 'пешка', mood: 'ясный', variant: 11 },
+  { id: 'empty-1', title: 'Пустая книга 1', author: '', color: '#A96673', fav: false, isNew: true, empty: true },
+  { id: 'empty-2', title: 'Пустая книга 2', author: '', color: '#6E4258', fav: true, isNew: false, empty: true },
+];
+
+const CHAPTER_TITLES = [
+  'Первый знак',
+  'Перекрёсток',
+  'Тихий свет',
+  'Незримый поворот',
+  'Возвращение',
+];
+
+const PARAGRAPH_TEMPLATES = [
+  '{hero} вышел на улицу, когда {place} уже погружался в вечерние сумерки. Воздух казался {mood}м и плотным, а в окнах домов один за другим зажигались тёплые огни, похожие на знаки давно забытого алфавита.',
+  'Утро принесло с собой ясность, которой так не хватало накануне. {object}, лежавший на столе, вдруг показался не вещью, а молчаливым вопросом, на который предстояло ответить без свидетелей и без спешки.',
+  'Память устроена странно: она редко возвращает события целиком, зато бережно хранит запах дождя, скрип половицы, случайно услышанную фразу. Именно из таких осколков складывалась теперь дорога, по которой шёл герой.',
+  'Во дворе было тихо, только где-то за стеной переговаривались невидимые люди. Их голоса напоминали о том, что жизнь продолжается даже тогда, когда кажется, будто время остановилось в ожидании решения.',
+  'Он остановился у окна и долго смотрел на улицу. В этом простом движении была необходимость собрать мысли, отделить случайное от главного и понять, какой шаг окажется следующим.',
+  'Разговор оборвался раньше, чем успели прозвучать самые важные слова. Однако иногда недосказанность точнее всякой речи: в ней остаётся место для догадок, сомнений и тихой надежды.',
+  'Дорога шла вдоль старых деревьев, и их тени ложились на землю неровными полосами. Казалось, сама природа пыталась подсказать: прямых путей не бывает, но каждый поворот имеет свой смысл.',
+  'К вечеру стало заметно холоднее. {hero} вернулся к столу, раскрыл {object} и почувствовал, что прошлое уже не давит, а словно ждёт, когда его наконец назовут правильным именем.',
+  'Город дышал ровно и равнодушно. Люди проходили мимо, погружённые в собственные дела, и лишь случайный взгляд, задержавшийся на мгновение дольше нужного, напоминал о невидимых связях между ними.',
+  'В этот день всё казалось обычным, и именно поэтому перемены ощущались особенно остро. Они приходят не с громом, а с почти незаметным сдвигом, после которого прежняя жизнь уже не может остаться прежней.',
+  'Свет лампы ложился на страницы мягким кругом. За пределами этого круга комната исчезала в сумраке, и мысль становилась яснее, словно тишина отодвигала всё лишнее на безопасное расстояние.',
+  'Вдали послышался шум, похожий на шаги или на шелест ветра. Никто не смог бы сказать точно, что это было, но с того мгновения ожидание стало осязаемым и наполнило пространство до самых стен.',
+];
+
+function fillTemplate(template, seed) {
+  return template
+    .replaceAll('{hero}', seed.hero)
+    .replaceAll('{place}', seed.place)
+    .replaceAll('{object}', seed.object)
+    .replaceAll('{mood}', seed.mood);
+}
+
+function makeParagraph(seed, chapterIndex, pageIndex, partIndex) {
+  const index = (seed.variant + chapterIndex * 5 + pageIndex * 3 + partIndex * 7) % PARAGRAPH_TEMPLATES.length;
+  return fillTemplate(PARAGRAPH_TEMPLATES[index], seed);
+}
+
+function makeChapter(seed, chapterIndex) {
+  const pagesPerChapter = seed.compact ? 2 : 4;
+  const paragraphsPerPage = seed.compact ? 2 : 3;
+  return {
+    number: chapterIndex + 1,
+    title: CHAPTER_TITLES[chapterIndex % CHAPTER_TITLES.length],
+    pages: Array.from({ length: pagesPerChapter }, (_, pageIndex) => ({
+      paragraphs: Array.from({ length: paragraphsPerPage }, (_, partIndex) => makeParagraph(seed, chapterIndex, pageIndex, partIndex)),
+    })),
+  };
+}
+
+const BOOKS = BOOK_SEEDS.map(seed => ({
+  id: seed.id,
+  title: seed.title,
+  author: seed.author,
+  color: seed.color,
+  cover: seed.cover || null,
+  fav: seed.fav,
+  isNew: seed.isNew,
+  empty: Boolean(seed.empty),
+  compact: Boolean(seed.compact),
+  chapters: seed.empty ? [] : Array.from({ length: seed.compact ? 2 : CHAPTER_TITLES.length }, (_, i) => makeChapter(seed, i)),
+}));
+
+function prepareBooks() {
+  BOOKS.forEach(book => {
+    let pageNumber = 1;
+    book.chapters.forEach((chapter, chapterIndex) => {
+      chapter.pages.forEach((page, pageIndex) => {
+        page.number = pageNumber++;
+        page.localNumber = pageIndex + 1;
+        page.chapterIndex = chapterIndex;
+        page.pageIndex = pageIndex;
+      });
+    });
+    book.totalPages = pageNumber - 1;
+  });
+}
+prepareBooks();
+
+/* ============================================================
+   ХРАНИЛИЩЕ
+   ============================================================ */
+const BOOKMARK_KEY = 'mood.bookmarks.v2';
+const PROGRESS_KEY = 'mood.progress.v2';
+const RATING_KEY = 'mood.ratings.v1';
+const QUOTE_KEY = 'mood.quotes.v1';
+const FAVORITE_KEY = 'mood.favorites.v1';
+
+const storage = (() => {
+  try {
+    const testKey = '__mood_storage_test__';
+    window.localStorage.setItem(testKey, '1');
+    window.localStorage.removeItem(testKey);
+    return window.localStorage;
+  } catch (error) {
+    return null;
+  }
+})();
+
+function loadBookmarks() {
+  if (!storage) return [];
+  const raw = storage.getItem(BOOKMARK_KEY);
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(item => item && item.id && item.bookId) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveBookmarks() {
+  if (!storage) return;
+  storage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarks));
+}
+
+function loadProgress() {
+  if (!storage) return {};
+  try {
+    const parsed = JSON.parse(storage.getItem(PROGRESS_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function saveProgress() {
+  if (!storage) return;
+  storage.setItem(PROGRESS_KEY, JSON.stringify(progressMap));
+}
+
+function loadStoredObject(key) {
+  if (!storage) return {};
+  try {
+    const parsed = JSON.parse(storage.getItem(key) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function saveRatings() {
+  if (!storage) return;
+  storage.setItem(RATING_KEY, JSON.stringify(ratingsMap));
+}
+
+function saveQuotes() {
+  if (!storage) return;
+  storage.setItem(QUOTE_KEY, JSON.stringify(quotesMap));
+}
+
+function saveFavorites() {
+  if (!storage) return;
+  storage.setItem(FAVORITE_KEY, JSON.stringify(favoritesMap));
+}
+
+/* ============================================================
+   УТИЛИТЫ
+   ============================================================ */
+const $ = selector => document.querySelector(selector);
+const $$ = selector => Array.from(document.querySelectorAll(selector));
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[char]));
+}
+
+function uid() {
+  return 'bm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+}
+
+function plural(number, one, few, many) {
+  const mod100 = Math.abs(number) % 100;
+  const mod10 = mod100 % 10;
+  if (mod100 > 10 && mod100 < 20) return many;
+  if (mod10 > 1 && mod10 < 5) return few;
+  if (mod10 === 1) return one;
+  return many;
+}
+
+function getBook(bookId) {
+  return BOOKS.find(book => book.id === bookId) || BOOKS[0];
+}
+
+function normalizePosition(book, chapterIndex = 0, pageIndex = 0) {
+  if (!book.chapters.length) return { chapterIndex: 0, pageIndex: 0 };
+  const safeChapter = Math.min(Math.max(Number(chapterIndex) || 0, 0), book.chapters.length - 1);
+  const chapter = book.chapters[safeChapter];
+  const safePage = Math.min(Math.max(Number(pageIndex) || 0, 0), chapter.pages.length - 1);
+  return { chapterIndex: safeChapter, pageIndex: safePage };
+}
+
+function pageText(page) {
+  return page.paragraphs.join('\n\n');
+}
+
+function firstSentenceSelection(book, chapterIndex, pageIndex) {
+  const chapter = book.chapters[chapterIndex];
+  const page = chapter.pages[pageIndex];
+  const first = page.paragraphs[0];
+  let end = first.indexOf('. ', 55);
+  if (end < 35) end = Math.min(first.length, 130); else end += 1;
+  return {
+    bookId: book.id,
+    chapterIndex,
+    pageIndex,
+    start: 0,
+    end,
+    fragment: first.slice(0, end),
+  };
+}
+
+function createSeedBookmarks() {
+  const specs = [
+    { bookId: 'demo', chapterIndex: 0, pageIndex: 2, title: 'Закладка 1', note: 'Пример заметки к сохранённому фрагменту.' },
+    { bookId: 'demo', chapterIndex: 1, pageIndex: 1, title: 'Закладка 2', note: '' },
+  ];
+  return specs.map((spec, index) => {
+    const book = getBook(spec.bookId);
+    const chapter = book.chapters[spec.chapterIndex];
+    const page = chapter.pages[spec.pageIndex];
+    const selection = firstSentenceSelection(book, spec.chapterIndex, spec.pageIndex);
+    return {
+      id: 'seed-' + spec.bookId + '-' + spec.chapterIndex + '-' + spec.pageIndex,
+      bookId: book.id,
+      bookTitle: book.title,
+      chapterIndex: spec.chapterIndex,
+      chapterNumber: chapter.number,
+      chapterTitle: chapter.title,
+      pageIndex: spec.pageIndex,
+      pageNumber: page.number,
+      fragment: selection.fragment,
+      note: spec.note,
+      title: spec.title,
+      start: selection.start,
+      end: selection.end,
+      createdAt: Date.now() - (specs.length - index) * 86400000,
+      updatedAt: Date.now() - (specs.length - index) * 86400000,
+    };
+  });
+}
+
+const RATING_OPTIONS = [
+  { value: 1, title: 'Не моя история', subtitle: 'Бывает, и это нормально' },
+  { value: 2, title: 'Прошла мимо', subtitle: 'Пролистал и пошёл дальше' },
+  { value: 3, title: 'Приятное знакомство', subtitle: 'Хорошо провёл вечер' },
+  { value: 4, title: 'Тепло на душе', subtitle: 'Хочется рассказать друзьям' },
+  { value: 5, title: 'Книга на всю жизнь', subtitle: 'Буду возвращаться' },
+];
+const MAX_QUOTES = 3;
+
+/* ============================================================
+   СОСТОЯНИЕ
+   ============================================================ */
+let bookmarks = loadBookmarks();
+if (bookmarks === null) {
+  bookmarks = createSeedBookmarks();
+  saveBookmarks();
+}
+let progressMap = loadProgress();
+const knownBookIds = new Set(BOOKS.map(book => book.id));
+const knownBookmarks = bookmarks.filter(item => knownBookIds.has(item.bookId));
+if (knownBookmarks.length !== bookmarks.length) {
+  bookmarks = knownBookmarks;
+  saveBookmarks();
+}
+const knownProgress = Object.fromEntries(
+  Object.entries(progressMap).filter(([bookId]) => knownBookIds.has(bookId)),
+);
+if (Object.keys(knownProgress).length !== Object.keys(progressMap).length) {
+  progressMap = knownProgress;
+  saveProgress();
+}
+let favoritesMap = Object.fromEntries(
+  Object.entries(loadStoredObject(FAVORITE_KEY))
+    .filter(([bookId, value]) => knownBookIds.has(bookId) && typeof value === 'boolean'),
+);
+BOOKS.forEach(book => {
+  if (Object.prototype.hasOwnProperty.call(favoritesMap, book.id)) book.fav = favoritesMap[book.id];
+});
+let ratingsMap = Object.fromEntries(
+  Object.entries(loadStoredObject(RATING_KEY))
+    .filter(([bookId, value]) => knownBookIds.has(bookId) && Number.isInteger(value) && value >= 1 && value <= 5),
+);
+let quotesMap = Object.fromEntries(
+  Object.entries(loadStoredObject(QUOTE_KEY))
+    .filter(([bookId, ids]) => knownBookIds.has(bookId) && Array.isArray(ids))
+    .map(([bookId, ids]) => [bookId, [...new Set(ids)].slice(0, MAX_QUOTES)]),
+);
+pruneQuotesMap();
+saveQuotes();
+let curQuery = '';
+let currentBookId = BOOKS[0].id;
+let bookReturnScreen = 'screen-home';
+let readerState = { bookId: BOOKS[0].id, chapterIndex: 0, pageIndex: 0 };
+let activeBookmarkId = null;
+let readerReturnContext = null;
+let pendingSelection = null;
+let editorContext = null;
+let selectionTimer = null;
+let readerPanelType = null;
+let bookmarksScreenBookId = null;
+let quotePickerBookId = null;
+let quotePickerSelection = [];
+
+function sortBookmarks(items) {
+  return [...items].sort((a, b) => (a.pageNumber - b.pageNumber) || (a.start - b.start) || (a.createdAt - b.createdAt));
+}
+
+function bookmarksForBook(bookId) {
+  return sortBookmarks(bookmarks.filter(item => item.bookId === bookId));
+}
+
+function bookmarksForChapter(bookId, chapterNumber) {
+  return sortBookmarks(bookmarks.filter(item => item.bookId === bookId && item.chapterNumber === chapterNumber));
+}
+
+function findBookmark(id) {
+  return bookmarks.find(item => item.id === id);
+}
+
+function pruneQuotesMap() {
+  Object.keys(quotesMap).forEach(bookId => {
+    const validIds = (quotesMap[bookId] || []).filter(id => {
+      const bookmark = findBookmark(id);
+      return bookmark && bookmark.bookId === bookId;
+    }).slice(0, MAX_QUOTES);
+    if (validIds.length) quotesMap[bookId] = validIds;
+    else delete quotesMap[bookId];
+  });
+}
+
+function quotesForBook(bookId) {
+  pruneQuotesMap();
+  return (quotesMap[bookId] || [])
+    .map(findBookmark)
+    .filter(Boolean);
+}
+
+/* ============================================================
+   НАВИГАЦИЯ
+   ============================================================ */
+function go(id, options = {}) {
+  document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  closeSheet(true);
+  closeReaderPanel(true);
+  closeQuotePicker(true);
+  hideSelectionPop();
+  document.querySelectorAll('.screen .scroll').forEach(el => { el.scrollTop = 0; });
+  if (id === 'screen-bookmarks') {
+    if (!options.preserveBookmarksBook) bookmarksScreenBookId = null;
+    renderBookmarksScreen();
+  }
+  if (id === 'screen-favorites') renderFavorites();
+  if (id === 'screen-book') renderBookDetail();
+  if (id === 'screen-home') {
+    renderContinue();
+    renderRecent();
+  }
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    if (btn.dataset.nav === id) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+  if (!options.keepFocus) {
+    const heading = document.getElementById(id).querySelector('h1');
+    if (heading) {
+      heading.setAttribute('tabindex', '-1');
+      heading.focus({ preventScroll: true });
+      heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true });
+    }
+  }
+}
+
+/* ---------- фокус в диалогах ---------- */
+let dialogTrigger = null;
+function rememberDialogTrigger() {
+  dialogTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
+function restoreDialogTrigger() {
+  if (dialogTrigger && document.contains(dialogTrigger)) {
+    dialogTrigger.focus({ preventScroll: true });
+  }
+  dialogTrigger = null;
+}
+function focusFirstIn(container) {
+  const target = container.querySelector('input:not([type="hidden"]), textarea, button');
+  if (target) target.focus({ preventScroll: true });
+}
+function openDialogElement() {
+  if (document.getElementById('bookmark-modal').classList.contains('open')) return document.querySelector('#bookmark-modal .bm-editor');
+  if (document.getElementById('quote-picker').classList.contains('open')) return document.querySelector('#quote-picker .pk-sheet');
+  if (document.getElementById('reader-panel-overlay').classList.contains('open')) return document.querySelector('#reader-panel-overlay .sheet');
+  if (document.getElementById('sheet-overlay').classList.contains('open')) return document.querySelector('#sheet-overlay .sheet');
+  return null;
+}
+function trapTabInDialog(event) {
+  const dialog = openDialogElement();
+  if (!dialog) return;
+  const items = Array.from(dialog.querySelectorAll('button, input, textarea, select, [tabindex]'))
+    .filter(el => !el.disabled && el.getClientRects().length > 0);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (!dialog.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+document.querySelectorAll('[data-nav]').forEach(button => {
+  button.addEventListener('click', () => go(button.dataset.nav));
+});
+
+/* ---------- тост ---------- */
+let toastTimer;
+function toast(message) {
+  const element = document.getElementById('toast');
+  element.textContent = message;
+  element.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => element.classList.remove('show'), 2200);
+}
+
+/* ============================================================
+   БИБЛИОТЕКА
+   ============================================================ */
+function coverInner(book) {
+  const image = book.cover ? `<img class="cov-img" src="${escapeHtml(book.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.closest('.cov').classList.remove('has-img');this.remove()">` : '';
+  return `${image}<span>${escapeHtml(book.title)}</span><small>${escapeHtml(book.author)}</small>`;
+}
+
+function coverButton(book, extraClass = '', action = 'open-book') {
+  const ariaLabel = action === 'open-bookmark-book' ? `Открыть закладки книги ${escapeHtml(book.title)}` : `Открыть книгу ${escapeHtml(book.title)}`;
+  const imageClass = book.cover ? 'has-img' : '';
+  return `<button type="button" class="cov ${imageClass} ${extraClass}" style="background:${book.color}" data-action="${action}" data-book="${book.id}" aria-label="${ariaLabel}">${coverInner(book)}</button>`;
+}
+
+function bookGridItem(book) {
+  const author = book.author ? escapeHtml(book.author) : '&nbsp;';
+  return `
+    <div>
+      ${coverButton(book)}
+      <div class="m-book-name">${escapeHtml(book.title)}</div>
+      <div class="m-book-author">${author}</div>
+    </div>`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('book-grid');
+  const query = curQuery.trim().toLowerCase();
+  const list = BOOKS.filter(book => {
+    if (query && !(book.title.toLowerCase().includes(query) || book.author.toLowerCase().includes(query))) return false;
+    return true;
+  });
+  grid.innerHTML = list.map(bookGridItem).join('');
+  document.getElementById('grid-empty').style.display = list.length ? 'none' : 'block';
+}
+
+function renderFavorites() {
+  const list = BOOKS.filter(book => book.fav);
+  document.getElementById('favorites-grid').innerHTML = list.map(bookGridItem).join('');
+  document.getElementById('favorites-empty').style.display = list.length ? 'none' : 'block';
+}
+
+function recentBooks() {
+  const ids = [];
+  Object.entries(progressMap)
+    .sort((a, b) => (b[1].lastReadAt || 0) - (a[1].lastReadAt || 0))
+    .forEach(([bookId]) => {
+      if (!ids.includes(bookId) && BOOKS.some(book => book.id === bookId)) ids.push(bookId);
+    });
+  BOOKS.forEach(book => {
+    if (!ids.includes(book.id)) ids.push(book.id);
+  });
+  return ids.slice(0, 3).map(getBook);
+}
+
+function renderRecent() {
+  document.getElementById('recent-row').innerHTML = recentBooks()
+    .map(book => coverButton(book))
+    .join('');
+}
+
+function savedPositionFor(book) {
+  const saved = progressMap[book.id];
+  const fallback = book.id === 'demo' ? { chapterIndex: 2, pageIndex: 2 } : { chapterIndex: 0, pageIndex: 0 };
+  return normalizePosition(book, saved?.chapterIndex ?? fallback.chapterIndex, saved?.pageIndex ?? fallback.pageIndex);
+}
+
+function renderContinue() {
+  const recent = recentBooks().find(book => book.chapters.length) || BOOKS.find(book => book.chapters.length);
+  if (!recent) {
+    document.getElementById('continue-card').innerHTML = '';
+    return;
+  }
+  const position = savedPositionFor(recent);
+  const chapter = recent.chapters[position.chapterIndex];
+  const page = chapter.pages[position.pageIndex];
+  const percent = Math.round((page.number / recent.totalPages) * 100);
+  document.getElementById('continue-card').innerHTML = `
+    <div class="m-cont">
+      <button type="button" class="cov ${recent.cover ? 'has-img' : ''}" style="width:96px;flex:none;background:${recent.color}" data-action="open-book" data-book="${recent.id}">${coverInner(recent)}</button>
+      <div class="m-cont-info">
+        <div class="m-cont-title">${escapeHtml(recent.title)}</div>
+        <div class="m-cont-author">${escapeHtml(recent.author)}</div>
+        <div class="m-cont-bottom">
+          <div class="m-track" role="progressbar" aria-label="Прогресс чтения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="m-fill" style="width:${percent}%"></div></div>
+          <div class="m-page">Стр. ${page.number} из ${recent.totalPages} · глава ${chapter.number}</div>
+          <button type="button" class="m-btn" data-action="read-book" data-book="${recent.id}">Читать</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+document.getElementById('search-input').addEventListener('input', event => {
+  curQuery = event.target.value;
+  renderGrid();
+});
+
+/* ============================================================
+   КАРТОЧКИ ЗАКЛАДОК
+   ============================================================ */
+function editIcon() {
+  return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
+}
+
+function bookmarkCard(bookmark, options = {}) {
+  const book = getBook(bookmark.bookId);
+  const fragment = String(bookmark.fragment || '').trim();
+  const note = String(bookmark.note || '').trim();
+  const compactMeta = Boolean(options.compactMeta);
+  const pageHtml = compactMeta ? `<div class="bm-page-pill">стр. ${bookmark.pageNumber}</div>` : '';
+  const metaHtml = compactMeta ? '' : `
+      <div class="bm-meta">
+        <span>${escapeHtml(bookmark.bookTitle || book.title)}</span>
+        <span>гл. ${bookmark.chapterNumber}</span>
+        <span>стр. ${bookmark.pageNumber}</span>
+      </div>`;
+  return `
+    <article class="bookmark-card" style="--bookmark-color:${book.color}">
+      <button type="button" class="bm-hit" data-action="jump-bookmark" data-id="${escapeHtml(bookmark.id)}" aria-label="Открыть закладку «${escapeHtml(bookmark.title || 'Закладка')}»"></button>
+      <div class="bm-head">
+        ${pageHtml}
+        <div class="bm-title">${escapeHtml(bookmark.title || 'Закладка')}</div>
+        <button type="button" class="bm-edit" data-action="edit-bookmark" data-id="${escapeHtml(bookmark.id)}" aria-label="Редактировать закладку">${editIcon()}</button>
+      </div>
+      <div class="bm-fragment">«${escapeHtml(fragment)}»</div>
+      ${note ? `<div class="bm-note"><span>Заметка</span><p>${escapeHtml(note)}</p></div>` : ''}
+      ${metaHtml}
+    </article>`;
+}
+
+/* ============================================================
+   СТРАНИЦА КНИГИ
+   ============================================================ */
+function checkIcon() {
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+}
+
+function closeIcon() {
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+}
+
+function playIcon() {
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+}
+
+function heartIcon() {
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+}
+
+function chevronRightIcon() {
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+}
+
+function renderBookRating(book) {
+  const rating = ratingsMap[book.id] || null;
+  const option = RATING_OPTIONS.find(item => item.value === rating);
+  document.getElementById('book-rating').innerHTML = `
+    <div class="m-section">
+      <div class="rt-card">
+        <h2 class="rt-label">Моя оценка</h2>
+        <div class="rt-row" role="radiogroup" aria-label="Моя оценка книги">
+          ${RATING_OPTIONS.map(item => {
+            const selected = item.value === rating;
+            return `<button type="button" class="rt-dot${selected ? ' on' : ''}" role="radio" aria-checked="${selected}" data-action="set-rating" data-book="${book.id}" data-rating="${item.value}" aria-label="${escapeHtml(item.title)}"></button>`;
+          }).join('')}
+        </div>
+        <div class="rt-title">${escapeHtml(option?.title || 'Как вам книга?')}</div>
+        <div class="rt-sub">${escapeHtml(option?.subtitle || 'Оцените, когда захотите')}</div>
+      </div>
+    </div>`;
+}
+
+function renderBookQuotes(book) {
+  const items = quotesForBook(book.id);
+  const count = items.length;
+  const cards = count ? `
+    <div class="qt-list">
+      ${items.map(item => `
+        <article class="qt-card">
+          <div class="qt-text">«${escapeHtml(item.fragment)}»</div>
+          <div class="qt-meta">гл. ${item.chapterNumber} · стр. ${item.pageNumber}</div>
+          <button type="button" class="qt-x" data-action="remove-quote" data-book="${book.id}" data-id="${escapeHtml(item.id)}" aria-label="Убрать цитату">${closeIcon()}</button>
+        </article>`).join('')}
+    </div>` : '<div class="qt-empty">Сохраните закладку в читалке, и её можно будет вынести сюда</div>';
+
+  document.getElementById('book-quotes').innerHTML = `
+    <div class="m-section">
+      <h2 class="m-section-label qt-head">Лучшие цитаты<span class="qt-count">${count} из ${MAX_QUOTES}</span></h2>
+      ${cards}
+      ${count < MAX_QUOTES ? `<button type="button" class="m-btn ghost qt-add" data-action="open-quote-picker" data-book="${book.id}">Выбрать из закладок</button>` : ''}
+    </div>`;
+}
+
+function openQuotePicker(bookId) {
+  const book = getBook(bookId);
+  quotePickerBookId = book.id;
+  quotePickerSelection = [...(quotesMap[book.id] || [])];
+  renderQuotePicker();
+  rememberDialogTrigger();
+  const overlay = document.getElementById('quote-picker');
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+  focusFirstIn(overlay);
+}
+
+function closeQuotePicker(instant) {
+  const overlay = document.getElementById('quote-picker');
+  overlay.classList.remove('open');
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.innerHTML = '';
+  quotePickerBookId = null;
+  quotePickerSelection = [];
+  if (!instant) restoreDialogTrigger();
+}
+
+function renderQuotePicker() {
+  if (!quotePickerBookId) return;
+  const book = getBook(quotePickerBookId);
+  const items = bookmarksForBook(book.id);
+  const count = quotePickerSelection.length;
+  document.getElementById('quote-picker').innerHTML = `
+    <div class="pk-sheet" role="dialog" aria-modal="true" aria-label="Выбрать из закладок">
+      <div class="pk-title">Выбрать из закладок</div>
+      <div class="pk-sub">Отмечено ${count} из ${MAX_QUOTES}</div>
+      <div class="pk-list">
+        ${items.length ? items.map(item => {
+          const selected = quotePickerSelection.includes(item.id);
+          return `<button type="button" class="pk-row${selected ? ' on' : ''}" data-action="toggle-quote-selection" data-id="${escapeHtml(item.id)}" aria-pressed="${selected}">
+            <span class="pk-check">${selected ? checkIcon() : ''}</span>
+            <span>
+              <span class="pk-q">«${escapeHtml(item.fragment)}»</span>
+              <span class="pk-m">гл. ${item.chapterNumber} · стр. ${item.pageNumber}</span>
+            </span>
+          </button>`;
+        }).join('') : '<div class="pk-empty">В этой книге пока нет сохранённых закладок</div>'}
+      </div>
+      <button type="button" class="m-btn" style="margin-top:6px" data-action="confirm-quote-picker">Готово</button>
+    </div>`;
+}
+
+function setBookRating(bookId, value) {
+  const rating = Number(value);
+  if (!RATING_OPTIONS.some(item => item.value === rating)) return;
+  ratingsMap[bookId] = rating;
+  saveRatings();
+  renderBookDetail();
+  const dot = document.querySelector(`.rt-dot[data-book="${CSS.escape(bookId)}"][data-rating="${rating}"]`);
+  if (dot) dot.focus({ preventScroll: true });
+}
+
+function toggleFavorite(bookId) {
+  const book = BOOKS.find(item => item.id === bookId);
+  if (!book) return;
+  book.fav = !book.fav;
+  favoritesMap[book.id] = book.fav;
+  saveFavorites();
+  renderFavorites();
+  renderBookDetail();
+  const favButton = document.querySelector(`.bk-fav[data-book="${CSS.escape(bookId)}"]`);
+  if (favButton && document.getElementById('screen-book').classList.contains('active')) {
+    favButton.focus({ preventScroll: true });
+  }
+  toast(book.fav ? 'Добавлено в избранное' : 'Убрано из избранного');
+}
+
+function removeQuote(bookId, bookmarkId) {
+  quotesMap[bookId] = (quotesMap[bookId] || []).filter(id => id !== bookmarkId);
+  if (!quotesMap[bookId].length) delete quotesMap[bookId];
+  saveQuotes();
+  renderBookDetail();
+}
+
+function toggleQuoteSelection(bookmarkId) {
+  if (!quotePickerBookId) return;
+  if (quotePickerSelection.includes(bookmarkId)) {
+    quotePickerSelection = quotePickerSelection.filter(id => id !== bookmarkId);
+  } else {
+    if (quotePickerSelection.length >= MAX_QUOTES) {
+      toast('Можно выбрать не больше трёх цитат');
+      return;
+    }
+    quotePickerSelection = [...quotePickerSelection, bookmarkId];
+  }
+  renderQuotePicker();
+  const row = document.querySelector(`.pk-row[data-id="${CSS.escape(bookmarkId)}"]`);
+  if (row) row.focus({ preventScroll: true });
+}
+
+function confirmQuotePicker() {
+  if (!quotePickerBookId) return;
+  const bookId = quotePickerBookId;
+  const validIds = quotePickerSelection.filter(id => {
+    const bookmark = findBookmark(id);
+    return bookmark && bookmark.bookId === bookId;
+  }).slice(0, MAX_QUOTES);
+  if (validIds.length) quotesMap[bookId] = validIds;
+  else delete quotesMap[bookId];
+  saveQuotes();
+  closeQuotePicker();
+  renderBookDetail();
+}
+
+function openBook(bookId, options = {}) {
+  currentBookId = bookId;
+  if (options.returnScreen) bookReturnScreen = options.returnScreen;
+  renderBookDetail();
+  go('screen-book');
+}
+
+function renderBookDetail() {
+  const book = getBook(currentBookId);
+  const bookBookmarks = bookmarksForBook(book.id);
+  const hasContent = book.chapters.length > 0;
+  const position = hasContent ? savedPositionFor(book) : { chapterIndex: 0, pageIndex: 0 };
+  const currentPage = hasContent ? book.chapters[position.chapterIndex].pages[position.pageIndex] : null;
+  const currentChapter = hasContent ? book.chapters[position.chapterIndex] : null;
+  const percent = hasContent ? Math.round((currentPage.number / book.totalPages) * 100) : 0;
+  const continueTitle = hasContent ? 'Продолжить' : 'Нет содержимого';
+  const continueMeta = hasContent
+    ? `Глава ${currentChapter.number}, стр. ${currentPage.number}`
+    : 'В этой книге пока нет страниц';
+
+  document.getElementById('book-hero').innerHTML = `
+    <div class="bk-hero">
+      <div class="bk-top">
+        <div class="cov ${book.cover ? 'has-img' : ''}" style="background:${book.color}">${coverInner(book)}</div>
+        <div class="bk-info">
+          <h1 class="bk-title">${escapeHtml(book.title)}</h1>
+          <div class="bk-author">${escapeHtml(book.author)}</div>
+          <div class="bk-stats">
+            <span class="bk-pill">${book.chapters.length} ${plural(book.chapters.length, 'глава', 'главы', 'глав')}</span>
+            <span class="bk-pill">${book.totalPages} ${plural(book.totalPages, 'страница', 'страницы', 'страниц')}</span>
+            <span class="bk-pill">${bookBookmarks.length} ${plural(bookBookmarks.length, 'закладка', 'закладки', 'закладок')}</span>
+          </div>
+        </div>
+      </div>
+      <div class="bk-prog"><div class="m-track" role="progressbar" aria-label="Прогресс чтения" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="m-fill" style="width:${percent}%"></div></div><span>${percent}%</span></div>
+      <div class="bk-actions">
+        <button type="button" class="bk-continue" ${hasContent ? `data-action="read-book" data-book="${book.id}"` : 'disabled'}>
+          <span class="bk-play">${playIcon()}</span>
+          <span class="bk-ct"><b>${continueTitle}</b><small>${continueMeta}</small></span>
+        </button>
+        <button type="button" class="bk-fav ${book.fav ? 'on' : ''}" data-action="toggle-favorite" data-book="${book.id}" aria-pressed="${book.fav}" aria-label="${book.fav ? 'Убрать из избранного' : 'Добавить в избранное'}">${heartIcon()}</button>
+      </div>
+    </div>`;
+
+  renderBookRating(book);
+  renderBookQuotes(book);
+}
+
+/* ============================================================
+   ОБЩИЙ ЭКРАН ЗАКЛАДОК
+   ============================================================ */
+function bookmarkBookGridItem(book) {
+  const author = book.author ? escapeHtml(book.author) : '&nbsp;';
+  return `
+    <div>
+      ${coverButton(book, '', 'open-bookmark-book')}
+      <div class="m-book-name">${escapeHtml(book.title)}</div>
+      <div class="m-book-author">${author}</div>
+    </div>`;
+}
+
+function renderBookmarksScreen() {
+  const listElement = document.getElementById('bookmarks-list');
+  const screenElement = document.getElementById('screen-bookmarks');
+  const total = bookmarks.length;
+  const groups = BOOKS
+    .map(book => ({ book, items: bookmarksForBook(book.id) }))
+    .filter(group => group.items.length);
+
+  if (bookmarksScreenBookId && !groups.some(group => group.book.id === bookmarksScreenBookId)) {
+    bookmarksScreenBookId = null;
+  }
+  const selectedGroup = groups.find(group => group.book.id === bookmarksScreenBookId);
+  screenElement.classList.toggle('bm-detail-mode', !!selectedGroup);
+
+  if (!total) {
+    listElement.innerHTML = `
+      <div class="bm-empty">
+        <strong>Пока нет закладок</strong>
+        Откройте книгу, выделите фрагмент текста и сохраните его с заметкой.
+      </div>`;
+    return;
+  }
+
+  if (!selectedGroup) {
+    listElement.innerHTML = `
+      <div class="m-grid bm-book-grid">
+        ${groups.map(({ book }) => bookmarkBookGridItem(book)).join('')}
+      </div>`;
+    return;
+  }
+
+  const { book, items } = selectedGroup;
+  const chapters = book.chapters.map(chapter => ({
+    chapter,
+    items: items.filter(item => item.chapterNumber === chapter.number),
+  })).filter(group => group.items.length);
+
+  listElement.innerHTML = `
+    <div class="bm-back-row">
+      <button type="button" class="bm-back-button" data-action="close-bookmark-book">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        Все книги
+      </button>
+    </div>
+    <section class="bm-group bm-detail">
+      ${chapters.map(({ chapter, items: chapterItems }) => `
+        <div class="bm-chapter-label">Глава ${chapter.number} · ${escapeHtml(chapter.title)}</div>
+        ${chapterItems.map(item => bookmarkCard(item, { compactMeta: true })).join('')}
+      `).join('')}
+    </section>`;
+}
+
+function openBookmarkBook(bookId) {
+  if (!BOOKS.some(book => book.id === bookId)) return;
+  bookmarksScreenBookId = bookId;
+  renderBookmarksScreen();
+  document.querySelector('#screen-bookmarks .scroll').scrollTop = 0;
+}
+
+function closeBookmarkBook() {
+  bookmarksScreenBookId = null;
+  renderBookmarksScreen();
+  document.querySelector('#screen-bookmarks .scroll').scrollTop = 0;
+}
+
+/* ============================================================
+   ЧИТАЛКА
+   ============================================================ */
+function currentReaderBook() {
+  return getBook(readerState.bookId);
+}
+
+function currentChapter() {
+  return currentReaderBook().chapters[readerState.chapterIndex];
+}
+
+function currentPage() {
+  return currentChapter().pages[readerState.pageIndex];
+}
+
+function updateReadingPosition() {
+  progressMap[readerState.bookId] = {
+    chapterIndex: readerState.chapterIndex,
+    pageIndex: readerState.pageIndex,
+    lastReadAt: Date.now(),
+  };
+  saveProgress();
+}
+
+function openReader(bookId, chapterIndex = null, pageIndex = null, highlightBookmarkId = null) {
+  const book = getBook(bookId);
+  if (!book.chapters.length) {
+    toast('Эта книга пока пустая');
+    openBook(book.id);
+    return;
+  }
+  const fallback = savedPositionFor(book);
+  const position = normalizePosition(
+    book,
+    chapterIndex === null ? fallback.chapterIndex : chapterIndex,
+    pageIndex === null ? fallback.pageIndex : pageIndex,
+  );
+  readerState = { bookId: book.id, ...position };
+  activeBookmarkId = highlightBookmarkId;
+  updateReadingPosition();
+  renderReader();
+  renderContinue();
+  go('screen-reader');
+
+  if (highlightBookmarkId) {
+    setTimeout(() => {
+      const mark = document.querySelector(`#reader-text [data-bm="${highlightBookmarkId}"]`);
+      if (mark) mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 80);
+  }
+}
+
+function renderReader() {
+  const book = currentReaderBook();
+  const chapter = currentChapter();
+  const page = currentPage();
+  const readerText = document.getElementById('reader-text');
+
+  document.getElementById('reader-chapter').textContent = `Глава ${chapter.number} · ${chapter.title}`;
+  readerText.innerHTML = page.paragraphs.map((paragraph, index) => (
+    `<p data-p="${index}">${escapeHtml(paragraph)}</p>`
+  )).join('');
+
+  const pageBookmarks = bookmarks.filter(item => (
+    item.bookId === book.id &&
+    item.chapterIndex === readerState.chapterIndex &&
+    item.pageIndex === readerState.pageIndex
+  ));
+  applyBookmarkHighlights(pageBookmarks);
+
+  const percent = Math.max(2, Math.round((page.number / book.totalPages) * 100));
+  document.getElementById('reader-progress-fill').style.width = percent + '%';
+  document.getElementById('reader-progress-track').setAttribute('aria-valuenow', String(percent));
+  document.getElementById('reader-page-label').textContent = `Стр. ${page.number} из ${book.totalPages} · ${page.localNumber}/${chapter.pages.length} в главе`;
+
+  document.getElementById('prev-page').disabled = readerState.chapterIndex === 0 && readerState.pageIndex === 0;
+  document.getElementById('next-page').disabled = readerState.chapterIndex === book.chapters.length - 1 && readerState.pageIndex === chapter.pages.length - 1;
+  document.getElementById('reader-bookmark').classList.toggle('r-bookmarked', pageBookmarks.length > 0);
+}
+
+function movePage(direction) {
+  const book = currentReaderBook();
+  let { chapterIndex, pageIndex } = readerState;
+  if (direction > 0) {
+    pageIndex += 1;
+    if (pageIndex >= book.chapters[chapterIndex].pages.length) {
+      chapterIndex += 1;
+      pageIndex = 0;
+    }
+  } else {
+    pageIndex -= 1;
+    if (pageIndex < 0) {
+      chapterIndex -= 1;
+      pageIndex = book.chapters[Math.max(chapterIndex, 0)].pages.length - 1;
+    }
+  }
+  if (chapterIndex < 0 || chapterIndex >= book.chapters.length) return;
+  readerState = { ...readerState, chapterIndex, pageIndex };
+  activeBookmarkId = null;
+  hideSelectionPop();
+  updateReadingPosition();
+  renderReader();
+  renderContinue();
+}
+
+function jumpToBookmark(id) {
+  const bookmark = findBookmark(id);
+  if (!bookmark) {
+    toast('Закладка не найдена');
+    return;
+  }
+  if (document.getElementById('screen-bookmarks').classList.contains('active')) {
+    readerReturnContext = { type: 'bookmarks', bookId: bookmark.bookId };
+  }
+  openReader(bookmark.bookId, bookmark.chapterIndex, bookmark.pageIndex, bookmark.id);
+}
+
+/* ---------- подсветка сохранённых фрагментов ---------- */
+function wrapTextSegment(textNode, start, end, bookmark) {
+  const range = document.createRange();
+  range.setStart(textNode, start);
+  range.setEnd(textNode, end);
+  const mark = document.createElement('mark');
+  mark.className = 'bookmark-highlight' + (bookmark.id === activeBookmarkId ? ' active' : '');
+  mark.dataset.bm = bookmark.id;
+  try {
+    range.surroundContents(mark);
+  } catch (error) {
+    /* Пересекающиеся подсветки не должны ломать чтение. */
+  }
+}
+
+function wrapTextInElement(container, start, end, bookmark) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  let position = 0;
+  const segments = [];
+  nodes.forEach(node => {
+    const length = node.nodeValue.length;
+    const nodeStart = position;
+    const nodeEnd = position + length;
+    const overlapStart = Math.max(start, nodeStart);
+    const overlapEnd = Math.min(end, nodeEnd);
+    if (overlapStart < overlapEnd) {
+      segments.push({ node, start: overlapStart - nodeStart, end: overlapEnd - nodeStart });
+    }
+    position = nodeEnd;
+  });
+  segments.reverse().forEach(segment => wrapTextSegment(segment.node, segment.start, segment.end, bookmark));
+}
+
+function highlightBookmark(bookmark) {
+  const readerText = document.getElementById('reader-text');
+  const paragraphs = Array.from(readerText.querySelectorAll('p[data-p]'));
+  let baseOffset = 0;
+  paragraphs.forEach(paragraph => {
+    const length = paragraph.textContent.length;
+    const paragraphStart = baseOffset;
+    const paragraphEnd = baseOffset + length;
+    const overlapStart = Math.max(bookmark.start, paragraphStart);
+    const overlapEnd = Math.min(bookmark.end, paragraphEnd);
+    if (overlapStart < overlapEnd) {
+      wrapTextInElement(paragraph, overlapStart - paragraphStart, overlapEnd - paragraphStart, bookmark);
+    }
+    baseOffset = paragraphEnd + 2;
+  });
+}
+
+function applyBookmarkHighlights(items) {
+  sortBookmarks(items).forEach(highlightBookmark);
+}
+
+/* ============================================================
+   ВЫДЕЛЕНИЕ ТЕКСТА
+   ============================================================ */
+function closestReaderParagraph(node) {
+  if (!node) return null;
+  const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  if (!element || !element.closest) return null;
+  const paragraph = element.closest('p[data-p]');
+  const readerText = document.getElementById('reader-text');
+  return paragraph && readerText.contains(paragraph) ? paragraph : null;
+}
+
+function textOffsetWithin(root, node, offset) {
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    range.setEnd(node, offset);
+    return range.toString().length;
+  } catch (error) {
+    return null;
+  }
+}
+
+function paragraphBaseOffset(paragraph) {
+  const paragraphIndex = Number(paragraph.dataset.p);
+  const page = currentPage();
+  let offset = 0;
+  for (let i = 0; i < paragraphIndex; i += 1) {
+    offset += page.paragraphs[i].length + 2;
+  }
+  return offset;
+}
+
+function boundaryInfo(node, offset) {
+  const paragraph = closestReaderParagraph(node);
+  if (!paragraph) return null;
+  const localOffset = textOffsetWithin(paragraph, node, offset);
+  if (localOffset === null) return null;
+  return { paragraph, localOffset };
+}
+
+function captureSelection() {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  const startInfo = boundaryInfo(range.startContainer, range.startOffset);
+  const endInfo = boundaryInfo(range.endContainer, range.endOffset);
+  if (!startInfo || !endInfo) return null;
+
+  const page = currentPage();
+  const text = pageText(page);
+  const rawStart = paragraphBaseOffset(startInfo.paragraph) + startInfo.localOffset;
+  const rawEnd = paragraphBaseOffset(endInfo.paragraph) + endInfo.localOffset;
+  if (rawEnd - rawStart < 3) return null;
+
+  const rawFragment = text.slice(rawStart, rawEnd);
+  const leading = (rawFragment.match(/^\s+/) || [''])[0].length;
+  const trailing = (rawFragment.match(/\s+$/) || [''])[0].length;
+  const start = rawStart + leading;
+  const end = rawEnd - trailing;
+  const fragment = text.slice(start, end);
+  if (fragment.length < 3) return null;
+
+  const rect = range.getBoundingClientRect();
+  return {
+    bookId: readerState.bookId,
+    chapterIndex: readerState.chapterIndex,
+    pageIndex: readerState.pageIndex,
+    start,
+    end,
+    fragment,
+    rect,
+  };
+}
+
+function hideSelectionPop() {
+  document.getElementById('selection-pop').classList.remove('show');
+}
+
+function updateSelectionPop() {
+  if (!document.getElementById('screen-reader').classList.contains('active')) {
+    hideSelectionPop();
+    return;
+  }
+  const captured = captureSelection();
+  if (!captured) {
+    hideSelectionPop();
+    return;
+  }
+  pendingSelection = captured;
+  const pop = document.getElementById('selection-pop');
+  const phoneRect = document.getElementById('phone').getBoundingClientRect();
+  const centerX = captured.rect.left - phoneRect.left + captured.rect.width / 2;
+  const x = Math.min(Math.max(centerX, 88), phoneRect.width - 88);
+  const above = captured.rect.top - phoneRect.top - 48;
+  const below = captured.rect.bottom - phoneRect.top + 10;
+  const y = Math.min(above >= 102 ? above : below, phoneRect.height - 88);
+  pop.style.left = x + 'px';
+  pop.style.top = y + 'px';
+  pop.classList.add('show');
+}
+
+function scheduleSelectionUpdate() {
+  clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(updateSelectionPop, 120);
+}
+
+document.addEventListener('selectionchange', scheduleSelectionUpdate);
+document.getElementById('reader-text').addEventListener('mouseup', scheduleSelectionUpdate);
+document.getElementById('reader-text').addEventListener('touchend', scheduleSelectionUpdate);
+document.getElementById('selection-pop').addEventListener('mousedown', event => event.preventDefault());
+
+/* ============================================================
+   РЕДАКТОР ЗАКЛАДОК
+   ============================================================ */
+function defaultBookmarkTitle(bookId, chapterNumber) {
+  const count = bookmarksForChapter(bookId, chapterNumber).length;
+  return `Закладка ${count + 1}`;
+}
+
+function fillEditor(context) {
+  const isEdit = context.type === 'edit';
+  const source = isEdit ? context.bookmark : context.selection;
+  const book = getBook(source.bookId);
+  const chapterIndex = isEdit ? source.chapterIndex : source.chapterIndex;
+  const pageIndex = isEdit ? source.pageIndex : source.pageIndex;
+  const chapter = book.chapters[chapterIndex];
+  const page = chapter.pages[pageIndex];
+
+  document.getElementById('bookmark-editor-title').textContent = isEdit ? 'Редактировать закладку' : 'Новая закладка';
+  document.getElementById('editor-fragment').textContent = '«' + String(source.fragment || '').trim() + '»';
+  document.getElementById('editor-meta').textContent = `${book.title} · глава ${chapter.number} «${chapter.title}» · стр. ${page.number}`;
+  document.getElementById('editor-title').value = isEdit
+    ? (source.title || '')
+    : defaultBookmarkTitle(book.id, chapter.number);
+  document.getElementById('editor-note').value = isEdit ? (source.note || '') : '';
+  document.getElementById('editor-delete').style.display = isEdit ? 'block' : 'none';
+  disarmDeleteButton();
+}
+
+function openBookmarkModal(context) {
+  editorContext = context;
+  fillEditor(context);
+  rememberDialogTrigger();
+  const modal = document.getElementById('bookmark-modal');
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  document.getElementById('editor-title').focus({ preventScroll: true });
+}
+
+function closeBookmarkModal() {
+  const modal = document.getElementById('bookmark-modal');
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+  editorContext = null;
+  restoreDialogTrigger();
+}
+
+function openEditorForSelection() {
+  if (!pendingSelection) {
+    toast('Сначала выделите фрагмент текста');
+    return;
+  }
+  openBookmarkModal({ type: 'new', selection: pendingSelection });
+  hideSelectionPop();
+  window.getSelection()?.removeAllRanges();
+}
+
+function openEditorForBookmark(id) {
+  const bookmark = findBookmark(id);
+  if (!bookmark) {
+    toast('Закладка не найдена');
+    return;
+  }
+  openBookmarkModal({ type: 'edit', bookmark });
+}
+
+function saveBookmarkFromEditor() {
+  if (!editorContext) return;
+  const titleInput = document.getElementById('editor-title').value.trim();
+  const note = document.getElementById('editor-note').value.trim();
+
+  if (editorContext.type === 'edit') {
+    const bookmark = editorContext.bookmark;
+    bookmark.title = titleInput || bookmark.title || defaultBookmarkTitle(bookmark.bookId, bookmark.chapterNumber);
+    bookmark.note = note;
+    bookmark.updatedAt = Date.now();
+    toast('Закладка обновлена');
+  } else {
+    const selection = editorContext.selection;
+    const book = getBook(selection.bookId);
+    const chapter = book.chapters[selection.chapterIndex];
+    const page = chapter.pages[selection.pageIndex];
+    bookmarks.push({
+      id: uid(),
+      bookId: book.id,
+      bookTitle: book.title,
+      chapterIndex: selection.chapterIndex,
+      chapterNumber: chapter.number,
+      chapterTitle: chapter.title,
+      pageIndex: selection.pageIndex,
+      pageNumber: page.number,
+      fragment: selection.fragment,
+      note,
+      title: titleInput || defaultBookmarkTitle(book.id, chapter.number),
+      start: selection.start,
+      end: selection.end,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    toast('Закладка сохранена');
+  }
+
+  saveBookmarks();
+  closeBookmarkModal();
+  refreshBookmarkViews();
+}
+
+let deleteArmTimer = null;
+function disarmDeleteButton() {
+  const button = document.getElementById('editor-delete');
+  button.classList.remove('armed');
+  button.textContent = 'Удалить закладку';
+  clearTimeout(deleteArmTimer);
+}
+function deleteBookmarkFromEditor() {
+  if (!editorContext || editorContext.type !== 'edit') return;
+  const button = document.getElementById('editor-delete');
+  if (!button.classList.contains('armed')) {
+    button.classList.add('armed');
+    button.textContent = 'Нажмите ещё раз, чтобы удалить';
+    clearTimeout(deleteArmTimer);
+    deleteArmTimer = setTimeout(disarmDeleteButton, 4000);
+    return;
+  }
+  const bookmark = editorContext.bookmark;
+  bookmarks = bookmarks.filter(item => item.id !== bookmark.id);
+  saveBookmarks();
+  closeBookmarkModal();
+  refreshBookmarkViews();
+  toast('Закладка удалена');
+}
+
+function refreshBookmarkViews() {
+  pruneQuotesMap();
+  saveQuotes();
+  renderBookmarksScreen();
+  renderBookDetail();
+  renderContinue();
+  if (document.getElementById('screen-reader').classList.contains('active')) {
+    renderReader();
+  }
+  if (document.getElementById('reader-panel-overlay').classList.contains('open') && readerPanelType) {
+    openReaderPanel(readerPanelType);
+  }
+}
+
+function quickBookmark() {
+  const book = currentReaderBook();
+  const selection = firstSentenceSelection(book, readerState.chapterIndex, readerState.pageIndex);
+  pendingSelection = selection;
+  openBookmarkModal({ type: 'new', selection });
+}
+
+/* ============================================================
+   ПАНЕЛИ ЧИТАЛКИ
+   ============================================================ */
+function openSheet() {
+  closeReaderPanel(true);
+  rememberDialogTrigger();
+  document.getElementById('sheet-overlay').classList.add('open');
+  document.getElementById('screen-reader').classList.add('sheet-open');
+  document.getElementById('font-slider').focus({ preventScroll: true });
+}
+
+function closeSheet(instant) {
+  const overlay = document.getElementById('sheet-overlay');
+  if (!overlay || !overlay.classList.contains('open')) return;
+  if (instant) overlay.style.transition = 'none'; else overlay.style.transition = '';
+  overlay.classList.remove('open');
+  if (!document.getElementById('reader-panel-overlay').classList.contains('open')) {
+    document.getElementById('screen-reader').classList.remove('sheet-open');
+  }
+  if (instant) requestAnimationFrame(() => { overlay.style.transition = ''; });
+  else restoreDialogTrigger();
+}
+
+function openReaderPanel(type) {
+  closeSheet(true);
+  hideSelectionPop();
+  readerPanelType = type;
+  const book = currentReaderBook();
+  const chapter = currentChapter();
+  const title = document.getElementById('reader-panel-title');
+  const list = document.getElementById('reader-panel-list');
+
+  if (type === 'toc') {
+    title.textContent = 'Оглавление';
+    list.innerHTML = book.chapters.map((item, index) => {
+      const count = bookmarksForChapter(book.id, item.number).length;
+      return `
+        <button type="button" class="toc-row" data-action="open-reader" data-book="${book.id}" data-chapter="${index}" data-page="0">
+          <span class="toc-num">${item.number}</span>
+          <span class="toc-title">
+            <strong>${escapeHtml(item.title)}</strong>
+            <span>${item.pages.length} ${plural(item.pages.length, 'страница', 'страницы', 'страниц')} · ${count} ${plural(count, 'закладка', 'закладки', 'закладок')}</span>
+          </span>
+        </button>`;
+    }).join('');
+  } else {
+    title.textContent = `Закладки · глава ${chapter.number}`;
+    const chapterBookmarks = bookmarks.filter(item => (
+      item.bookId === book.id && item.chapterIndex === readerState.chapterIndex
+    ));
+    list.innerHTML = chapterBookmarks.length
+      ? sortBookmarks(chapterBookmarks).map(bookmarkCard).join('')
+      : '<div class="panel-empty">В этой главе пока нет закладок.<br>Выделите текст, чтобы добавить первую.</div>';
+  }
+
+  document.getElementById('reader-panel-overlay').classList.add('open');
+  document.getElementById('screen-reader').classList.add('sheet-open');
+  rememberDialogTrigger();
+  const firstRow = list.querySelector('button');
+  if (firstRow) firstRow.focus({ preventScroll: true });
+}
+
+function closeReaderPanel(instant) {
+  const overlay = document.getElementById('reader-panel-overlay');
+  if (!overlay || !overlay.classList.contains('open')) return;
+  readerPanelType = null;
+  if (instant) overlay.style.transition = 'none'; else overlay.style.transition = '';
+  overlay.classList.remove('open');
+  if (!document.getElementById('sheet-overlay').classList.contains('open')) {
+    document.getElementById('screen-reader').classList.remove('sheet-open');
+  }
+  if (instant) requestAnimationFrame(() => { overlay.style.transition = ''; });
+  else restoreDialogTrigger();
+}
+
+/* ============================================================
+   ОФОРМЛЕНИЕ ЧТЕНИЯ
+   ============================================================ */
+const slider = document.getElementById('font-slider');
+function applyFontSize() {
+  document.getElementById('reader-text').style.fontSize = slider.value + 'px';
+  slider.style.setProperty('--val', ((slider.value - slider.min) / (slider.max - slider.min) * 100) + '%');
+}
+slider.addEventListener('input', applyFontSize);
+
+document.querySelectorAll('#font-chips .sh-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#font-chips .sh-chip').forEach(item => {
+      item.classList.remove('on');
+      item.setAttribute('aria-pressed', 'false');
+    });
+    chip.classList.add('on');
+    chip.setAttribute('aria-pressed', 'true');
+    document.getElementById('reader-text').style.fontFamily = chip.dataset.font;
+  });
+});
+
+document.querySelectorAll('#theme-chips .sh-theme').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#theme-chips .sh-theme').forEach(item => {
+      item.classList.remove('on');
+      item.setAttribute('aria-pressed', 'false');
+    });
+    chip.classList.add('on');
+    chip.setAttribute('aria-pressed', 'true');
+    document.getElementById('screen-reader').dataset.theme = chip.dataset.t;
+  });
+});
+
+document.querySelectorAll('#spacing-chips .sh-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#spacing-chips .sh-chip').forEach(item => {
+      item.classList.remove('on');
+      item.setAttribute('aria-pressed', 'false');
+    });
+    chip.classList.add('on');
+    chip.setAttribute('aria-pressed', 'true');
+    document.getElementById('reader-text').style.lineHeight = chip.dataset.lh;
+  });
+});
+
+/* ============================================================
+   СИМУЛЯЦИЯ ЗАГРУЗКИ
+   ============================================================ */
+let uploading = false;
+function simulateUpload() {
+  if (uploading) return;
+  uploading = true;
+  const fill = document.getElementById('upload-fill');
+  const percent = document.getElementById('upload-pct');
+  const name = document.getElementById('upload-name');
+  name.textContent = 'книга.epub';
+  let progress = 0;
+  fill.style.width = '0%';
+  percent.textContent = '0%';
+  const tick = setInterval(() => {
+    progress = Math.min(100, progress + Math.random() * 9 + 3);
+    fill.style.width = progress + '%';
+    percent.textContent = Math.round(progress) + '%';
+    document.getElementById('upload-track').setAttribute('aria-valuenow', String(Math.round(progress)));
+    if (progress >= 100) {
+      clearInterval(tick);
+      percent.textContent = 'Готово';
+      name.textContent = 'книга.epub · загружена';
+      toast('Книга добавлена в библиотеку');
+      setTimeout(() => { uploading = false; }, 1500);
+    }
+  }, 160);
+}
+
+/* ============================================================
+   ДЕЛЕГИРОВАНИЕ ДЕЙСТВИЙ
+   ============================================================ */
+document.addEventListener('click', event => {
+  if (event.target.id === 'quote-picker') closeQuotePicker();
+  const actionElement = event.target.closest('[data-action]');
+  if (!actionElement) return;
+  const action = actionElement.dataset.action;
+
+  switch (action) {
+    case 'go-home':
+      go('screen-home');
+      break;
+    case 'go-add':
+      go('screen-add');
+      break;
+    case 'open-book': {
+      const activeScreen = document.querySelector('.screen.active')?.id;
+      openBook(actionElement.dataset.book, {
+        returnScreen: activeScreen === 'screen-favorites' ? 'screen-favorites' : 'screen-home',
+      });
+      break;
+    }
+    case 'back-book-screen':
+      go(bookReturnScreen || 'screen-home');
+      break;
+    case 'read-book':
+      readerReturnContext = null;
+      openReader(actionElement.dataset.book);
+      break;
+    case 'open-reader':
+      openReader(
+        actionElement.dataset.book,
+        Number(actionElement.dataset.chapter),
+        Number(actionElement.dataset.page),
+      );
+      break;
+    case 'back-book':
+      if (readerReturnContext?.type === 'bookmarks') {
+        const targetBookId = readerReturnContext.bookId;
+        readerReturnContext = null;
+        bookmarksScreenBookId = targetBookId;
+        go('screen-bookmarks', { preserveBookmarksBook: true });
+      } else {
+        openBook(readerState.bookId);
+      }
+      break;
+    case 'prev-page':
+      movePage(-1);
+      break;
+    case 'next-page':
+      movePage(1);
+      break;
+    case 'quick-bookmark':
+      quickBookmark();
+      break;
+    case 'bookmark-selection':
+      openEditorForSelection();
+      break;
+    case 'jump-bookmark':
+      jumpToBookmark(actionElement.dataset.id);
+      break;
+    case 'open-bookmark-book':
+      openBookmarkBook(actionElement.dataset.book);
+      break;
+    case 'close-bookmark-book':
+      closeBookmarkBook();
+      break;
+    case 'edit-bookmark':
+      openEditorForBookmark(actionElement.dataset.id);
+      break;
+    case 'save-bookmark':
+      saveBookmarkFromEditor();
+      break;
+    case 'delete-bookmark':
+      deleteBookmarkFromEditor();
+      break;
+    case 'close-bookmark-modal':
+      closeBookmarkModal();
+      break;
+    case 'set-rating':
+      setBookRating(actionElement.dataset.book, actionElement.dataset.rating);
+      break;
+    case 'toggle-favorite':
+      toggleFavorite(actionElement.dataset.book);
+      break;
+    case 'open-quote-picker':
+      openQuotePicker(actionElement.dataset.book);
+      break;
+    case 'toggle-quote-selection':
+      toggleQuoteSelection(actionElement.dataset.id);
+      break;
+    case 'remove-quote':
+      removeQuote(actionElement.dataset.book, actionElement.dataset.id);
+      break;
+    case 'confirm-quote-picker':
+      confirmQuotePicker();
+      break;
+    case 'open-sheet':
+      openSheet();
+      break;
+    case 'close-sheet':
+      closeSheet();
+      break;
+    case 'open-toc':
+      openReaderPanel('toc');
+      break;
+    case 'open-chapter-bookmarks':
+      openReaderPanel('bookmarks');
+      break;
+    case 'close-reader-panel':
+      closeReaderPanel();
+      break;
+    case 'simulate-upload':
+      simulateUpload();
+      break;
+    case 'toast-message':
+      toast(actionElement.dataset.message || 'Недоступно');
+      break;
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab') {
+    trapTabInDialog(event);
+    return;
+  }
+  if (event.key === 'Escape') {
+    if (document.getElementById('bookmark-modal').classList.contains('open')) closeBookmarkModal();
+    else if (document.getElementById('quote-picker').classList.contains('open')) closeQuotePicker();
+    else if (document.getElementById('reader-panel-overlay').classList.contains('open')) closeReaderPanel();
+    else if (document.getElementById('sheet-overlay').classList.contains('open')) closeSheet();
+    return;
+  }
+  const ratingRow = event.target.closest?.('.rt-row');
+  if (ratingRow && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+    const current = Number(event.target.dataset.rating) || 1;
+    const delta = (event.key === 'ArrowRight' || event.key === 'ArrowUp') ? 1 : -1;
+    const next = Math.min(5, Math.max(1, current + delta));
+    if (next !== current) {
+      setBookRating(event.target.dataset.book, next);
+      document.querySelector(`.rt-dot[data-rating="${next}"]`)?.focus();
+    }
+    event.preventDefault();
+    return;
+  }
+  const typingInField = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+  const dialogOpen = document.getElementById('bookmark-modal').classList.contains('open')
+    || document.getElementById('sheet-overlay').classList.contains('open')
+    || document.getElementById('reader-panel-overlay').classList.contains('open')
+    || document.getElementById('quote-picker').classList.contains('open');
+  if (document.getElementById('screen-reader').classList.contains('active') && !dialogOpen && !typingInField) {
+    if (event.key === 'ArrowRight') movePage(1);
+    if (event.key === 'ArrowLeft') movePage(-1);
+  }
+});
+
+/* ============================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ============================================================ */
+const NAV_LABELS = {
+  'screen-home': 'Главная',
+  'screen-favorites': 'Избранное',
+  'screen-bookmarks': 'Закладки',
+  'screen-settings': 'Настройки',
+};
+document.querySelectorAll('[data-nav]').forEach(button => {
+  button.setAttribute('aria-label', NAV_LABELS[button.dataset.nav] || 'Раздел');
+  if (button.dataset.nav === 'screen-home') button.setAttribute('aria-current', 'page');
+  const svg = button.querySelector('svg');
+  if (svg) svg.setAttribute('aria-hidden', 'true');
+});
+document.querySelectorAll('button svg, .c-drop svg, .modal-dim svg').forEach(svg => {
+  svg.setAttribute('aria-hidden', 'true');
+});
+renderGrid();
+renderFavorites();
+renderRecent();
+renderContinue();
+renderBookmarksScreen();
+renderBookDetail();
+renderReader();
+applyFontSize();
+</script>
+</body>
+</html>
