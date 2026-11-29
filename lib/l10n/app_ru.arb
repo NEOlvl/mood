@@ -1,0 +1,113 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Mood",
+  "@appTitle": {
+    "description": "Название приложения"
+  },
+  "navHome": "Главная",
+  "navFavorites": "Избранное",
+  "navBookmarks": "Закладки",
+  "navSettings": "Настройки",
+  "navigationLabel": "Основная навигация",
+  "libraryTitle": "Библиотека",
+  "searchLibraryHint": "Поиск по библиотеке…",
+  "searchResultsTitle": "Результаты поиска",
+  "allBooksTitle": "Все книги",
+  "continueReadingTitle": "Продолжить чтение",
+  "recentBooksTitle": "Недавние",
+  "readAction": "Читать",
+  "pageOf": "Стр. {current} из {total}",
+  "@pageOf": {
+    "placeholders": {
+      "current": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "readingProgressLabel": "Прочитано {percent}",
+  "@readingProgressLabel": {
+    "placeholders": {
+      "percent": {"type": "String"}
+    }
+  },
+  "addBook": "Добавить книгу",
+  "addBookDropTitle": "Загрузите файл книги",
+  "addBookFormats": "EPUB, FB2 или PDF",
+  "chooseFile": "Выбрать файл",
+  "addBookSupportMessage": "Файл будет сохранён в локальную библиотеку. Для одинаковых книг проверяется hash, чтобы не создавать дубликаты.",
+  "emptyLibraryTitle": "В библиотеке пока пусто",
+  "emptyLibraryMessage": "Добавьте первую книгу, чтобы она появилась на главной полке.",
+  "emptyLibraryAction": "Добавить книгу",
+  "nothingFoundTitle": "Ничего не найдено",
+  "nothingFoundMessage": "Попробуйте изменить запрос или искать по автору.",
+  "favoritesEmptyTitle": "В избранном пока пусто",
+  "favoritesEmptyMessage": "Отмечайте книги сердцем, чтобы быстро возвращаться к ним.",
+  "bookmarksEmptyTitle": "Закладок пока нет",
+  "bookmarksEmptyMessage": "Сохраняйте фрагменты в читалке — они появятся здесь.",
+  "bookmarkFallbackTitle": "Закладка",
+  "bookmarkCount": "{count, plural, one{{count} закладка} few{{count} закладки} many{{count} закладок} other{{count} закладки}}",
+  "@bookmarkCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "chapterShort": "гл. {chapter}",
+  "@chapterShort": {
+    "placeholders": {
+      "chapter": {"type": "int"}
+    }
+  },
+  "chapterLabel": "Глава {chapter}",
+  "@chapterLabel": {
+    "placeholders": {
+      "chapter": {"type": "int"}
+    }
+  },
+  "pageShort": "стр. {page}",
+  "@pageShort": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "noteLabel": "Заметка",
+  "editBookmark": "Редактировать закладку",
+  "settingsThemes": "Темы",
+  "settingsThemesSubtitle": "Пудровая роза · светлая",
+  "settingsStorage": "Хранилище и импорт",
+  "settingsStorageSubtitle": "Резервная копия и занятое место",
+  "settingsReader": "Чтение",
+  "settingsReaderSubtitle": "Шрифт, темы и поля читалки",
+  "settingsAbout": "О приложении",
+  "settingsAboutSubtitle": "Версия и лицензии",
+  "comingSoonBadge": "Скоро",
+  "bookPageTitle": "Книга",
+  "bookNotFoundTitle": "Книга не найдена",
+  "bookNotFoundMessage": "Возможно, файл был удалён из библиотеки.",
+  "addToFavorites": "Добавить в избранное",
+  "removeFromFavorites": "Убрать из избранного",
+  "bookBookmarksTitle": "Закладки",
+  "bookBookmarksEmptyTitle": "Закладок пока нет",
+  "bookBookmarksEmptyMessage": "Сохранённая в читалке закладка появится здесь.",
+  "myRatingTitle": "Моя оценка",
+  "ratePrompt": "Оцените, когда захотите",
+  "ratingValue": "Оценка: {rating} из 5",
+  "@ratingValue": {
+    "placeholders": {
+      "rating": {"type": "int"}
+    }
+  },
+  "ratingControlLabel": "Оценка {rating} из 5",
+  "@ratingControlLabel": {
+    "placeholders": {
+      "rating": {"type": "int"}
+    }
+  },
+  "loadErrorTitle": "Не удалось загрузить данные",
+  "routeErrorTitle": "Экран не найден",
+  "readerStageComingSoon": "Читалка появится на следующих этапах",
+  "importStageComingSoon": "Импорт файлов появится на этапе 2",
+  "bookmarkEditComingSoon": "Редактирование закладок появится позже",
+  "settingsStageComingSoon": "Этот раздел настроек появится на следующих этапах",
+  "bootstrapHeadline": "Фундамент приложения готов",
+  "bootstrapMessage": "Структура, темы, локализация и база данных подготовлены для следующих этапов.",
+  "bootstrapBadge": "Этап 0"
+}

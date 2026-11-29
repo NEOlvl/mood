@@ -1,0 +1,525 @@
+// ignore_for_file: deprecated_member_use
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_ru.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[Locale('ru')];
+
+  /// Название приложения
+  ///
+  /// In ru, this message translates to:
+  /// **'Mood'**
+  String get appTitle;
+
+  /// No description provided for @navHome.
+  ///
+  /// In ru, this message translates to:
+  /// **'Главная'**
+  String get navHome;
+
+  /// No description provided for @navFavorites.
+  ///
+  /// In ru, this message translates to:
+  /// **'Избранное'**
+  String get navFavorites;
+
+  /// No description provided for @navBookmarks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладки'**
+  String get navBookmarks;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Настройки'**
+  String get navSettings;
+
+  /// No description provided for @navigationLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Основная навигация'**
+  String get navigationLabel;
+
+  /// No description provided for @libraryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Библиотека'**
+  String get libraryTitle;
+
+  /// No description provided for @searchLibraryHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск по библиотеке…'**
+  String get searchLibraryHint;
+
+  /// No description provided for @searchResultsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Результаты поиска'**
+  String get searchResultsTitle;
+
+  /// No description provided for @allBooksTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все книги'**
+  String get allBooksTitle;
+
+  /// No description provided for @continueReadingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить чтение'**
+  String get continueReadingTitle;
+
+  /// No description provided for @recentBooksTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недавние'**
+  String get recentBooksTitle;
+
+  /// No description provided for @readAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Читать'**
+  String get readAction;
+
+  /// No description provided for @pageOf.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стр. {current} из {total}'**
+  String pageOf(int current, int total);
+
+  /// No description provided for @readingProgressLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прочитано {percent}'**
+  String readingProgressLabel(String percent);
+
+  /// No description provided for @addBook.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить книгу'**
+  String get addBook;
+
+  /// No description provided for @addBookDropTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузите файл книги'**
+  String get addBookDropTitle;
+
+  /// No description provided for @addBookFormats.
+  ///
+  /// In ru, this message translates to:
+  /// **'EPUB, FB2 или PDF'**
+  String get addBookFormats;
+
+  /// No description provided for @chooseFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать файл'**
+  String get chooseFile;
+
+  /// No description provided for @addBookSupportMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл будет сохранён в локальную библиотеку. Для одинаковых книг проверяется hash, чтобы не создавать дубликаты.'**
+  String get addBookSupportMessage;
+
+  /// No description provided for @emptyLibraryTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'В библиотеке пока пусто'**
+  String get emptyLibraryTitle;
+
+  /// No description provided for @emptyLibraryMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте первую книгу, чтобы она появилась на главной полке.'**
+  String get emptyLibraryMessage;
+
+  /// No description provided for @emptyLibraryAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить книгу'**
+  String get emptyLibraryAction;
+
+  /// No description provided for @nothingFoundTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get nothingFoundTitle;
+
+  /// No description provided for @nothingFoundMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Попробуйте изменить запрос или искать по автору.'**
+  String get nothingFoundMessage;
+
+  /// No description provided for @favoritesEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'В избранном пока пусто'**
+  String get favoritesEmptyTitle;
+
+  /// No description provided for @favoritesEmptyMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмечайте книги сердцем, чтобы быстро возвращаться к ним.'**
+  String get favoritesEmptyMessage;
+
+  /// No description provided for @bookmarksEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладок пока нет'**
+  String get bookmarksEmptyTitle;
+
+  /// No description provided for @bookmarksEmptyMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохраняйте фрагменты в читалке — они появятся здесь.'**
+  String get bookmarksEmptyMessage;
+
+  /// No description provided for @bookmarkFallbackTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладка'**
+  String get bookmarkFallbackTitle;
+
+  /// No description provided for @bookmarkCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} закладка} few{{count} закладки} many{{count} закладок} other{{count} закладки}}'**
+  String bookmarkCount(int count);
+
+  /// No description provided for @chapterShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'гл. {chapter}'**
+  String chapterShort(int chapter);
+
+  /// No description provided for @chapterLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Глава {chapter}'**
+  String chapterLabel(int chapter);
+
+  /// No description provided for @pageShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'стр. {page}'**
+  String pageShort(int page);
+
+  /// No description provided for @noteLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметка'**
+  String get noteLabel;
+
+  /// No description provided for @editBookmark.
+  ///
+  /// In ru, this message translates to:
+  /// **'Редактировать закладку'**
+  String get editBookmark;
+
+  /// No description provided for @settingsThemes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Темы'**
+  String get settingsThemes;
+
+  /// No description provided for @settingsThemesSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пудровая роза · светлая'**
+  String get settingsThemesSubtitle;
+
+  /// No description provided for @settingsStorage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Хранилище и импорт'**
+  String get settingsStorage;
+
+  /// No description provided for @settingsStorageSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резервная копия и занятое место'**
+  String get settingsStorageSubtitle;
+
+  /// No description provided for @settingsReader.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтение'**
+  String get settingsReader;
+
+  /// No description provided for @settingsReaderSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Шрифт, темы и поля читалки'**
+  String get settingsReaderSubtitle;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In ru, this message translates to:
+  /// **'О приложении'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsAboutSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версия и лицензии'**
+  String get settingsAboutSubtitle;
+
+  /// No description provided for @comingSoonBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скоро'**
+  String get comingSoonBadge;
+
+  /// No description provided for @bookPageTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга'**
+  String get bookPageTitle;
+
+  /// No description provided for @bookNotFoundTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга не найдена'**
+  String get bookNotFoundTitle;
+
+  /// No description provided for @bookNotFoundMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Возможно, файл был удалён из библиотеки.'**
+  String get bookNotFoundMessage;
+
+  /// No description provided for @addToFavorites.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить в избранное'**
+  String get addToFavorites;
+
+  /// No description provided for @removeFromFavorites.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из избранного'**
+  String get removeFromFavorites;
+
+  /// No description provided for @bookBookmarksTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладки'**
+  String get bookBookmarksTitle;
+
+  /// No description provided for @bookBookmarksEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладок пока нет'**
+  String get bookBookmarksEmptyTitle;
+
+  /// No description provided for @bookBookmarksEmptyMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённая в читалке закладка появится здесь.'**
+  String get bookBookmarksEmptyMessage;
+
+  /// No description provided for @myRatingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Моя оценка'**
+  String get myRatingTitle;
+
+  /// No description provided for @ratePrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оцените, когда захотите'**
+  String get ratePrompt;
+
+  /// No description provided for @ratingValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оценка: {rating} из 5'**
+  String ratingValue(int rating);
+
+  /// No description provided for @ratingControlLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оценка {rating} из 5'**
+  String ratingControlLabel(int rating);
+
+  /// No description provided for @loadErrorTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить данные'**
+  String get loadErrorTitle;
+
+  /// No description provided for @routeErrorTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экран не найден'**
+  String get routeErrorTitle;
+
+  /// No description provided for @readerStageComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Читалка появится на следующих этапах'**
+  String get readerStageComingSoon;
+
+  /// No description provided for @importStageComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импорт файлов появится на этапе 2'**
+  String get importStageComingSoon;
+
+  /// No description provided for @bookmarkEditComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Редактирование закладок появится позже'**
+  String get bookmarkEditComingSoon;
+
+  /// No description provided for @settingsStageComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот раздел настроек появится на следующих этапах'**
+  String get settingsStageComingSoon;
+
+  /// No description provided for @bootstrapHeadline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фундамент приложения готов'**
+  String get bootstrapHeadline;
+
+  /// No description provided for @bootstrapMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Структура, темы, локализация и база данных подготовлены для следующих этапов.'**
+  String get bootstrapMessage;
+
+  /// No description provided for @bootstrapBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этап 0'**
+  String get bootstrapBadge;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['ru'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'ru':
+      return AppLocalizationsRu();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}
