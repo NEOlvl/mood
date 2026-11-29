@@ -1,0 +1,500 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mood/application/reader/reader_engine.dart';
+import 'package:mood/domain/entities/reader_settings.dart';
+import 'package:mood/l10n/generated/app_localizations.dart';
+import 'package:mood/presentation/theme/reader_theme_tokens.dart';
+
+class ReaderSheetOverlay extends StatelessWidget {
+  const ReaderSheetOverlay({
+    required this.visible,
+    required this.tokens,
+    required this.animationDuration,
+    required this.onDismiss,
+    required this.child,
+    super.key,
+  });
+
+  final bool visible;
+  final ReaderThemeTokens tokens;
+  final Duration animationDuration;
+  final VoidCallback onDismiss;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedOpacity(
+                opacity: visible ? 0.45 : 0,
+                duration: animationDuration,
+                child: GestureDetector(
+                  key: const Key('reader-sheet-scrim'),
+                  onTap: onDismiss,
+                  child: ColoredBox(color: tokens.textPrimary),
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: AnimatedSlide(
+                offset: visible ? Offset.zero : const Offset(0, 1),
+                duration: animationDuration,
+                curve: Curves.easeOutCubic,
+                child: Container(
+                  width: double.infinity,
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.85,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.surface,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: tokens.textPrimary.withValues(alpha: 0.15),
+                        blurRadius: 30,
+                        offset: const Offset(0, -8),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+                  child: SingleChildScrollView(child: child),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ReaderSheetTitle extends StatelessWidget {
+  const ReaderSheetTitle(this.title, {required this.tokens, super.key});
+
+  final String title;
+  final ReaderThemeTokens tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: TextStyle(
+        fontFamily: 'Literata',
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: tokens.textPrimary,
+      ),
+    );
+  }
+}
+
+class TocSheetContent extends StatelessWidget {
+  const TocSheetContent({
+    required this.items,
+    required this.currentChapterIndex,
+    required this.currentChapterTitle,
+    required this.tokens,
+    required this.onItemTap,
+    super.key,
+  });
+
+  final List<ReaderTocItem> items;
+  final int currentChapterIndex;
+  final String currentChapterTitle;
+  final ReaderThemeTokens tokens;
+  final ValueChanged<ReaderTocItem> onItemTap;
+
+  bool _isCurrent(int index, ReaderTocItem item) {
+    if (currentChapterTitle.isNotEmpty &&
+        item.label.trim() == currentChapterTitle.trim()) {
+      return true;
+    }
+    return index == currentChapterIndex;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ReaderSheetTitle(l10n.readerTocTitle, tokens: tokens),
+        const SizedBox(height: 18),
+        if (items.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+            decoration: BoxDecoration(
+              border: Border.all(color: tokens.border),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              l10n.readerTocEmpty,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: tokens.textSecondary),
+            ),
+          )
+        else
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 390),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 9),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final current = _isCurrent(index, item);
+                return Semantics(
+                  button: true,
+                  label: item.label,
+                  child: Material(
+                    color: current
+                        ? tokens.primary.withValues(alpha: 0.08)
+                        : tokens.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      key: Key('reader-toc-row-$index'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => onItemTap(item),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 58),
+                        padding: EdgeInsets.only(
+                          left: 12 + item.depth * 16,
+                          right: 12,
+                          top: 10,
+                          bottom: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: current ? tokens.primary : tokens.border,
+                            width: current ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: tokens.primary,
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: tokens.onPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Text(
+                                item.label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Literata',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: tokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class ViewSheetContent extends StatelessWidget {
+  const ViewSheetContent({
+    required this.settings,
+    required this.tokens,
+    required this.onFontSize,
+    required this.onFontFamily,
+    required this.onThemeKind,
+    required this.onLineHeight,
+    super.key,
+  });
+
+  final ReaderSettings settings;
+  final ReaderThemeTokens tokens;
+  final ValueChanged<double> onFontSize;
+  final ValueChanged<ReaderFontFamily> onFontFamily;
+  final ValueChanged<ReaderThemeKind> onThemeKind;
+  final ValueChanged<ReaderLineHeight> onLineHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ReaderSheetTitle(l10n.readerViewTitle, tokens: tokens),
+        const SizedBox(height: 18),
+        Semantics(
+          label: l10n.readerFontSizeLabel,
+          child: Row(
+            children: [
+              Text(
+                'А',
+                style: TextStyle(
+                  fontFamily: 'Literata',
+                  fontSize: 14,
+                  color: tokens.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 6,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 12,
+                    ),
+                    activeTrackColor: tokens.primary,
+                    inactiveTrackColor: tokens.border,
+                    thumbColor: tokens.primary,
+                    overlayColor: tokens.primary.withValues(alpha: 0.12),
+                  ),
+                  child: Slider(
+                    key: const Key('reader-font-size-slider'),
+                    min: ReaderSettings.minFontSize,
+                    max: ReaderSettings.maxFontSize,
+                    divisions:
+                        (ReaderSettings.maxFontSize -
+                                ReaderSettings.minFontSize)
+                            .round(),
+                    value: settings.fontSize.clamp(
+                      ReaderSettings.minFontSize,
+                      ReaderSettings.maxFontSize,
+                    ),
+                    onChanged: onFontSize,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Text(
+                'А',
+                style: TextStyle(
+                  fontFamily: 'Literata',
+                  fontSize: 24,
+                  color: tokens.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 24,
+                child: Text(
+                  '${settings.fontSize.round()}',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: tokens.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Semantics(
+          label: l10n.readerFontFamilyLabel,
+          child: Row(
+            children: [
+              for (final family in ReaderFontFamily.values) ...[
+                _SheetChip(
+                  key: Key('reader-font-family-${family.name}'),
+                  label: family == ReaderFontFamily.system
+                      ? l10n.readerFontSystemLabel
+                      : family == ReaderFontFamily.literata
+                      ? 'Literata'
+                      : 'Inter',
+                  fontFamily: switch (family) {
+                    ReaderFontFamily.literata => 'Literata',
+                    ReaderFontFamily.inter => 'Inter',
+                    ReaderFontFamily.system => null,
+                  },
+                  selected: settings.fontFamily == family,
+                  tokens: tokens,
+                  onTap: () => onFontFamily(family),
+                ),
+                if (family != ReaderFontFamily.values.last)
+                  const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Semantics(
+          label: l10n.readerThemeLabel,
+          child: Row(
+            children: [
+              for (final kind in ReaderThemeKind.values) ...[
+                _ThemeSwatch(
+                  key: Key('reader-theme-${kind.name}'),
+                  label: switch (kind) {
+                    ReaderThemeKind.light => l10n.readerThemeLight,
+                    ReaderThemeKind.sepia => l10n.readerThemeSepia,
+                    ReaderThemeKind.dark => l10n.readerThemeDark,
+                  },
+                  swatch: ReaderThemeTokens.forKind(kind),
+                  selected: settings.themeKind == kind,
+                  tokens: tokens,
+                  onTap: () => onThemeKind(kind),
+                ),
+                if (kind != ReaderThemeKind.values.last)
+                  const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Semantics(
+          label: l10n.readerLineHeightLabel,
+          child: Row(
+            children: [
+              for (final height in ReaderLineHeight.values) ...[
+                Expanded(
+                  child: _SheetChip(
+                    key: Key('reader-line-height-${height.name}'),
+                    label: switch (height) {
+                      ReaderLineHeight.tight => l10n.readerLineHeightTight,
+                      ReaderLineHeight.normal => l10n.readerLineHeightNormal,
+                      ReaderLineHeight.loose => l10n.readerLineHeightLoose,
+                    },
+                    selected: settings.lineHeight == height,
+                    tokens: tokens,
+                    onTap: () => onLineHeight(height),
+                  ),
+                ),
+                if (height != ReaderLineHeight.values.last)
+                  const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SheetChip extends StatelessWidget {
+  const _SheetChip({
+    required this.label,
+    required this.selected,
+    required this.tokens,
+    required this.onTap,
+    this.fontFamily,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final ReaderThemeTokens tokens;
+  final VoidCallback onTap;
+  final String? fontFamily;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? tokens.primary : tokens.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36, minWidth: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? tokens.primary : tokens.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: fontFamily,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: selected ? tokens.onPrimary : tokens.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeSwatch extends StatelessWidget {
+  const _ThemeSwatch({
+    required this.label,
+    required this.swatch,
+    required this.selected,
+    required this.tokens,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final ReaderThemeTokens swatch;
+  final bool selected;
+  final ReaderThemeTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Material(
+        color: swatch.background,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56, minWidth: 44),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? tokens.primary : tokens.border,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: swatch.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

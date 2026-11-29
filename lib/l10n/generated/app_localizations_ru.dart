@@ -307,4 +307,62 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get readingProgressSliderLabel => 'Прогресс чтения';
+
+  @override
+  String get readerTocTitle => 'Оглавление';
+
+  @override
+  String get readerTocEmpty => 'В этой книге нет оглавления';
+
+  @override
+  String get readerViewTitle => 'Оформление';
+
+  @override
+  String get readerTocLabel => 'Оглавление';
+
+  @override
+  String get readerViewLabel => 'Вид';
+
+  @override
+  String get readerSearchLabel => 'Поиск';
+
+  @override
+  String get readerBookmarksLabel => 'Закладки';
+
+  @override
+  String get readerSearchComingSoon =>
+      'Поиск по тексту появится на следующих этапах';
+
+  @override
+  String get readerFontSizeLabel => 'Размер шрифта';
+
+  @override
+  String get readerFontFamilyLabel => 'Гарнитура';
+
+  @override
+  String get readerFontSystemLabel => 'Системный';
+
+  @override
+  String get readerThemeLabel => 'Тема чтения';
+
+  @override
+  String get readerThemeLight => 'Светлая';
+
+  @override
+  String get readerThemeSepia => 'Сепия';
+
+  @override
+  String get readerThemeDark => 'Тёмная';
+
+  @override
+  String get readerLineHeightLabel => 'Интерлиньяж';
+
+  @override
+  String get readerLineHeightTight => 'Плотно';
+
+  @override
+  String get readerLineHeightNormal => 'Обычно';
+
+  @override
+  String get readerLineHeightLoose => 'Свободно';
 }

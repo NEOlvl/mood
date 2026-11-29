@@ -163,6 +163,194 @@ void main() {
 
     expect(find.text('Не удалось открыть книгу'), findsOneWidget);
   });
+  Future<FakeReaderEngineController> pumpReader(
+    WidgetTester tester, {
+    _FakeLibraryRepository? repository,
+  }) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final engine = FakeReaderEngineController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(
+            repository ?? _FakeLibraryRepository(),
+          ),
+          readerEngineFactoryProvider.overrideWithValue(() => engine),
+          readerBookSourceProvider.overrideWith(
+            (ref, bookId) async => const ReaderBookSource(filePath: 'fake'),
+          ),
+        ],
+        child: MaterialApp(
+          theme: MoodThemeFactory.resolve(
+            themeId: 'powder-rose',
+            brightness: Brightness.light,
+          ),
+          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ReaderScreen(bookId: 'book-1'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    return engine;
+  }
+
+  void emitBook(FakeReaderEngineController engine) {
+    engine.emitReady(
+      const ReaderReadyEvent(
+        title: 'Шёпот бумажных домов',
+        author: 'Мария Лебедева',
+        sectionCount: 3,
+        toc: [
+          ReaderTocItem(label: 'Глава первая', href: 'ch1.xhtml', depth: 0),
+          ReaderTocItem(label: 'Глава вторая', href: 'ch2.xhtml', depth: 0),
+          ReaderTocItem(label: 'Глава третья', href: 'ch3.xhtml', depth: 1),
+        ],
+      ),
+    );
+    engine.emitRelocate(
+      const ReaderRelocateEvent(
+        cfi: 'epubcfi(/6/4!/2)',
+        fraction: 0.3,
+        chapterIndex: 1,
+        chapterCount: 3,
+        chapterTitle: 'Глава вторая',
+        page: 30,
+        totalPages: 100,
+      ),
+    );
+  }
+
+  testWidgets('bottom bar shows four action buttons', (tester) async {
+    await pumpReader(tester);
+    expect(find.byKey(const Key('reader-toc-button')), findsOneWidget);
+    expect(find.byKey(const Key('reader-view-button')), findsOneWidget);
+    expect(find.byKey(const Key('reader-search-button')), findsOneWidget);
+    expect(find.byKey(const Key('reader-bookmarks-button')), findsOneWidget);
+  });
+
+  testWidgets('toc sheet lists items, highlights current, navigates on tap', (
+    tester,
+  ) async {
+    final engine = await pumpReader(tester);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('reader-toc-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('reader-toc-row-0')), findsOneWidget);
+    expect(find.byKey(const Key('reader-toc-row-1')), findsOneWidget);
+    expect(find.byKey(const Key('reader-toc-row-2')), findsOneWidget);
+    expect(find.text('Глава третья'), findsOneWidget);
+
+    Material rowMaterial(int index) {
+      return tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(Key('reader-toc-row-$index')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+    }
+
+    expect(rowMaterial(1).color, isNot(rowMaterial(0).color));
+    expect(rowMaterial(0).color, ReaderThemeTokens.light.surface);
+
+    await tester.tap(find.byKey(const Key('reader-toc-row-2')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(engine.requestedHrefs, ['ch3.xhtml']);
+    expect(find.byKey(const Key('reader-toc-row-0')), findsNothing);
+  });
+
+  testWidgets('view sheet updates settings live and closes on scrim tap', (
+    tester,
+  ) async {
+    final engine = await pumpReader(tester);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('reader-view-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Оформление'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('reader-font-size-slider')),
+      const Offset(80, 0),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(engine.appliedSettings, isNotNull);
+    expect(engine.appliedSettings!.fontSize, isNot(18));
+
+    await tester.tap(find.byKey(const Key('reader-font-family-inter')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.appliedSettings!.fontFamily, ReaderFontFamily.inter);
+
+    await tester.tap(find.byKey(const Key('reader-theme-dark')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.appliedSettings!.themeKind, ReaderThemeKind.dark);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.backgroundColor, ReaderThemeTokens.dark.background);
+
+    await tester.tap(find.byKey(const Key('reader-line-height-loose')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.appliedSettings!.lineHeight, ReaderLineHeight.loose);
+
+    await tester.tapAt(const Offset(400, 60));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Оформление'), findsNothing);
+  });
+
+  testWidgets('progress slider drag end calls goToFraction', (tester) async {
+    final engine = await pumpReader(tester);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.drag(
+      find.byKey(const Key('reader-progress-slider')),
+      const Offset(120, 0),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(engine.requestedFractions, isNotEmpty);
+    expect(engine.requestedFractions.last, greaterThan(0.3));
+  });
+
+  testWidgets('search and bookmarks buttons show coming-soon toast', (
+    tester,
+  ) async {
+    await pumpReader(tester);
+
+    await tester.tap(find.byKey(const Key('reader-search-button')));
+    await tester.pump();
+    expect(
+      find.text('Поиск по тексту появится на следующих этапах'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('reader-bookmarks-button')));
+    await tester.pump();
+    expect(find.text('Закладки появятся на следующих этапах'), findsOneWidget);
+  });
 }
 
 class FakeReaderEngineController implements ReaderEngineController {
@@ -215,6 +403,9 @@ class FakeReaderEngineController implements ReaderEngineController {
     appliedSettings = settings;
   }
 
+  final requestedHrefs = <String>[];
+  final requestedFractions = <double>[];
+
   @override
   Future<void> next() async {}
 
@@ -225,10 +416,14 @@ class FakeReaderEngineController implements ReaderEngineController {
   Future<void> goToCfi(String cfi) async {}
 
   @override
-  Future<void> goToHref(String href) async {}
+  Future<void> goToHref(String href) async {
+    requestedHrefs.add(href);
+  }
 
   @override
-  Future<void> goToFraction(double fraction) async {}
+  Future<void> goToFraction(double fraction) async {
+    requestedFractions.add(fraction);
+  }
 
   @override
   Widget buildView(BuildContext context) {

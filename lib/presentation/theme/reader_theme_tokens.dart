@@ -12,6 +12,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     required this.textPrimary,
     required this.textSecondary,
     required this.focus,
+    required this.onPrimary,
   });
 
   static const light = ReaderThemeTokens(
@@ -22,6 +23,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     textPrimary: Color(0xFF2E2023),
     textSecondary: Color(0xFF7A6465),
     focus: Color(0xFFA24F5E),
+    onPrimary: Color(0xFFFFFFFF),
   );
 
   static const sepia = ReaderThemeTokens(
@@ -32,6 +34,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     textPrimary: Color(0xFF3E2C25),
     textSecondary: Color(0xFF705B4E),
     focus: Color(0xFFA24F5E),
+    onPrimary: Color(0xFFFFFFFF),
   );
 
   static const dark = ReaderThemeTokens(
@@ -42,6 +45,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     textPrimary: Color(0xFFEBDDD9),
     textSecondary: Color(0xFFB5A2A2),
     focus: Color(0xFFE2A0AC),
+    onPrimary: Color(0xFF241A1D),
   );
 
   static ReaderThemeTokens forKind(ReaderThemeKind kind) {
@@ -59,6 +63,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
   final Color textPrimary;
   final Color textSecondary;
   final Color focus;
+  final Color onPrimary;
 
   @override
   ReaderThemeTokens copyWith({
@@ -69,6 +74,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     Color? textPrimary,
     Color? textSecondary,
     Color? focus,
+    Color? onPrimary,
   }) {
     return ReaderThemeTokens(
       background: background ?? this.background,
@@ -78,6 +84,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       focus: focus ?? this.focus,
+      onPrimary: onPrimary ?? this.onPrimary,
     );
   }
 
@@ -94,6 +101,7 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       focus: Color.lerp(focus, other.focus, t)!,
+      onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
     );
   }
 }
