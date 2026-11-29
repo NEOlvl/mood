@@ -78,6 +78,9 @@ class _FakeLibraryRepository implements LibraryRepository {
       Stream.value(books.where((book) => book.id == bookId).firstOrNull);
 
   @override
+  Future<Book?> getBookByContentHash(String contentHash) async => null;
+
+  @override
   Stream<List<ReadingProgress>> watchReadingProgress() => Stream.value([
     ReadingProgress(
       bookId: 'book-1',

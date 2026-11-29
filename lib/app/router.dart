@@ -82,7 +82,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/add',
         name: 'add-book',
-        builder: (context, state) => const AddBookScreen(),
+        builder: (context, state) =>
+            AddBookScreen(incomingUri: state.uri.queryParameters['uri']),
       ),
     ],
     errorBuilder: (context, state) {

@@ -43,6 +43,15 @@ class DriftLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<Book?> getBookByContentHash(String contentHash) {
+    final query = _database.select(_database.books)
+      ..where((table) => table.contentHash.equals(contentHash));
+    return query.getSingleOrNull().then(
+      (row) => row == null ? null : _mapBook(row),
+    );
+  }
+
+  @override
   Stream<List<ReadingProgress>> watchReadingProgress() {
     final query = _database.select(_database.readingProgressEntries)
       ..orderBy([(table) => OrderingTerm.desc(table.updatedAt)]);
