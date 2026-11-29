@@ -1,0 +1,243 @@
+// ignore_for_file: deprecated_member_use
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Russian (`ru`).
+class AppLocalizationsRu extends AppLocalizations {
+  AppLocalizationsRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get appTitle => 'Mood';
+
+  @override
+  String get navHome => 'Главная';
+
+  @override
+  String get navFavorites => 'Избранное';
+
+  @override
+  String get navBookmarks => 'Закладки';
+
+  @override
+  String get navSettings => 'Настройки';
+
+  @override
+  String get navigationLabel => 'Основная навигация';
+
+  @override
+  String get libraryTitle => 'Библиотека';
+
+  @override
+  String get searchLibraryHint => 'Поиск по библиотеке…';
+
+  @override
+  String get searchResultsTitle => 'Результаты поиска';
+
+  @override
+  String get allBooksTitle => 'Все книги';
+
+  @override
+  String get continueReadingTitle => 'Продолжить чтение';
+
+  @override
+  String get recentBooksTitle => 'Недавние';
+
+  @override
+  String get readAction => 'Читать';
+
+  @override
+  String pageOf(int current, int total) {
+    return 'Стр. $current из $total';
+  }
+
+  @override
+  String readingProgressLabel(String percent) {
+    return 'Прочитано $percent';
+  }
+
+  @override
+  String get addBook => 'Добавить книгу';
+
+  @override
+  String get addBookDropTitle => 'Загрузите файл книги';
+
+  @override
+  String get addBookFormats => 'EPUB, FB2 или PDF';
+
+  @override
+  String get chooseFile => 'Выбрать файл';
+
+  @override
+  String get addBookSupportMessage =>
+      'Файл будет сохранён в локальную библиотеку. Для одинаковых книг проверяется hash, чтобы не создавать дубликаты.';
+
+  @override
+  String get emptyLibraryTitle => 'В библиотеке пока пусто';
+
+  @override
+  String get emptyLibraryMessage =>
+      'Добавьте первую книгу, чтобы она появилась на главной полке.';
+
+  @override
+  String get emptyLibraryAction => 'Добавить книгу';
+
+  @override
+  String get nothingFoundTitle => 'Ничего не найдено';
+
+  @override
+  String get nothingFoundMessage =>
+      'Попробуйте изменить запрос или искать по автору.';
+
+  @override
+  String get favoritesEmptyTitle => 'В избранном пока пусто';
+
+  @override
+  String get favoritesEmptyMessage =>
+      'Отмечайте книги сердцем, чтобы быстро возвращаться к ним.';
+
+  @override
+  String get bookmarksEmptyTitle => 'Закладок пока нет';
+
+  @override
+  String get bookmarksEmptyMessage =>
+      'Сохраняйте фрагменты в читалке — они появятся здесь.';
+
+  @override
+  String get bookmarkFallbackTitle => 'Закладка';
+
+  @override
+  String bookmarkCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count закладки',
+      many: '$count закладок',
+      few: '$count закладки',
+      one: '$count закладка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chapterShort(int chapter) {
+    return 'гл. $chapter';
+  }
+
+  @override
+  String chapterLabel(int chapter) {
+    return 'Глава $chapter';
+  }
+
+  @override
+  String pageShort(int page) {
+    return 'стр. $page';
+  }
+
+  @override
+  String get noteLabel => 'Заметка';
+
+  @override
+  String get editBookmark => 'Редактировать закладку';
+
+  @override
+  String get settingsThemes => 'Темы';
+
+  @override
+  String get settingsThemesSubtitle => 'Пудровая роза · светлая';
+
+  @override
+  String get settingsStorage => 'Хранилище и импорт';
+
+  @override
+  String get settingsStorageSubtitle => 'Резервная копия и занятое место';
+
+  @override
+  String get settingsReader => 'Чтение';
+
+  @override
+  String get settingsReaderSubtitle => 'Шрифт, темы и поля читалки';
+
+  @override
+  String get settingsAbout => 'О приложении';
+
+  @override
+  String get settingsAboutSubtitle => 'Версия и лицензии';
+
+  @override
+  String get comingSoonBadge => 'Скоро';
+
+  @override
+  String get bookPageTitle => 'Книга';
+
+  @override
+  String get bookNotFoundTitle => 'Книга не найдена';
+
+  @override
+  String get bookNotFoundMessage => 'Возможно, файл был удалён из библиотеки.';
+
+  @override
+  String get addToFavorites => 'Добавить в избранное';
+
+  @override
+  String get removeFromFavorites => 'Убрать из избранного';
+
+  @override
+  String get bookBookmarksTitle => 'Закладки';
+
+  @override
+  String get bookBookmarksEmptyTitle => 'Закладок пока нет';
+
+  @override
+  String get bookBookmarksEmptyMessage =>
+      'Сохранённая в читалке закладка появится здесь.';
+
+  @override
+  String get myRatingTitle => 'Моя оценка';
+
+  @override
+  String get ratePrompt => 'Оцените, когда захотите';
+
+  @override
+  String ratingValue(int rating) {
+    return 'Оценка: $rating из 5';
+  }
+
+  @override
+  String ratingControlLabel(int rating) {
+    return 'Оценка $rating из 5';
+  }
+
+  @override
+  String get loadErrorTitle => 'Не удалось загрузить данные';
+
+  @override
+  String get routeErrorTitle => 'Экран не найден';
+
+  @override
+  String get readerStageComingSoon => 'Читалка появится на следующих этапах';
+
+  @override
+  String get importStageComingSoon => 'Импорт файлов появится на этапе 2';
+
+  @override
+  String get bookmarkEditComingSoon => 'Редактирование закладок появится позже';
+
+  @override
+  String get settingsStageComingSoon =>
+      'Этот раздел настроек появится на следующих этапах';
+
+  @override
+  String get bootstrapHeadline => 'Фундамент приложения готов';
+
+  @override
+  String get bootstrapMessage =>
+      'Структура, темы, локализация и база данных подготовлены для следующих этапов.';
+
+  @override
+  String get bootstrapBadge => 'Этап 0';
+}
