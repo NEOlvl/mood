@@ -19,14 +19,20 @@
   "pageOf": "Стр. {current} из {total}",
   "@pageOf": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "readingProgressLabel": "Прочитано {percent}",
   "@readingProgressLabel": {
     "placeholders": {
-      "percent": {"type": "String"}
+      "percent": {
+        "type": "String"
+      }
     }
   },
   "addBook": "Добавить книгу",
@@ -61,25 +67,33 @@
   "bookmarkCount": "{count, plural, one{{count} закладка} few{{count} закладки} many{{count} закладок} other{{count} закладки}}",
   "@bookmarkCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "chapterShort": "гл. {chapter}",
   "@chapterShort": {
     "placeholders": {
-      "chapter": {"type": "int"}
+      "chapter": {
+        "type": "int"
+      }
     }
   },
   "chapterLabel": "Глава {chapter}",
   "@chapterLabel": {
     "placeholders": {
-      "chapter": {"type": "int"}
+      "chapter": {
+        "type": "int"
+      }
     }
   },
   "pageShort": "стр. {page}",
   "@pageShort": {
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "noteLabel": "Заметка",
@@ -106,13 +120,17 @@
   "ratingValue": "Оценка: {rating} из 5",
   "@ratingValue": {
     "placeholders": {
-      "rating": {"type": "int"}
+      "rating": {
+        "type": "int"
+      }
     }
   },
   "ratingControlLabel": "Оценка {rating} из 5",
   "@ratingControlLabel": {
     "placeholders": {
-      "rating": {"type": "int"}
+      "rating": {
+        "type": "int"
+      }
     }
   },
   "loadErrorTitle": "Не удалось загрузить данные",
@@ -168,10 +186,117 @@
   "readerBookmarksPanelTitle": "Закладки · глава {chapter}",
   "@readerBookmarksPanelTitle": {
     "placeholders": {
-      "chapter": {"type": "int"}
+      "chapter": {
+        "type": "int"
+      }
     }
   },
   "pageBookmarkAddedToast": "Страница добавлена в закладки",
   "pageBookmarkRemovedToast": "Закладка страницы удалена",
-  "bookmarkNotFoundToast": "Закладка не найдена"
+  "bookmarkNotFoundToast": "Закладка не найдена",
+  "continueAction": "Продолжить",
+  "continueMetaChapterPage": "Глава {chapter}, стр. {page}",
+  "@continueMetaChapterPage": {
+    "placeholders": {
+      "chapter": {
+        "type": "int"
+      },
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "continueMetaChapter": "Глава {chapter}",
+  "@continueMetaChapter": {
+    "placeholders": {
+      "chapter": {
+        "type": "int"
+      }
+    }
+  },
+  "continueMetaStart": "Начать чтение",
+  "bookEmptyToast": "Эта книга пока пустая",
+  "addedToFavoritesToast": "Добавлено в избранное",
+  "removedFromFavoritesToast": "Убрано из избранного",
+  "pagesCount": "{count, plural, one{{count} страница} few{{count} страницы} many{{count} страниц} other{{count} страницы}}",
+  "@pagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "percentValue": "{percent}%",
+  "@percentValue": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "readingProgressSemantic": "Прогресс чтения",
+  "ratePromptTitle": "Как вам книга?",
+  "ratingTitle1": "Не моя история",
+  "ratingSubtitle1": "Бывает, и это нормально",
+  "ratingTitle2": "Прошла мимо",
+  "ratingSubtitle2": "Пролистал и пошёл дальше",
+  "ratingTitle3": "Приятное знакомство",
+  "ratingSubtitle3": "Хорошо провёл вечер",
+  "ratingTitle4": "Тепло на душе",
+  "ratingSubtitle4": "Хочется рассказать друзьям",
+  "ratingTitle5": "Книга на всю жизнь",
+  "ratingSubtitle5": "Буду возвращаться",
+  "ratingOptionLabel": "Оценка {rating}: {title}",
+  "@ratingOptionLabel": {
+    "placeholders": {
+      "rating": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bestQuotesTitle": "Лучшие цитаты",
+  "bestQuotesCount": "{count} из {max}",
+  "@bestQuotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "bestQuotesEmpty": "Сохраните закладку в читалке, и её можно будет вынести сюда",
+  "quotePickerOpen": "Выбрать из закладок",
+  "quotePickerCounter": "Отмечено {count} из {max}",
+  "@quotePickerCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "quotePickerEmpty": "В этой книге пока нет сохранённых закладок",
+  "quotePickerEmptyFragments": "Пока нет закладок с фрагментами — выделите текст в читалке",
+  "quoteLimitToast": "Можно выбрать не больше трёх цитат",
+  "removeQuoteTooltip": "Убрать цитату",
+  "doneButton": "Готово",
+  "chapterLabelTitled": "Глава {chapter} · {title}",
+  "@chapterLabelTitled": {
+    "placeholders": {
+      "chapter": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookEmptyMeta": "В этой книге пока нет страниц"
 }

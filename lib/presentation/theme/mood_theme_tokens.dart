@@ -12,6 +12,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     required this.border,
     required this.bookAction,
     required this.bookPill,
+    required this.onAction,
   });
 
   static final powderRoseLight = MoodThemeTokens(
@@ -28,6 +29,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
       const Color(0x298F4E55),
       const Color(0xFFF8F0EE),
     ),
+    onAction: const Color(0xFFFFFFFF),
   );
 
   final Color canvas;
@@ -40,6 +42,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
   final Color border;
   final Color bookAction;
   final Color bookPill;
+  final Color onAction;
 
   @override
   MoodThemeTokens copyWith({
@@ -53,6 +56,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     Color? border,
     Color? bookAction,
     Color? bookPill,
+    Color? onAction,
   }) {
     return MoodThemeTokens(
       canvas: canvas ?? this.canvas,
@@ -65,6 +69,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
       border: border ?? this.border,
       bookAction: bookAction ?? this.bookAction,
       bookPill: bookPill ?? this.bookPill,
+      onAction: onAction ?? this.onAction,
     );
   }
 
@@ -84,6 +89,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
       border: Color.lerp(border, other.border, t)!,
       bookAction: Color.lerp(bookAction, other.bookAction, t)!,
       bookPill: Color.lerp(bookPill, other.bookPill, t)!,
+      onAction: Color.lerp(onAction, other.onAction, t)!,
     );
   }
 }

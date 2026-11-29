@@ -49,6 +49,7 @@ class DriftBookmarkRepository implements BookmarkRepository {
             title: Value(bookmark.title),
             color: Value(bookmark.color),
             page: Value(bookmark.page),
+            chapterTitle: Value(bookmark.chapterTitle),
             createdAt: Value(bookmark.createdAt.toUtc()),
             updatedAt: Value(bookmark.updatedAt.toUtc()),
           ),
@@ -73,6 +74,7 @@ class DriftBookmarkRepository implements BookmarkRepository {
       title: row.title,
       color: row.color,
       page: row.page,
+      chapterTitle: row.chapterTitle,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );

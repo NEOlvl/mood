@@ -18,7 +18,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -29,6 +29,9 @@ class AppDatabase extends _$AppDatabase {
       onUpgrade: (migrator, from, to) async {
         if (from < 2) {
           await migrator.addColumn(bookmarks, bookmarks.page);
+        }
+        if (from < 3) {
+          await migrator.addColumn(bookmarks, bookmarks.chapterTitle);
         }
       },
       beforeOpen: (details) async {

@@ -161,6 +161,8 @@ class DemoDataSeeder {
           quoteText: 'Дом слушал улицу, и каждая страница отвечала ей тихим шорохом бумаги.',
           note: 'Вернуться к описанию старого дома.',
           color: '#D9A9A6',
+          chapterTitle: 'Окно в переулок',
+          page: 178,
           createdAt: now.subtract(const Duration(days: 1, hours: 4)),
         ),
         _bookmark(
@@ -171,6 +173,8 @@ class DemoDataSeeder {
           title: 'Комната с картами',
           quoteText: 'Она разложила на полу карты улиц, словно собирала из города тихую мозаику.',
           color: '#F0CBA0',
+          chapterTitle: 'Окно в переулок',
+          page: 184,
           createdAt: now.subtract(const Duration(days: 1, hours: 2)),
         ),
         _bookmark(
@@ -181,6 +185,8 @@ class DemoDataSeeder {
           title: 'Сад после снега',
           quoteText: 'Ветки стояли неподвижно, будто сад задумался о первом тёплом утре.',
           color: '#A96673',
+          chapterTitle: 'Первый снег',
+          page: 35,
           createdAt: now.subtract(const Duration(hours: 18)),
         ),
         _bookmark(
@@ -192,6 +198,8 @@ class DemoDataSeeder {
           quoteText: 'Город ещё спал, но окна уже собирали бледный свет, как обещание нового дня.',
           note: 'Красивая сцена перехода.',
           color: '#8F4E55',
+          chapterTitle: 'Перелом',
+          page: 218,
           createdAt: now.subtract(const Duration(days: 2, hours: 5)),
         ),
         _bookmark(
@@ -202,7 +210,26 @@ class DemoDataSeeder {
           title: 'Созвездие над крышей',
           quoteText: 'Небо лежало над крышей тихим куполом, и каждая звезда казалась заметкой на полях.',
           color: '#D9A9A6',
+          chapterTitle: 'Ночное небо',
+          page: 161,
           createdAt: now.subtract(const Duration(days: 5, hours: 8)),
+        ),
+      ]);
+
+      batch.insertAll(database.bestQuotes, <BestQuotesCompanion>[
+        BestQuotesCompanion.insert(
+          id: 'demo-quote-1',
+          bookId: 'demo-book-1',
+          bookmarkId: 'demo-bookmark-1',
+          position: 0,
+          updatedAt: now.subtract(const Duration(hours: 1)),
+        ),
+        BestQuotesCompanion.insert(
+          id: 'demo-quote-2',
+          bookId: 'demo-book-1',
+          bookmarkId: 'demo-bookmark-2',
+          position: 1,
+          updatedAt: now.subtract(const Duration(hours: 1)),
         ),
       ]);
     });
@@ -262,6 +289,8 @@ class DemoDataSeeder {
     required String color,
     required DateTime createdAt,
     String? note,
+    String? chapterTitle,
+    int? page,
   }) {
     return BookmarksCompanion.insert(
       id: id,
@@ -272,6 +301,8 @@ class DemoDataSeeder {
       note: Value(note),
       title: Value(title),
       color: color,
+      chapterTitle: Value(chapterTitle),
+      page: Value(page),
       createdAt: createdAt,
       updatedAt: createdAt,
     );
