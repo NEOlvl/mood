@@ -14,6 +14,7 @@ import 'package:mood/presentation/components/mood_section_header.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/utils/location_utils.dart';
+import 'package:mood/presentation/utils/reader_navigation.dart';
 
 class BookScreen extends ConsumerWidget {
   const BookScreen({required this.bookId, super.key});
@@ -151,12 +152,7 @@ class BookScreen extends ConsumerWidget {
                           label: l10n.readAction,
                           icon: LucideIcons.bookOpen,
                           expand: true,
-                          onPressed: () {
-                            ref
-                                .read(libraryRepositoryProvider)
-                                .markOpened(item.id, DateTime.now().toUtc());
-                            MoodToast.show(context, l10n.readerStageComingSoon);
-                          },
+                          onPressed: () => openBookInReader(context, item),
                         ),
                       ],
                     ),

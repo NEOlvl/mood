@@ -9,8 +9,8 @@ import 'package:mood/presentation/components/mood_buttons.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_search_field.dart';
 import 'package:mood/presentation/components/mood_section_header.dart';
-import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
+import 'package:mood/presentation/utils/reader_navigation.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -130,8 +130,7 @@ class _HomeContent extends ConsumerWidget {
                         item: item,
                         onOpenBook: () =>
                             context.push('/books/${item.book.id}'),
-                        onRead: () =>
-                            MoodToast.show(context, l10n.readerStageComingSoon),
+                        onRead: () => openBookInReader(context, item.book),
                       ),
                     ],
                   );

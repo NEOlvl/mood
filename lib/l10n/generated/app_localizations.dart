@@ -574,6 +574,48 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Этап 0'**
   String get bootstrapBadge;
+
+  /// No description provided for @readerQuickBookmarkTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Быстрая закладка'**
+  String get readerQuickBookmarkTooltip;
+
+  /// No description provided for @readerBookmarkComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладки появятся на следующих этапах'**
+  String get readerBookmarkComingSoon;
+
+  /// No description provided for @pdfReaderComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Читалка PDF появится на следующих этапах'**
+  String get pdfReaderComingSoon;
+
+  /// No description provided for @readerOpenErrorTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть книгу'**
+  String get readerOpenErrorTitle;
+
+  /// No description provided for @readerOpenErrorMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл книги недоступен или повреждён.'**
+  String get readerOpenErrorMessage;
+
+  /// No description provided for @readerOpeningLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открываем книгу…'**
+  String get readerOpeningLabel;
+
+  /// No description provided for @readingProgressSliderLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прогресс чтения'**
+  String get readingProgressSliderLabel;
 }
 
 class _AppLocalizationsDelegate

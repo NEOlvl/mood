@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:charset/charset.dart';
+import 'package:mood/data/xml/xml_bytes_decoder.dart';
 import 'package:mood/domain/entities/book.dart';
 import 'package:mood/domain/entities/book_import.dart';
 import 'package:path/path.dart' as p;
@@ -200,7 +200,7 @@ String _imageExtension(String mediaType, String fallbackPath) {
 Future<ImportedBookMetadata> _inspectFb2(BookInspectionRequest request) async {
   try {
     final bytes = await File(request.path).readAsBytes();
-    final text = _decodeXmlBytes(bytes);
+    final text = decodeXmlBytes(bytes);
     final document = XmlDocument.parse(text);
     if (document.rootElement.name.local != 'FictionBook') {
       throw const BookImportException(BookImportErrorCode.corruptedFile);
@@ -231,17 +231,6 @@ Future<ImportedBookMetadata> _inspectFb2(BookInspectionRequest request) async {
   } catch (_) {
     throw const BookImportException(BookImportErrorCode.corruptedFile);
   }
-}
-
-String _decodeXmlBytes(List<int> bytes) {
-  final prefix = latin1.decode(bytes.take(256).toList(), allowInvalid: true);
-  final match = RegExp(
-    '''encoding=["']([^"']+)["']''',
-    caseSensitive: false,
-  ).firstMatch(prefix);
-  final encodingName = match?.group(1) ?? 'utf-8';
-  final encoding = Charset.getByName(encodingName, utf8) ?? utf8;
-  return encoding.decode(bytes);
 }
 
 String? _childText(XmlElement? parent, String localName) {

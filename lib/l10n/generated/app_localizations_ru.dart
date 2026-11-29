@@ -285,4 +285,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bootstrapBadge => 'Этап 0';
+
+  @override
+  String get readerQuickBookmarkTooltip => 'Быстрая закладка';
+
+  @override
+  String get readerBookmarkComingSoon =>
+      'Закладки появятся на следующих этапах';
+
+  @override
+  String get pdfReaderComingSoon => 'Читалка PDF появится на следующих этапах';
+
+  @override
+  String get readerOpenErrorTitle => 'Не удалось открыть книгу';
+
+  @override
+  String get readerOpenErrorMessage => 'Файл книги недоступен или повреждён.';
+
+  @override
+  String get readerOpeningLabel => 'Открываем книгу…';
+
+  @override
+  String get readingProgressSliderLabel => 'Прогресс чтения';
 }

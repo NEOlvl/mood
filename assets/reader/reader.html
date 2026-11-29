@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face {
+    font-family: 'Literata';
+    src: url('/fonts/Literata-Variable.ttf') format('truetype');
+    font-weight: 100 900;
+}
+@font-face {
+    font-family: 'Literata';
+    src: url('/fonts/Literata-Italic-Variable.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: italic;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('/fonts/Inter-Variable.ttf') format('truetype');
+    font-weight: 100 900;
+}
+@font-face {
+    font-family: 'Inter';
+    src: url('/fonts/Inter-Italic-Variable.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: italic;
+}
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--mood-bg, #F7ECE8);
+}
+foliate-view {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+</style>
+</head>
+<body>
+<foliate-view id="view"></foliate-view>
+<script type="module" src="/reader_bridge.js"></script>
+</body>
+</html>
