@@ -11,6 +11,7 @@ import 'package:mood/application/reader/reader_providers.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
+import 'package:mood/presentation/screens/reader/reader_sheets.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 
@@ -24,6 +25,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
 }
 
+enum _ReaderSheetMode { none, toc, view }
+
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   late final ReaderEngineController _engine;
   late final ReadingProgressSaver _progressSaver;
@@ -34,6 +37,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _failed = false;
   bool _sliderActive = false;
   String _chapterTitle = '';
+  int _chapterIndex = 0;
+  List<ReaderTocItem> _toc = const [];
+  _ReaderSheetMode _sheetMode = _ReaderSheetMode.none;
   int _page = 0;
   int _totalPages = 0;
   double _fraction = 0;
@@ -56,6 +62,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           if (_chapterTitle.isEmpty && event.title.isNotEmpty) {
             _chapterTitle = event.title;
           }
+          _toc = event.toc;
         });
       }),
     );
@@ -85,6 +92,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       if (event.chapterTitle.isNotEmpty) {
         _chapterTitle = event.chapterTitle;
       }
+      _chapterIndex = event.chapterIndex;
       _page = event.page;
       _totalPages = event.totalPages;
       if (!_sliderActive) {
@@ -231,6 +239,51 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             _buildTopBar(context, l10n, tokens, animationDuration),
             if (!failed)
               _buildBottomBar(context, l10n, tokens, animationDuration),
+            if (!failed)
+              ReaderSheetOverlay(
+                visible: _sheetMode != _ReaderSheetMode.none,
+                tokens: tokens,
+                animationDuration: animationDuration,
+                onDismiss: () =>
+                    setState(() => _sheetMode = _ReaderSheetMode.none),
+                child: switch (_sheetMode) {
+                  _ReaderSheetMode.toc => TocSheetContent(
+                    items: _toc,
+                    currentChapterIndex: _chapterIndex,
+                    currentChapterTitle: _chapterTitle,
+                    tokens: tokens,
+                    onItemTap: (item) {
+                      setState(() => _sheetMode = _ReaderSheetMode.none);
+                      unawaited(_engine.goToHref(item.href));
+                    },
+                  ),
+                  _ReaderSheetMode.view => ViewSheetContent(
+                    settings: settings,
+                    tokens: tokens,
+                    onFontSize: (value) => unawaited(
+                      ref
+                          .read(readerSettingsControllerProvider.notifier)
+                          .setFontSize(value),
+                    ),
+                    onFontFamily: (family) => unawaited(
+                      ref
+                          .read(readerSettingsControllerProvider.notifier)
+                          .setFontFamily(family),
+                    ),
+                    onThemeKind: (kind) => unawaited(
+                      ref
+                          .read(readerSettingsControllerProvider.notifier)
+                          .setThemeKind(kind),
+                    ),
+                    onLineHeight: (height) => unawaited(
+                      ref
+                          .read(readerSettingsControllerProvider.notifier)
+                          .setLineHeight(height),
+                    ),
+                  ),
+                  _ReaderSheetMode.none => const SizedBox.shrink(),
+                },
+              ),
           ],
         ),
       ),
@@ -333,6 +386,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       overlayColor: tokens.primary.withValues(alpha: 0.12),
                     ),
                     child: Slider(
+                      key: const Key('reader-progress-slider'),
                       value: _fraction.clamp(0.0, 1.0),
                       onChangeStart: (_) => _sliderActive = true,
                       onChanged: (value) {
@@ -352,7 +406,118 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _ReaderBarButton(
+                      key: const Key('reader-toc-button'),
+                      icon: const Icon(LucideIcons.list, size: 24),
+                      label: l10n.readerTocLabel,
+                      tokens: tokens,
+                      onTap: () =>
+                          setState(() => _sheetMode = _ReaderSheetMode.toc),
+                    ),
+                    _ReaderBarButton(
+                      key: const Key('reader-view-button'),
+                      icon: SizedBox(
+                        height: 24,
+                        child: Center(
+                          child: Text(
+                            'Aa',
+                            style: TextStyle(
+                              fontFamily: 'Literata',
+                              fontSize: 20,
+                              height: 1,
+                              color: tokens.textPrimary.withValues(alpha: 0.75),
+                            ),
+                          ),
+                        ),
+                      ),
+                      label: l10n.readerViewLabel,
+                      tokens: tokens,
+                      onTap: () =>
+                          setState(() => _sheetMode = _ReaderSheetMode.view),
+                    ),
+                    _ReaderBarButton(
+                      key: const Key('reader-search-button'),
+                      icon: const Icon(LucideIcons.search, size: 24),
+                      label: l10n.readerSearchLabel,
+                      tokens: tokens,
+                      onTap: () =>
+                          MoodToast.show(context, l10n.readerSearchComingSoon),
+                    ),
+                    _ReaderBarButton(
+                      key: const Key('reader-bookmarks-button'),
+                      icon: const Icon(LucideIcons.bookmark, size: 24),
+                      label: l10n.readerBookmarksLabel,
+                      tokens: tokens,
+                      onTap: () => MoodToast.show(
+                        context,
+                        l10n.readerBookmarkComingSoon,
+                      ),
+                    ),
+                  ],
+                ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReaderBarButton extends StatelessWidget {
+  const _ReaderBarButton({
+    required this.icon,
+    required this.label,
+    required this.tokens,
+    required this.onTap,
+    super.key,
+  });
+
+  final Widget icon;
+  final String label;
+  final ReaderThemeTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconTheme(
+                    data: IconThemeData(
+                      color: tokens.textPrimary.withValues(alpha: 0.75),
+                      size: 24,
+                    ),
+                    child: icon,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textPrimary.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

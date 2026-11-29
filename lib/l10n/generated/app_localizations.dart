@@ -616,6 +616,120 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Прогресс чтения'**
   String get readingProgressSliderLabel;
+
+  /// No description provided for @readerTocTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оглавление'**
+  String get readerTocTitle;
+
+  /// No description provided for @readerTocEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой книге нет оглавления'**
+  String get readerTocEmpty;
+
+  /// No description provided for @readerViewTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оформление'**
+  String get readerViewTitle;
+
+  /// No description provided for @readerTocLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оглавление'**
+  String get readerTocLabel;
+
+  /// No description provided for @readerViewLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вид'**
+  String get readerViewLabel;
+
+  /// No description provided for @readerSearchLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск'**
+  String get readerSearchLabel;
+
+  /// No description provided for @readerBookmarksLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закладки'**
+  String get readerBookmarksLabel;
+
+  /// No description provided for @readerSearchComingSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск по тексту появится на следующих этапах'**
+  String get readerSearchComingSoon;
+
+  /// No description provided for @readerFontSizeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Размер шрифта'**
+  String get readerFontSizeLabel;
+
+  /// No description provided for @readerFontFamilyLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Гарнитура'**
+  String get readerFontFamilyLabel;
+
+  /// No description provided for @readerFontSystemLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системный'**
+  String get readerFontSystemLabel;
+
+  /// No description provided for @readerThemeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема чтения'**
+  String get readerThemeLabel;
+
+  /// No description provided for @readerThemeLight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлая'**
+  String get readerThemeLight;
+
+  /// No description provided for @readerThemeSepia.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сепия'**
+  String get readerThemeSepia;
+
+  /// No description provided for @readerThemeDark.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тёмная'**
+  String get readerThemeDark;
+
+  /// No description provided for @readerLineHeightLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интерлиньяж'**
+  String get readerLineHeightLabel;
+
+  /// No description provided for @readerLineHeightTight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Плотно'**
+  String get readerLineHeightTight;
+
+  /// No description provided for @readerLineHeightNormal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычно'**
+  String get readerLineHeightNormal;
+
+  /// No description provided for @readerLineHeightLoose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свободно'**
+  String get readerLineHeightLoose;
 }
 
 class _AppLocalizationsDelegate
