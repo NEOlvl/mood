@@ -13,6 +13,35 @@ const FONT_FAMILIES = {
     system: `system-ui, sans-serif`,
 }
 
+// sections render inside separate blob: iframe documents, which do not
+// inherit @font-face rules from the host document, so the faces must be
+// part of the CSS injected into the book itself
+const fontUrl = name => new URL(`/fonts/${name}`, location.href).href
+const FONT_FACE_CSS = `
+    @font-face {
+        font-family: 'Literata';
+        src: url('${fontUrl('Literata-Variable.ttf')}') format('truetype');
+        font-weight: 100 900;
+    }
+    @font-face {
+        font-family: 'Literata';
+        src: url('${fontUrl('Literata-Italic-Variable.ttf')}') format('truetype');
+        font-weight: 100 900;
+        font-style: italic;
+    }
+    @font-face {
+        font-family: 'Inter';
+        src: url('${fontUrl('Inter-Variable.ttf')}') format('truetype');
+        font-weight: 100 900;
+    }
+    @font-face {
+        font-family: 'Inter';
+        src: url('${fontUrl('Inter-Italic-Variable.ttf')}') format('truetype');
+        font-weight: 100 900;
+        font-style: italic;
+    }
+`
+
 let styleConfig = {
     fontSize: 18,
     fontFamily: 'literata',
@@ -22,6 +51,7 @@ let styleConfig = {
 }
 
 const buildCSS = cfg => `
+    ${FONT_FACE_CSS}
     @namespace epub "http://www.idpf.org/2007/ops";
     html {
         font-size: ${cfg.fontSize}px !important;
@@ -76,8 +106,14 @@ const handleTap = (x, target) => {
 
 const setupTapZones = doc => {
     doc.addEventListener('click', e => {
-        const width = doc.defaultView.innerWidth || 1
-        handleTap(e.clientX / width, e.target)
+        // in paginated mode the iframe document is as wide as the whole
+        // section, so clientX is meaningless for screen zones; the frame
+        // element rect already includes the container scroll offset, which
+        // maps the click back into host viewport coordinates
+        const frame = doc.defaultView.frameElement
+        const rect = frame?.getBoundingClientRect()
+        const hostX = (rect?.left ?? 0) + e.clientX
+        handleTap(hostX / (view.clientWidth || 1), e.target)
     }, true)
 }
 
@@ -91,16 +127,41 @@ view.addEventListener('click', e => {
     handleTap(e.clientX / (view.clientWidth || 1), e.target)
 })
 
+const estimatePages = index => {
+    const r = view.renderer
+    const sections = view.book?.sections ?? []
+    const current = sections[index]
+    if (!r || !current || !sections.length) return null
+    const contentPages = Math.max(1, (r.pages || 2) - 2)
+    const pageInSection = Math.min(Math.max(1, r.page || 1), contentPages)
+    const ratio = current.size / contentPages
+    if (!ratio || !isFinite(ratio)) return null
+    let total = 0
+    let before = 0
+    const counts = sections.map(section => {
+        const count = Math.max(1, Math.round((section.size || 0) / ratio))
+        return count
+    })
+    for (const [i, count] of counts.entries()) {
+        if (i < index) before += count
+        total += count
+    }
+    const page = before + Math.min(pageInSection, counts[index] ?? 1)
+    return { page, totalPages: total }
+}
+
 view.addEventListener('relocate', e => {
     const d = e.detail
+    const index = d.section?.current ?? 0
+    const estimate = estimatePages(index)
     post('relocate', {
         cfi: d.cfi ?? '',
         fraction: typeof d.fraction === 'number' ? d.fraction : 0,
-        chapterIndex: d.section?.current ?? 0,
+        chapterIndex: index,
         chapterCount: d.section?.total ?? 0,
         chapterTitle: d.tocItem?.label ?? '',
-        page: (d.location?.current ?? 0) + 1,
-        totalPages: d.location?.total ?? 0,
+        page: estimate?.page ?? (d.location?.current ?? 0) + 1,
+        totalPages: estimate?.totalPages ?? d.location?.total ?? 0,
     })
 })
 
@@ -123,15 +184,40 @@ window.moodReader = {
             if (!response.ok) throw new Error('book fetch failed: ' + response.status)
             const buffer = await response.arrayBuffer()
             if (!buffer.byteLength) throw new Error('book is empty')
+            const magic = new Uint8Array(buffer.slice(0, 4))
+            if (!(magic[0] === 0x50 && magic[1] === 0x4b))
+                throw new Error('not an EPUB zip archive')
             const file = new File([buffer], 'book.epub')
             await view.open(file)
             applyStyle()
             const cfi = options?.cfi
             await view.init({ lastLocation: cfi || null, showTextStart: !cfi })
             const metadata = view.book?.metadata ?? {}
+            const formatName = x => {
+                if (!x) return ''
+                if (typeof x === 'string') return x
+                const name = x.name ?? x
+                if (typeof name === 'string') return name
+                if (name && typeof name === 'object') {
+                    const keys = Object.keys(name)
+                    return keys.length ? name[keys[0]] : ''
+                }
+                return ''
+            }
+            const authorList = Array.isArray(metadata.author)
+                ? metadata.author.map(formatName).filter(Boolean).join(', ')
+                : formatName(metadata.author)
+            const formatTitle = x => {
+                if (typeof x === 'string') return x
+                if (x && typeof x === 'object') {
+                    const keys = Object.keys(x)
+                    return keys.length ? x[keys[0]] : ''
+                }
+                return ''
+            }
             post('ready', {
-                title: metadata.title ?? '',
-                author: typeof metadata.creator === 'string' ? metadata.creator : '',
+                title: formatTitle(metadata.title) ?? '',
+                author: authorList,
                 sectionCount: view.book?.sections?.length ?? 0,
                 toc: flattenToc(view.book?.toc),
             })
