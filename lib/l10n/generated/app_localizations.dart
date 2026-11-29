@@ -1048,6 +1048,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В этой книге пока нет страниц'**
   String get bookEmptyMeta;
+
+  /// No description provided for @pdfNoOutlineState.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этом PDF нет оглавления'**
+  String get pdfNoOutlineState;
+
+  /// No description provided for @pdfScanNoTextToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это скан без текстового слоя — доступен только просмотр'**
+  String get pdfScanNoTextToast;
 }
 
 class _AppLocalizationsDelegate

@@ -30,4 +30,22 @@ class Book {
   final int rating;
   final int totalLocations;
   final DateTime updatedAt;
+
+  Book copyWith({int? totalLocations}) {
+    return Book(
+      id: id,
+      contentHash: contentHash,
+      title: title,
+      author: author,
+      format: format,
+      filePath: filePath,
+      coverPath: coverPath,
+      addedAt: addedAt,
+      lastOpenedAt: lastOpenedAt,
+      isFavorite: isFavorite,
+      rating: rating,
+      totalLocations: totalLocations ?? this.totalLocations,
+      updatedAt: updatedAt,
+    );
+  }
 }

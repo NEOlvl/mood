@@ -554,4 +554,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bookEmptyMeta => 'В этой книге пока нет страниц';
+
+  @override
+  String get pdfNoOutlineState => 'В этом PDF нет оглавления';
+
+  @override
+  String get pdfScanNoTextToast =>
+      'Это скан без текстового слоя — доступен только просмотр';
 }

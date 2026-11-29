@@ -729,7 +729,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _ReaderBarButton(
+                    ReaderBarButton(
                       key: const Key('reader-toc-button'),
                       icon: const Icon(LucideIcons.list, size: 24),
                       label: l10n.readerTocLabel,
@@ -737,7 +737,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       onTap: () =>
                           setState(() => _sheetMode = _ReaderSheetMode.toc),
                     ),
-                    _ReaderBarButton(
+                    ReaderBarButton(
                       key: const Key('reader-view-button'),
                       icon: SizedBox(
                         height: 24,
@@ -758,7 +758,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       onTap: () =>
                           setState(() => _sheetMode = _ReaderSheetMode.view),
                     ),
-                    _ReaderBarButton(
+                    ReaderBarButton(
                       key: const Key('reader-search-button'),
                       icon: const Icon(LucideIcons.search, size: 24),
                       label: l10n.readerSearchLabel,
@@ -766,7 +766,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       onTap: () =>
                           MoodToast.show(context, l10n.readerSearchComingSoon),
                     ),
-                    _ReaderBarButton(
+                    ReaderBarButton(
                       key: const Key('reader-bookmarks-button'),
                       icon: const Icon(LucideIcons.bookmark, size: 24),
                       label: l10n.readerBookmarksLabel,
@@ -786,8 +786,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 }
 
-class _ReaderBarButton extends StatelessWidget {
-  const _ReaderBarButton({
+class ReaderBarButton extends StatelessWidget {
+  const ReaderBarButton({
     required this.icon,
     required this.label,
     required this.tokens,

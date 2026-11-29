@@ -498,3 +498,43 @@ class _ThemeSwatch extends StatelessWidget {
     );
   }
 }
+
+class ReaderThemeSwatchRow extends StatelessWidget {
+  const ReaderThemeSwatchRow({
+    required this.selected,
+    required this.tokens,
+    required this.onThemeKind,
+    super.key,
+  });
+
+  final ReaderThemeKind selected;
+  final ReaderThemeTokens tokens;
+  final ValueChanged<ReaderThemeKind> onThemeKind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      label: l10n.readerThemeLabel,
+      child: Row(
+        children: [
+          for (final kind in ReaderThemeKind.values) ...[
+            _ThemeSwatch(
+              key: Key('reader-theme-${kind.name}'),
+              label: switch (kind) {
+                ReaderThemeKind.light => l10n.readerThemeLight,
+                ReaderThemeKind.sepia => l10n.readerThemeSepia,
+                ReaderThemeKind.dark => l10n.readerThemeDark,
+              },
+              swatch: ReaderThemeTokens.forKind(kind),
+              selected: selected == kind,
+              tokens: tokens,
+              onTap: () => onThemeKind(kind),
+            ),
+            if (kind != ReaderThemeKind.values.last) const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}

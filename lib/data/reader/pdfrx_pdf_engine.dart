@@ -1,0 +1,510 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:mood/application/reader/pdf_engine.dart';
+import 'package:mood/application/reader/pdf_location.dart';
+import 'package:mood/presentation/theme/reader_theme_tokens.dart';
+import 'package:mood/presentation/utils/color_utils.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+/// pdfrx-backed PDF engine.
+///
+/// API choices (pdfrx 3.1.0, see pub.dev/documentation/pdfrx):
+/// - paging: `PdfViewerParams(layoutStrategy: SequentialPagesLayout(scrollDirection:
+///   Axis.horizontal, fitMode: PdfFitMode.fit), paging: PdfPaging())` — one page
+///   per screen, horizontal flips, pinch zoom still enabled (pdfrx handles both).
+/// - theme: `PdfViewerParams.pageImageColorFilter` — a ColorFilter applied only
+///   to the rendered page image (selection/highlights stay unfiltered).
+/// - selection: `PdfTextSelectionParams(enabled:, onTextSelectionChange:)`; ranges
+///   via `PdfTextSelection.getSelectedTextRanges()` with per-line rects derived
+///   from `PdfPageText.charRects` clustered by line.
+/// - taps: `PdfViewerParams.onGeneralTap` — tap zones (left/right/center) in
+///   viewer coordinates; returns true so the viewer does not treat it as a link tap.
+/// - highlights: `PdfViewerParams.pageOverlaysBuilder` — widgets positioned over
+///   the page in page coordinates.
+class PdfrxPdfEngineController implements PdfEngineController {
+  PdfrxPdfEngineController();
+
+  final _relocations = StreamController<PdfRelocateEvent>.broadcast();
+  final _readyEvents = StreamController<PdfReadyEvent>.broadcast();
+  final _errors = StreamController<PdfEngineException>.broadcast();
+  final _centerTaps = StreamController<void>.broadcast();
+  final _selections = StreamController<PdfSelectionInfo?>.broadcast();
+  final _highlightTaps = StreamController<String>.broadcast();
+
+  final _controller = PdfViewerController();
+
+  String? _filePath;
+  int _initialPage = 1;
+  ReaderThemeKind _themeKind = ReaderThemeKind.light;
+  List<PdfOutlineItem> _outline = const [];
+  List<PdfHighlight> _highlights = const [];
+  int _pageCount = 0;
+  int _currentPage = 1;
+  bool _ready = false;
+  int _overlayBuildTick = 0;
+  final _overlayTick = StreamController<int>.broadcast();
+
+  @override
+  Stream<PdfRelocateEvent> get relocations => _relocations.stream;
+
+  @override
+  Stream<PdfReadyEvent> get readyEvents => _readyEvents.stream;
+
+  @override
+  Stream<PdfEngineException> get errors => _errors.stream;
+
+  @override
+  Stream<void> get centerTaps => _centerTaps.stream;
+
+  @override
+  Stream<PdfSelectionInfo?> get selections => _selections.stream;
+
+  @override
+  Stream<String> get highlightTaps => _highlightTaps.stream;
+
+  @override
+  Future<void> openBook(String filePath, {int initialPage = 1}) async {
+    _filePath = filePath;
+    _initialPage = initialPage;
+    _ready = false;
+    _overlayBuildTick++;
+    _overlayTick.add(_overlayBuildTick);
+  }
+
+  Future<void> _onDocumentReady(PdfDocument document) async {
+    if (_ready) {
+      return;
+    }
+    _ready = true;
+    _pageCount = document.pages.length;
+    try {
+      final outlineNodes = await document.loadOutline();
+      _outline = [
+        for (final node in outlineNodes)
+          if (node.dest != null)
+            PdfOutlineItem(
+              title: node.title.trim().isEmpty ? '…' : node.title.trim(),
+              page: node.dest!.pageNumber,
+              depth: 0,
+            ),
+      ];
+    } catch (_) {
+      _outline = const [];
+    }
+
+    var hasText = true;
+    try {
+      final text = await document.pages.first.loadText();
+      hasText = (text?.fullText.trim().isNotEmpty ?? false);
+      if (!hasText && document.pages.length > 1) {
+        final second = await document.pages[1].loadText();
+        hasText = (second?.fullText.trim().isNotEmpty ?? false);
+      }
+    } catch (_) {
+      hasText = false;
+    }
+
+    if (!_readyEvents.isClosed) {
+      _readyEvents.add(
+        PdfReadyEvent(
+          title: '',
+          pageCount: _pageCount,
+          outline: _outline,
+          hasTextLayer: hasText,
+        ),
+      );
+    }
+    _emitRelocate(_controller.pageNumber ?? _initialPage);
+  }
+
+  void _emitRelocate(int page) {
+    if (_relocations.isClosed || page < 1) {
+      return;
+    }
+    _currentPage = page;
+    var chapterIndex = 0;
+    var chapterTitle = '';
+    for (var index = 0; index < _outline.length; index++) {
+      if (_outline[index].page <= page) {
+        chapterIndex = index;
+        chapterTitle = _outline[index].title;
+      }
+    }
+    _relocations.add(
+      PdfRelocateEvent(
+        page: page,
+        pageCount: _pageCount,
+        chapterIndex: chapterIndex,
+        chapterTitle: chapterTitle,
+      ),
+    );
+  }
+
+  @override
+  Future<void> applyThemeKind(ReaderThemeKind kind) async {
+    if (_themeKind == kind) {
+      return;
+    }
+    _themeKind = kind;
+    _overlayBuildTick++;
+    if (!_overlayTick.isClosed) {
+      _overlayTick.add(_overlayBuildTick);
+    }
+  }
+
+  @override
+  Future<void> goToPage(int page) async {
+    if (!_ready || _pageCount == 0) {
+      return;
+    }
+    final clamped = page.clamp(1, _pageCount);
+    await _controller.goToPage(
+      pageNumber: clamped,
+      duration: const Duration(milliseconds: 180),
+    );
+  }
+
+  @override
+  Future<void> goToFraction(double fraction) async {
+    if (_pageCount == 0) {
+      return;
+    }
+    final page = (fraction * (_pageCount - 1)).round() + 1;
+    await goToPage(page);
+  }
+
+  @override
+  Future<void> next() => goToPage(_currentPage + 1);
+
+  @override
+  Future<void> prev() => goToPage(_currentPage - 1);
+
+  @override
+  Future<void> setHighlights(List<PdfHighlight> highlights) async {
+    _highlights = highlights;
+    _overlayBuildTick++;
+    if (!_overlayTick.isClosed) {
+      _overlayTick.add(_overlayBuildTick);
+    }
+  }
+
+  @override
+  Future<void> flashHighlight(String bookmarkId) async {
+    // the overlay rects are persistent, so a jump already reveals the
+    // highlight; no extra flash animation for now
+  }
+
+  @override
+  Future<void> clearSelection() async {
+    try {
+      await _controller.textSelectionDelegate.clearTextSelection();
+    } catch (_) {
+      // viewer not ready yet
+    }
+  }
+
+  bool _handleGeneralTap(
+    BuildContext context,
+    PdfViewerController controller,
+    PdfViewerGeneralTapHandlerDetails details,
+  ) {
+    if (details.type != PdfViewerGeneralTapType.tap) {
+      return false;
+    }
+    if (details.tapOn == PdfViewerPart.selectedText) {
+      return false;
+    }
+    final width = controller.viewSize.width;
+    if (width <= 0) {
+      return false;
+    }
+    final x = details.localPosition.dx / width;
+    if (x < 0.3) {
+      unawaited(prev());
+    } else if (x > 0.7) {
+      unawaited(next());
+    } else {
+      if (!_centerTaps.isClosed) {
+        _centerTaps.add(null);
+      }
+    }
+    return true;
+  }
+
+  void _onSelectionChange(PdfTextSelection selection) {
+    if (_selections.isClosed) {
+      return;
+    }
+    if (!selection.hasSelectedText) {
+      _selections.add(null);
+      return;
+    }
+    unawaited(_reportSelection(selection));
+  }
+
+  Future<void> _reportSelection(PdfTextSelection selection) async {
+    try {
+      final ranges = await selection.getSelectedTextRanges();
+      if (ranges.isEmpty) {
+        return;
+      }
+      final first = ranges.first;
+      final pageText = first.pageText;
+      final document = _controller.document;
+      final pageIndex = first.pageNumber - 1;
+      if (pageIndex < 0 || pageIndex >= document.pages.length) {
+        return;
+      }
+      final page = document.pages[pageIndex];
+      final pageWidth = page.width;
+      final pageHeight = page.height;
+      if (pageWidth <= 0 || pageHeight <= 0) {
+        return;
+      }
+      final buffer = StringBuffer();
+      final rects = <PdfNormRect>[];
+      for (final range in ranges) {
+        if (range.pageNumber != first.pageNumber) {
+          // keep fragment bookmarks single-page: multi-page selections are
+          // clipped to the first page
+          break;
+        }
+        if (buffer.isNotEmpty) {
+          buffer.write(' ');
+        }
+        buffer.write(range.text.trim());
+        rects.addAll(_lineRects(range, pageText, pageWidth, pageHeight));
+      }
+      final text = buffer.toString().trim();
+      if (text.isEmpty || rects.isEmpty) {
+        return;
+      }
+      if (!_selections.isClosed) {
+        _selections.add(
+          PdfSelectionInfo(text: text, page: first.pageNumber, rects: rects),
+        );
+      }
+    } catch (_) {
+      // selection geometry unavailable — ignore
+    }
+  }
+
+  List<PdfNormRect> _lineRects(
+    PdfPageTextRange range,
+    PdfPageText pageText,
+    double pageWidth,
+    double pageHeight,
+  ) {
+    final start = range.start.clamp(0, pageText.charRects.length);
+    final end = range.end.clamp(start, pageText.charRects.length);
+    if (end <= start) {
+      return const [];
+    }
+    final lines = <PdfRect>[];
+    var lineLeft = double.infinity;
+    var lineTop = double.infinity;
+    var lineRight = double.negativeInfinity;
+    var lineBottom = double.negativeInfinity;
+    var prevBottom = double.nan;
+    void flush() {
+      if (lineLeft.isFinite) {
+        lines.add(PdfRect(lineLeft, lineTop, lineRight, lineBottom));
+      }
+      lineLeft = double.infinity;
+      lineTop = double.infinity;
+      lineRight = double.negativeInfinity;
+      lineBottom = double.negativeInfinity;
+    }
+
+    for (var index = start; index < end; index++) {
+      final rect = pageText.charRects[index];
+      final lineBreak = !prevBottom.isNaN && (rect.top - prevBottom).abs() > 2;
+      if (lineBreak) {
+        flush();
+      }
+      lineLeft = lineLeft < rect.left ? lineLeft : rect.left;
+      lineTop = lineTop < rect.top ? lineTop : rect.top;
+      lineRight = lineRight > rect.right ? lineRight : rect.right;
+      lineBottom = lineBottom > rect.bottom ? lineBottom : rect.bottom;
+      prevBottom = rect.bottom;
+    }
+    flush();
+    return [
+      for (final rect in lines)
+        if (rect.width > 0 && rect.height > 0)
+          PdfNormRect(
+            x: (rect.left / pageWidth).clamp(0.0, 1.0),
+            y: (rect.top / pageHeight).clamp(0.0, 1.0),
+            width: (rect.width / pageWidth).clamp(0.0, 1.0),
+            height: (rect.height / pageHeight).clamp(0.0, 1.0),
+          ),
+    ];
+  }
+
+  ColorFilter? _colorFilterForTheme() {
+    return switch (_themeKind) {
+      ReaderThemeKind.light => null,
+      ReaderThemeKind.sepia => const ColorFilter.matrix([
+        0.393,
+        0.769,
+        0.189,
+        0,
+        12,
+        0.349,
+        0.686,
+        0.168,
+        0,
+        8,
+        0.272,
+        0.534,
+        0.131,
+        0,
+        2,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]),
+      ReaderThemeKind.dark => const ColorFilter.matrix([
+        -0.85,
+        0,
+        0,
+        0,
+        235,
+        0,
+        -0.85,
+        0,
+        0,
+        225,
+        0,
+        0,
+        -0.85,
+        0,
+        215,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]),
+    };
+  }
+
+  @override
+  Widget buildView(BuildContext context) {
+    final path = _filePath;
+    if (path == null) {
+      return const SizedBox.shrink();
+    }
+    final tokens = ReaderThemeTokens.forKind(_themeKind);
+    return StreamBuilder<int>(
+      stream: _overlayTick.stream,
+      initialData: _overlayBuildTick,
+      builder: (context, snapshot) {
+        return PdfViewer.file(
+          path,
+          key: ValueKey('$path-$_initialPage'),
+          controller: _controller,
+          initialPageNumber: _initialPage,
+          firstAttemptByEmptyPassword: false,
+          passwordProvider: () async => null,
+          params: PdfViewerParams(
+            backgroundColor: tokens.background,
+            layoutStrategy: const SequentialPagesLayout(
+              scrollDirection: Axis.horizontal,
+              fitMode: PdfFitMode.fit,
+            ),
+            paging: const PdfPaging(),
+            pageImageColorFilter: _colorFilterForTheme(),
+            panEnabled: true,
+            scaleEnabled: true,
+            onGeneralTap: _handleGeneralTap,
+            onPageChanged: (pageNumber) {
+              if (pageNumber != null) {
+                _emitRelocate(pageNumber);
+              }
+            },
+            onDocumentChanged: (document) {
+              if (document != null) {
+                unawaited(_onDocumentReady(document));
+              }
+            },
+            onDocumentLoadFinished: (documentRef, loadSucceeded) {
+              if (!loadSucceeded && !_errors.isClosed) {
+                _errors.add(const PdfEngineException('load-failed'));
+              }
+            },
+            textSelectionParams: PdfTextSelectionParams(
+              enabled: true,
+              onTextSelectionChange: _onSelectionChange,
+            ),
+            pageOverlaysBuilder: (context, pageRectInViewer, page) {
+              return _buildHighlightsOverlay(page.pageNumber, tokens);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildHighlightsOverlay(
+    int pageNumber,
+    ReaderThemeTokens tokens,
+  ) {
+    final entries = <(PdfHighlight, Color)>[];
+    for (final highlight in _highlights) {
+      if (highlight.location.page != pageNumber) {
+        continue;
+      }
+      entries.add((
+        highlight,
+        parseMoodColor(highlight.color) ?? tokens.primary,
+      ));
+    }
+    if (entries.isEmpty) {
+      return const [];
+    }
+    return [
+      LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              for (final (highlight, color) in entries)
+                for (final rect in highlight.location.rects)
+                  Positioned(
+                    left: rect.x * constraints.maxWidth,
+                    top: rect.y * constraints.maxHeight,
+                    width: rect.width * constraints.maxWidth,
+                    height: rect.height * constraints.maxHeight,
+                    child: PdfOverlayInteractionRegion(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (!_highlightTaps.isClosed) {
+                            _highlightTaps.add(highlight.id);
+                          }
+                        },
+                        child: ColoredBox(color: color.withValues(alpha: 0.35)),
+                      ),
+                    ),
+                  ),
+            ],
+          );
+        },
+      ),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _relocations.close();
+    _readyEvents.close();
+    _errors.close();
+    _centerTaps.close();
+    _selections.close();
+    _highlightTaps.close();
+    _overlayTick.close();
+  }
+}
