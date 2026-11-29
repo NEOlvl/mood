@@ -10,7 +10,7 @@ import 'package:mood/presentation/screens/bookmarks/bookmark_book_screen.dart';
 import 'package:mood/presentation/screens/bookmarks/bookmarks_screen.dart';
 import 'package:mood/presentation/screens/favorites/favorites_screen.dart';
 import 'package:mood/presentation/screens/home/home_screen.dart';
-import 'package:mood/presentation/screens/reader/reader_screen.dart';
+import 'package:mood/presentation/screens/reader/reader_format_dispatcher.dart';
 import 'package:mood/presentation/screens/settings/settings_screen.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
@@ -83,7 +83,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/reader/:bookId',
         name: 'reader',
-        builder: (context, state) => ReaderScreen(
+        builder: (context, state) => ReaderFormatDispatcher(
           bookId: state.pathParameters['bookId']!,
           initialCfi: state.uri.queryParameters['cfi'],
         ),
