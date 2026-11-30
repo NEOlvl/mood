@@ -16,6 +16,7 @@ import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
 import 'package:mood/presentation/screens/reader/reader_screen.dart';
+import 'package:mood/presentation/screens/reader/reader_search_sheet.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
@@ -31,7 +32,7 @@ class PdfReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<PdfReaderScreen> createState() => _PdfReaderScreenState();
 }
 
-enum _PdfSheetMode { none, toc, view, bookmarks, editor }
+enum _PdfSheetMode { none, toc, view, bookmarks, editor, search }
 
 const _bookmarkPalette = ['#D9A9A6', '#F0CBA0', '#A96673', '#8F4E55'];
 
@@ -56,6 +57,13 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   PdfSelectionInfo? _selection;
   bool _selectionPillVisible = false;
   Bookmark? _editingBookmark;
+  late final ReaderSearchController _searchController = ReaderSearchController(
+    startSearch: _engine.startSearch,
+    cancelSearch: _engine.cancelSearch,
+  );
+  int _searchOriginPage = 1;
+  bool _searchReturnBarVisible = false;
+  bool _scanWithoutText = false;
 
   @override
   void initState() {
@@ -75,6 +83,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
           _outline = event.outline;
           _pageCount = event.pageCount;
         });
+        _scanWithoutText = !event.hasTextLayer;
         if (!event.hasTextLayer && !_scanToastShown) {
           _scanToastShown = true;
           final l10n = AppLocalizations.of(context);
@@ -118,6 +127,26 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
           return;
         }
         _openEditorForBookmarkId(bookmarkId);
+      }),
+    );
+    _subscriptions.add(
+      _engine.searchResults.listen((batch) {
+        _searchController.addBatch([
+          for (final item in batch)
+            SearchUiItem(
+              target: 'pdf:${item.page}',
+              pre: item.pre,
+              match: item.match,
+              post: item.post,
+              chapterTitle: '',
+              page: item.page,
+            ),
+        ]);
+      }),
+    );
+    _subscriptions.add(
+      _engine.searchDoneEvents.listen((capped) {
+        _searchController.markDone(capped: capped);
       }),
     );
   }
@@ -346,6 +375,27 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     await _engine.openBook(filePath, initialPage: initialPage);
   }
 
+  void _jumpToSearchResult(SearchUiItem item) {
+    final location = PdfLocation.parse(item.target);
+    if (location != null) {
+      unawaited(_engine.goToSearchResult(location.page, item.match));
+    }
+    setState(() {
+      _sheetMode = _PdfSheetMode.none;
+      _searchReturnBarVisible = true;
+    });
+  }
+
+  void _backToSearchOrigin() {
+    unawaited(_engine.goToPage(_searchOriginPage));
+    unawaited(_engine.clearSearchHighlight());
+    unawaited(_searchController.close());
+    setState(() {
+      _searchReturnBarVisible = false;
+      _sheetMode = _PdfSheetMode.none;
+    });
+  }
+
   void _goBack() {
     if (context.canPop()) {
       context.pop();
@@ -356,6 +406,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
 
   @override
   void dispose() {
+    unawaited(_searchController.close());
+    _searchController.dispose();
     _progressSaver.dispose();
     for (final subscription in _subscriptions) {
       subscription.cancel();
@@ -509,6 +561,12 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                       });
                     },
                   ),
+                  _PdfSheetMode.search => ReaderSearchSheet(
+                    controller: _searchController,
+                    tokens: tokens,
+                    scanWithoutText: _scanWithoutText,
+                    onJump: _jumpToSearchResult,
+                  ),
                   _PdfSheetMode.editor => BookmarkEditorSheet(
                     key: ValueKey(_editingBookmark?.id ?? 'new'),
                     tokens: tokens,
@@ -531,6 +589,20 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                 },
               ),
             if (!failed &&
+                _searchReturnBarVisible &&
+                _sheetMode == _PdfSheetMode.none)
+              Positioned(
+                bottom: 148,
+                left: 0,
+                right: 0,
+                child: SearchReturnBar(
+                  tokens: tokens,
+                  onBackToResults: () =>
+                      setState(() => _sheetMode = _PdfSheetMode.search),
+                  onBackToOrigin: _backToSearchOrigin,
+                ),
+              )
+            else if (!failed &&
                 _selectionPillVisible &&
                 _sheetMode == _PdfSheetMode.none)
               Positioned(
@@ -761,8 +833,11 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                       icon: const Icon(LucideIcons.search, size: 24),
                       label: l10n.readerSearchLabel,
                       tokens: tokens,
-                      onTap: () =>
-                          MoodToast.show(context, l10n.readerSearchComingSoon),
+                      onTap: () {
+                        _searchOriginPage = _page;
+                        _searchReturnBarVisible = false;
+                        setState(() => _sheetMode = _PdfSheetMode.search);
+                      },
                     ),
                     ReaderBarButton(
                       key: const Key('reader-bookmarks-button'),

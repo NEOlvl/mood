@@ -350,16 +350,81 @@ void main() {
     expect(engine.requestedFractions.last, greaterThan(0.3));
   });
 
-  testWidgets('search button shows coming-soon toast', (tester) async {
-    await pumpReader(tester);
+  testWidgets('search: sheet, debounce, results, jump and back-to-origin', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final engine = await pumpReader(tester);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
 
     await tester.tap(find.byKey(const Key('reader-search-button')));
     await tester.pump();
-    expect(
-      find.text('Поиск по тексту появится на следующих этапах'),
-      findsOneWidget,
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('search-field')), findsOneWidget);
+
+    // one char — below the minimum, no search starts
+    await tester.enterText(find.byKey(const Key('search-field')), 'г');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(engine.searchQueries, isEmpty);
+    expect(find.text('Введите минимум 2 символа'), findsOneWidget);
+
+    // two chars — debounced search fires once
+    await tester.enterText(find.byKey(const Key('search-field')), 'гл');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(engine.searchQueries, ['гл']);
+
+    // results stream in with highlighted match and chapter title
+    engine.emitSearchBatch(
+      const ReaderSearchResultBatch(
+        sectionIndex: 1,
+        chapterTitle: 'Глава вторая',
+        items: [
+          ReaderSearchItem(
+            cfi: 'epubcfi(/6/4!/4/2,/1:5,/1:7)',
+            pre: '…тихо в ',
+            match: 'гл',
+            post: 'уше сада…',
+          ),
+        ],
+      ),
     );
+    engine.emitSearchDone(const ReaderSearchDone(count: 1, capped: false));
+    await tester.pump();
+    expect(find.text('Глава вторая'), findsWidgets);
+
+    // jump: navigates, sheet closes, return bar appears
+    await tester.tap(find.byKey(const Key('search-result-0')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.searchResultCfiJumps, ['epubcfi(/6/4!/4/2,/1:5,/1:7)']);
+    expect(find.byKey(const Key('search-return-bar')), findsOneWidget);
+
+    // back-to-origin returns to the page and clears the highlight
+    await tester.tap(find.byKey(const Key('search-back-to-origin')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.goToCfiCalls, isNotEmpty);
+    expect(engine.clearSearchHighlightCalls, 1);
+    expect(find.byKey(const Key('search-return-bar')), findsNothing);
+
+    // empty state after a done event with no results
+    await tester.tap(find.byKey(const Key('reader-search-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('search-field')), 'zz');
+    await tester.pump(const Duration(milliseconds: 400));
+    engine.emitSearchDone(const ReaderSearchDone(count: 0, capped: false));
+    await tester.pump();
+    expect(find.text('Ничего не найдено'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
+
   Bookmark makeBookmark({
     String id = 'bm-1',
     String location = 'epubcfi(/6/4!/4/2,/1:0,/1:20)',
@@ -679,6 +744,44 @@ class FakeReaderEngineController implements ReaderEngineController {
   @override
   Widget buildView(BuildContext context) {
     return const SizedBox.expand();
+  }
+
+  final _searchResultsCtl =
+      StreamController<ReaderSearchResultBatch>.broadcast();
+  final _searchDoneCtl = StreamController<ReaderSearchDone>.broadcast();
+  final searchQueries = <String>[];
+  int cancelSearchCalls = 0;
+  final searchResultCfiJumps = <String>[];
+  int clearSearchHighlightCalls = 0;
+
+  void emitSearchBatch(ReaderSearchResultBatch batch) =>
+      _searchResultsCtl.add(batch);
+  void emitSearchDone(ReaderSearchDone done) => _searchDoneCtl.add(done);
+
+  @override
+  Stream<ReaderSearchResultBatch> get searchResults => _searchResultsCtl.stream;
+
+  @override
+  Stream<ReaderSearchDone> get searchDoneEvents => _searchDoneCtl.stream;
+
+  @override
+  Future<void> startSearch(String query) async {
+    searchQueries.add(query);
+  }
+
+  @override
+  Future<void> cancelSearch() async {
+    cancelSearchCalls++;
+  }
+
+  @override
+  Future<void> goToSearchResult(String cfi) async {
+    searchResultCfiJumps.add(cfi);
+  }
+
+  @override
+  Future<void> clearSearchHighlight() async {
+    clearSearchHighlightCalls++;
   }
 
   @override

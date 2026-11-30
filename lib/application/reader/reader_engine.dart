@@ -78,6 +78,41 @@ class ReaderHighlight {
   final String color;
 }
 
+class ReaderSearchItem {
+  const ReaderSearchItem({
+    required this.cfi,
+    required this.pre,
+    required this.match,
+    required this.post,
+  });
+
+  final String cfi;
+  final String pre;
+  final String match;
+  final String post;
+}
+
+class ReaderSearchResultBatch {
+  const ReaderSearchResultBatch({
+    required this.sectionIndex,
+    required this.chapterTitle,
+    required this.items,
+  });
+
+  final int sectionIndex;
+  final String chapterTitle;
+  final List<ReaderSearchItem> items;
+}
+
+class ReaderSearchDone {
+  const ReaderSearchDone({required this.count, required this.capped});
+
+  final int count;
+
+  /// True when results were truncated at the cap.
+  final bool capped;
+}
+
 class ReaderEngineException implements Exception {
   const ReaderEngineException(this.message);
 
@@ -122,6 +157,21 @@ abstract interface class ReaderEngineController {
   Future<void> setHighlights(List<ReaderHighlight> highlights);
 
   Future<void> clearSelection();
+
+  Stream<ReaderSearchResultBatch> get searchResults;
+
+  Stream<ReaderSearchDone> get searchDoneEvents;
+
+  /// Starts a case-insensitive full-book search. Streams result batches and
+  /// finishes with a [ReaderSearchDone] event. A new call cancels the previous.
+  Future<void> startSearch(String query);
+
+  Future<void> cancelSearch();
+
+  /// Navigates to the result and draws a temporary distinct highlight.
+  Future<void> goToSearchResult(String cfi);
+
+  Future<void> clearSearchHighlight();
 
   Widget buildView(BuildContext context);
 

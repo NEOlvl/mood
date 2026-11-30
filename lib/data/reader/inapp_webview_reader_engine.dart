@@ -30,6 +30,8 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   final _centerTaps = StreamController<void>.broadcast();
   final _selections = StreamController<ReaderSelection?>.broadcast();
   final _highlightTaps = StreamController<String>.broadcast();
+  final _searchResults = StreamController<ReaderSearchResultBatch>.broadcast();
+  final _searchDone = StreamController<ReaderSearchDone>.broadcast();
 
   InAppWebViewController? _controller;
   bool _bridgeReady = false;
@@ -58,6 +60,12 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
 
   @override
   Stream<String> get highlightTaps => _highlightTaps.stream;
+
+  @override
+  Stream<ReaderSearchResultBatch> get searchResults => _searchResults.stream;
+
+  @override
+  Stream<ReaderSearchDone> get searchDoneEvents => _searchDone.stream;
 
   @override
   Future<void> openBook(
@@ -284,6 +292,78 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
           _highlightTaps.add(id);
         }
       },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'searchResult',
+      callback: (args) {
+        final payload = _payload(args);
+        if (payload == null) {
+          return;
+        }
+        final items = <ReaderSearchItem>[];
+        final rawItems = payload['items'];
+        if (rawItems is List) {
+          for (final item in rawItems) {
+            if (item is Map) {
+              items.add(
+                ReaderSearchItem(
+                  cfi: item['cfi']?.toString() ?? '',
+                  pre: item['pre']?.toString() ?? '',
+                  match: item['match']?.toString() ?? '',
+                  post: item['post']?.toString() ?? '',
+                ),
+              );
+            }
+          }
+        }
+        if (items.isNotEmpty) {
+          _searchResults.add(
+            ReaderSearchResultBatch(
+              sectionIndex: _intValue(payload['sectionIndex']),
+              chapterTitle: payload['chapterTitle']?.toString() ?? '',
+              items: items,
+            ),
+          );
+        }
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'searchDone',
+      callback: (args) {
+        final payload = _payload(args);
+        _searchDone.add(
+          ReaderSearchDone(
+            count: _intValue(payload?['count']),
+            capped: payload?['capped'] == true,
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Future<void> startSearch(String query) async {
+    await _evaluate(
+      'window.moodReader && window.moodReader.search(${jsonEncode(query)})',
+    );
+  }
+
+  @override
+  Future<void> cancelSearch() async {
+    await _evaluate('window.moodReader && window.moodReader.cancelSearch()');
+  }
+
+  @override
+  Future<void> goToSearchResult(String cfi) async {
+    await _evaluate(
+      'window.moodReader && window.moodReader.goToSearchResult(${jsonEncode(cfi)})',
+    );
+  }
+
+  @override
+  Future<void> clearSearchHighlight() async {
+    await _evaluate(
+      'window.moodReader && window.moodReader.clearSearchHighlight()',
     );
   }
 
