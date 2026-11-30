@@ -224,8 +224,19 @@ const flattenToc = items => {
 const highlightColors = new Map()
 let highlightValues = new Map()
 
+const SEARCH_ANNOTATION_PREFIX = 'foliate-search:'
+
 view.addEventListener('draw-annotation', e => {
     const { draw, annotation } = e.detail
+    const value = annotation.value ?? ''
+    if (value.startsWith(SEARCH_ANNOTATION_PREFIX)) {
+        draw(Overlayer.highlight, { color: '#8F4E55' })
+        return
+    }
+    if (value.startsWith('foliate-search:')) {
+        draw(Overlayer.outline, { color: '#8F4E55' })
+        return
+    }
     const color = highlightColors.get(annotation.value) ?? '#F0CBA0'
     draw(Overlayer.highlight, { color })
 })
@@ -249,6 +260,9 @@ const clearSelectionInFrames = () => {
     }
     selectionActive = false
 }
+
+let searchToken = null
+let lastSearchAnnotation = null
 
 window.moodReader = {
     async open(options) {
@@ -334,6 +348,69 @@ window.moodReader = {
     },
     clearSelection() {
         clearSelectionInFrames()
+    },
+    async search(query) {
+        if (searchToken) searchToken.cancelled = true
+        const token = { cancelled: false }
+        searchToken = token
+        const MAX_RESULTS = 300
+        try {
+            let count = 0
+            let capped = false
+            for await (const result of view.search({ query })) {
+                if (token.cancelled) break
+                if (!result.subitems) continue
+                const items = []
+                for (const sub of result.subitems) {
+                    if (count >= MAX_RESULTS) { capped = true; break }
+                    count++
+                    items.push({
+                        cfi: sub.cfi ?? '',
+                        pre: sub.excerpt?.pre ?? '',
+                        match: sub.excerpt?.match ?? '',
+                        post: sub.excerpt?.post ?? '',
+                    })
+                }
+                if (items.length) {
+                    post('searchResult', {
+                        sectionIndex: result.index ?? 0,
+                        chapterTitle: (result.label ?? '').trim(),
+                        items,
+                    })
+                }
+                if (capped) break
+            }
+            if (!token.cancelled) {
+                post('searchDone', { count, capped: count >= MAX_RESULTS })
+            }
+        } catch (error) {
+            if (!token.cancelled) {
+                post('searchDone', { count: 0, capped: false, error: String(error?.message ?? error) })
+            }
+        }
+    },
+    cancelSearch() {
+        if (searchToken) searchToken.cancelled = true
+        searchToken = null
+        try { view.clearSearch() } catch (error) {}
+    },
+    async goToSearchResult(cfi) {
+        await view.goTo(cfi)
+        try {
+            await view.deleteAnnotation({ value: SEARCH_ANNOTATION_PREFIX + cfi })
+        } catch (error) {}
+        try {
+            await view.addAnnotation({ value: SEARCH_ANNOTATION_PREFIX + cfi })
+            lastSearchAnnotation = SEARCH_ANNOTATION_PREFIX + cfi
+        } catch (error) {}
+    },
+    async clearSearchHighlight() {
+        try {
+            if (lastSearchAnnotation) {
+                await view.deleteAnnotation({ value: lastSearchAnnotation })
+                lastSearchAnnotation = null
+            }
+        } catch (error) {}
     },
 }
 

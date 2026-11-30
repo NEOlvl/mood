@@ -193,28 +193,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsThemes => 'Темы';
 
   @override
-  String get settingsThemesSubtitle => 'Пудровая роза · светлая';
-
-  @override
   String get settingsStorage => 'Хранилище и импорт';
 
   @override
   String get settingsStorageSubtitle => 'Резервная копия и занятое место';
 
   @override
-  String get settingsReader => 'Чтение';
-
-  @override
-  String get settingsReaderSubtitle => 'Шрифт, темы и поля читалки';
-
-  @override
   String get settingsAbout => 'О приложении';
 
   @override
   String get settingsAboutSubtitle => 'Версия и лицензии';
-
-  @override
-  String get comingSoonBadge => 'Скоро';
 
   @override
   String get bookPageTitle => 'Книга';
@@ -273,10 +261,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bookmarkEditComingSoon => 'Редактирование закладок появится позже';
 
   @override
-  String get settingsStageComingSoon =>
-      'Этот раздел настроек появится на следующих этапах';
-
-  @override
   String get bootstrapHeadline => 'Фундамент приложения готов';
 
   @override
@@ -292,9 +276,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get readerBookmarkComingSoon =>
       'Закладки появятся на следующих этапах';
-
-  @override
-  String get pdfReaderComingSoon => 'Читалка PDF появится на следующих этапах';
 
   @override
   String get readerOpenErrorTitle => 'Не удалось открыть книгу';
@@ -328,10 +309,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get readerBookmarksLabel => 'Закладки';
-
-  @override
-  String get readerSearchComingSoon =>
-      'Поиск по тексту появится на следующих этапах';
 
   @override
   String get readerFontSizeLabel => 'Размер шрифта';
@@ -561,4 +538,144 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pdfScanNoTextToast =>
       'Это скан без текстового слоя — доступен только просмотр';
+
+  @override
+  String get settingsThemesTitle => 'Темы';
+
+  @override
+  String get settingsThemesAppSection => 'Тема приложения';
+
+  @override
+  String get settingsThemesReaderSection => 'Тема чтения';
+
+  @override
+  String get settingsMoreThemesSoon => 'Скоро больше тем';
+
+  @override
+  String get settingsPowderRose => 'Пудровая роза';
+
+  @override
+  String get settingsPowderRoseNote => 'Светлая тема оформления приложения';
+
+  @override
+  String get settingsStorageTitle => 'Хранилище и импорт';
+
+  @override
+  String get settingsStorageUsed => 'Занято';
+
+  @override
+  String get settingsStorageBooks => 'Книги';
+
+  @override
+  String get settingsStorageCovers => 'Обложки';
+
+  @override
+  String get settingsStorageCache => 'Кэш';
+
+  @override
+  String get settingsStorageCalculating => 'Считаем…';
+
+  @override
+  String get settingsClearCache => 'Очистить кэш';
+
+  @override
+  String get settingsClearCacheConfirmTitle => 'Очистить кэш?';
+
+  @override
+  String get settingsClearCacheConfirmBody =>
+      'Будут удалены временные файлы конвертации и импорта. Книги, обложки, закладки и прогресс не пострадают.';
+
+  @override
+  String get settingsClearCacheConfirmAction => 'Очистить';
+
+  @override
+  String settingsCacheClearedToast(Object size) {
+    return 'Освобождено $size';
+  }
+
+  @override
+  String get settingsBackupExport => 'Экспорт резервной копии';
+
+  @override
+  String get settingsBackupImport => 'Импорт резервной копии';
+
+  @override
+  String get settingsBackupNote =>
+      'Копия содержит закладки, цитаты, оценки и прогресс — но не сами файлы книг.';
+
+  @override
+  String get settingsBackupExportedToast => 'Резервная копия сохранена';
+
+  @override
+  String get settingsBackupExportCancelled => 'Сохранение отменено';
+
+  @override
+  String get settingsBackupInvalidFile => 'Это не файл резервной копии Mood';
+
+  @override
+  String get settingsBackupNewerVersion =>
+      'Копия создана в более новой версии приложения — обновите Mood';
+
+  @override
+  String get settingsBackupResultTitle => 'Импорт завершён';
+
+  @override
+  String settingsBackupResultBody(Object count, Object skipped) {
+    return 'Импортировано закладок: $count\nПропущено книг (не найдены в библиотеке): $skipped';
+  }
+
+  @override
+  String get settingsBackupImportError => 'Не удалось прочитать файл';
+
+  @override
+  String get settingsAboutTitle => 'О приложении';
+
+  @override
+  String settingsAboutVersion(Object build, Object version) {
+    return 'Версия $version ($build)';
+  }
+
+  @override
+  String get settingsAboutPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get settingsAboutLicenses => 'Лицензии открытого ПО';
+
+  @override
+  String get settingsPolicyTitle => 'Политика конфиденциальности';
+
+  @override
+  String get settingsThemesEmptyNote =>
+      'Оформление применяется сразу и сохраняется';
+
+  @override
+  String get closeButton => 'Закрыть';
+
+  @override
+  String get confirmButton => 'Подтвердить';
+
+  @override
+  String get searchFieldHint => 'Поиск по книге';
+
+  @override
+  String get searchMinCharsHint => 'Введите минимум 2 символа';
+
+  @override
+  String get searchEmptyState => 'Ничего не найдено';
+
+  @override
+  String get searchScanNoTextHint =>
+      'Ничего не найдено — это скан без текстового слоя';
+
+  @override
+  String get searchCappedNote => 'Показаны первые 300 результатов';
+
+  @override
+  String get searchBackToResults => 'К результатам';
+
+  @override
+  String get searchBackToOrigin => 'Назад к странице';
+
+  @override
+  String get settingsThemesSubtitle => 'Оформление приложения и чтения';
 }

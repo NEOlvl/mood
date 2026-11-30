@@ -88,6 +88,21 @@ class PdfEngineException implements Exception {
   String toString() => message;
 }
 
+class PdfSearchItem {
+  const PdfSearchItem({
+    required this.page,
+    required this.pre,
+    required this.match,
+    required this.post,
+  });
+
+  /// 1-based page of the match.
+  final int page;
+  final String pre;
+  final String match;
+  final String post;
+}
+
 abstract interface class PdfEngineController {
   Stream<PdfRelocateEvent> get relocations;
 
@@ -119,6 +134,22 @@ abstract interface class PdfEngineController {
   Future<void> flashHighlight(String bookmarkId);
 
   Future<void> clearSelection();
+
+  /// Streams result batches as pages are scanned.
+  Stream<List<PdfSearchItem>> get searchResults;
+
+  /// Fires once when the running search finishes (or is cancelled).
+  Stream<bool> get searchDoneEvents;
+
+  /// Case-insensitive full-document search; a new call cancels the previous.
+  Future<void> startSearch(String query);
+
+  Future<void> cancelSearch();
+
+  /// Jumps to the page and marks the match with a temporary overlay.
+  Future<void> goToSearchResult(int page, String match);
+
+  Future<void> clearSearchHighlight();
 
   Widget buildView(BuildContext context);
 

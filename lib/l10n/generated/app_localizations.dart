@@ -401,12 +401,6 @@ abstract class AppLocalizations {
   /// **'Темы'**
   String get settingsThemes;
 
-  /// No description provided for @settingsThemesSubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пудровая роза · светлая'**
-  String get settingsThemesSubtitle;
-
   /// No description provided for @settingsStorage.
   ///
   /// In ru, this message translates to:
@@ -419,18 +413,6 @@ abstract class AppLocalizations {
   /// **'Резервная копия и занятое место'**
   String get settingsStorageSubtitle;
 
-  /// No description provided for @settingsReader.
-  ///
-  /// In ru, this message translates to:
-  /// **'Чтение'**
-  String get settingsReader;
-
-  /// No description provided for @settingsReaderSubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Шрифт, темы и поля читалки'**
-  String get settingsReaderSubtitle;
-
   /// No description provided for @settingsAbout.
   ///
   /// In ru, this message translates to:
@@ -442,12 +424,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Версия и лицензии'**
   String get settingsAboutSubtitle;
-
-  /// No description provided for @comingSoonBadge.
-  ///
-  /// In ru, this message translates to:
-  /// **'Скоро'**
-  String get comingSoonBadge;
 
   /// No description provided for @bookPageTitle.
   ///
@@ -551,12 +527,6 @@ abstract class AppLocalizations {
   /// **'Редактирование закладок появится позже'**
   String get bookmarkEditComingSoon;
 
-  /// No description provided for @settingsStageComingSoon.
-  ///
-  /// In ru, this message translates to:
-  /// **'Этот раздел настроек появится на следующих этапах'**
-  String get settingsStageComingSoon;
-
   /// No description provided for @bootstrapHeadline.
   ///
   /// In ru, this message translates to:
@@ -586,12 +556,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Закладки появятся на следующих этапах'**
   String get readerBookmarkComingSoon;
-
-  /// No description provided for @pdfReaderComingSoon.
-  ///
-  /// In ru, this message translates to:
-  /// **'Читалка PDF появится на следующих этапах'**
-  String get pdfReaderComingSoon;
 
   /// No description provided for @readerOpenErrorTitle.
   ///
@@ -658,12 +622,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Закладки'**
   String get readerBookmarksLabel;
-
-  /// No description provided for @readerSearchComingSoon.
-  ///
-  /// In ru, this message translates to:
-  /// **'Поиск по тексту появится на следующих этапах'**
-  String get readerSearchComingSoon;
 
   /// No description provided for @readerFontSizeLabel.
   ///
@@ -1060,6 +1018,264 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Это скан без текстового слоя — доступен только просмотр'**
   String get pdfScanNoTextToast;
+
+  /// No description provided for @settingsThemesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Темы'**
+  String get settingsThemesTitle;
+
+  /// No description provided for @settingsThemesAppSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема приложения'**
+  String get settingsThemesAppSection;
+
+  /// No description provided for @settingsThemesReaderSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема чтения'**
+  String get settingsThemesReaderSection;
+
+  /// No description provided for @settingsMoreThemesSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скоро больше тем'**
+  String get settingsMoreThemesSoon;
+
+  /// No description provided for @settingsPowderRose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пудровая роза'**
+  String get settingsPowderRose;
+
+  /// No description provided for @settingsPowderRoseNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлая тема оформления приложения'**
+  String get settingsPowderRoseNote;
+
+  /// No description provided for @settingsStorageTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Хранилище и импорт'**
+  String get settingsStorageTitle;
+
+  /// No description provided for @settingsStorageUsed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Занято'**
+  String get settingsStorageUsed;
+
+  /// No description provided for @settingsStorageBooks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книги'**
+  String get settingsStorageBooks;
+
+  /// No description provided for @settingsStorageCovers.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обложки'**
+  String get settingsStorageCovers;
+
+  /// No description provided for @settingsStorageCache.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кэш'**
+  String get settingsStorageCache;
+
+  /// No description provided for @settingsStorageCalculating.
+  ///
+  /// In ru, this message translates to:
+  /// **'Считаем…'**
+  String get settingsStorageCalculating;
+
+  /// No description provided for @settingsClearCache.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить кэш'**
+  String get settingsClearCache;
+
+  /// No description provided for @settingsClearCacheConfirmTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить кэш?'**
+  String get settingsClearCacheConfirmTitle;
+
+  /// No description provided for @settingsClearCacheConfirmBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Будут удалены временные файлы конвертации и импорта. Книги, обложки, закладки и прогресс не пострадают.'**
+  String get settingsClearCacheConfirmBody;
+
+  /// No description provided for @settingsClearCacheConfirmAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get settingsClearCacheConfirmAction;
+
+  /// No description provided for @settingsCacheClearedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Освобождено {size}'**
+  String settingsCacheClearedToast(Object size);
+
+  /// No description provided for @settingsBackupExport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт резервной копии'**
+  String get settingsBackupExport;
+
+  /// No description provided for @settingsBackupImport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импорт резервной копии'**
+  String get settingsBackupImport;
+
+  /// No description provided for @settingsBackupNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия содержит закладки, цитаты, оценки и прогресс — но не сами файлы книг.'**
+  String get settingsBackupNote;
+
+  /// No description provided for @settingsBackupExportedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резервная копия сохранена'**
+  String get settingsBackupExportedToast;
+
+  /// No description provided for @settingsBackupExportCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранение отменено'**
+  String get settingsBackupExportCancelled;
+
+  /// No description provided for @settingsBackupInvalidFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это не файл резервной копии Mood'**
+  String get settingsBackupInvalidFile;
+
+  /// No description provided for @settingsBackupNewerVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия создана в более новой версии приложения — обновите Mood'**
+  String get settingsBackupNewerVersion;
+
+  /// No description provided for @settingsBackupResultTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импорт завершён'**
+  String get settingsBackupResultTitle;
+
+  /// No description provided for @settingsBackupResultBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импортировано закладок: {count}\nПропущено книг (не найдены в библиотеке): {skipped}'**
+  String settingsBackupResultBody(Object count, Object skipped);
+
+  /// No description provided for @settingsBackupImportError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать файл'**
+  String get settingsBackupImportError;
+
+  /// No description provided for @settingsAboutTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'О приложении'**
+  String get settingsAboutTitle;
+
+  /// No description provided for @settingsAboutVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версия {version} ({build})'**
+  String settingsAboutVersion(Object build, Object version);
+
+  /// No description provided for @settingsAboutPolicy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Политика конфиденциальности'**
+  String get settingsAboutPolicy;
+
+  /// No description provided for @settingsAboutLicenses.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лицензии открытого ПО'**
+  String get settingsAboutLicenses;
+
+  /// No description provided for @settingsPolicyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Политика конфиденциальности'**
+  String get settingsPolicyTitle;
+
+  /// No description provided for @settingsThemesEmptyNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оформление применяется сразу и сохраняется'**
+  String get settingsThemesEmptyNote;
+
+  /// No description provided for @closeButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть'**
+  String get closeButton;
+
+  /// No description provided for @confirmButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подтвердить'**
+  String get confirmButton;
+
+  /// No description provided for @searchFieldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск по книге'**
+  String get searchFieldHint;
+
+  /// No description provided for @searchMinCharsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите минимум 2 символа'**
+  String get searchMinCharsHint;
+
+  /// No description provided for @searchEmptyState.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get searchEmptyState;
+
+  /// No description provided for @searchScanNoTextHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено — это скан без текстового слоя'**
+  String get searchScanNoTextHint;
+
+  /// No description provided for @searchCappedNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показаны первые 300 результатов'**
+  String get searchCappedNote;
+
+  /// No description provided for @searchBackToResults.
+  ///
+  /// In ru, this message translates to:
+  /// **'К результатам'**
+  String get searchBackToResults;
+
+  /// No description provided for @searchBackToOrigin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Назад к странице'**
+  String get searchBackToOrigin;
+
+  /// No description provided for @settingsThemesSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оформление приложения и чтения'**
+  String get settingsThemesSubtitle;
 }
 
 class _AppLocalizationsDelegate

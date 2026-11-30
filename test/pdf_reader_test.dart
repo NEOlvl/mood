@@ -151,14 +151,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(repository.upsertedBooks.last.totalLocations, 40);
 
-    // search is a toast stub
+    // search opens the real sheet
     await tester.tap(find.byKey(const Key('reader-search-button')));
     await tester.pump();
-    expect(
-      find.text('Поиск по тексту появится на следующих этапах'),
-      findsOneWidget,
-    );
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('search-field')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('reader-sheet-scrim')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     // center tap toggles bars
     engine.emitCenterTap();
@@ -527,6 +527,88 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
+
+  testWidgets('PDF search: results, jump, scan hint', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repository = _FakeLibraryRepository(BookFormat.pdf);
+    final engine = FakePdfEngineController();
+    await tester.pumpWidget(_wrap(repository, engine));
+    await tester.pump();
+    await tester.pump();
+    engine.emitReady(
+      const PdfReadyEvent(
+        title: 't',
+        pageCount: 40,
+        outline: [],
+        hasTextLayer: true,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('reader-search-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.enterText(find.byKey(const Key('search-field')), 'вода');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(engine.searchQueries, ['вода']);
+
+    engine.emitSearchBatch([
+      const PdfSearchItem(page: 7, pre: '…у ', match: 'вода', post: ' камня…'),
+    ]);
+    engine.emitSearchDone();
+    await tester.pump();
+    expect(find.text('стр. 7'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('search-result-0')));
+    await tester.pump();
+    await tester.pump();
+    expect(engine.searchJumps, [(7, 'вода')]);
+    expect(find.byKey(const Key('search-return-bar')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('search-back-to-origin')));
+    await tester.pump();
+    expect(engine.clearSearchHighlightCalls, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    // scan: hint instead of search
+    final repository2 = _FakeLibraryRepository(BookFormat.pdf);
+    final engine2 = FakePdfEngineController();
+    await tester.pumpWidget(_wrap(repository2, engine2));
+    await tester.pump();
+    await tester.pump();
+    engine2.emitReady(
+      const PdfReadyEvent(
+        title: 't',
+        pageCount: 40,
+        outline: [],
+        hasTextLayer: false,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    // drain the scan toast in small steps so timers+animations complete
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.tap(find.byKey(const Key('reader-search-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('search-field')), findsOneWidget);
+    expect(
+      find.text('Ничего не найдено — это скан без текстового слоя'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 }
 
 Widget _wrap(
@@ -720,6 +802,43 @@ class FakePdfEngineController implements PdfEngineController {
 
   @override
   Widget buildView(BuildContext context) => const SizedBox.expand();
+
+  final _searchResultsCtl = StreamController<List<PdfSearchItem>>.broadcast();
+  final _searchDoneCtl = StreamController<bool>.broadcast();
+  final searchQueries = <String>[];
+  int cancelSearchCalls = 0;
+  final searchJumps = <(int, String)>[];
+  int clearSearchHighlightCalls = 0;
+
+  void emitSearchBatch(List<PdfSearchItem> batch) =>
+      _searchResultsCtl.add(batch);
+  void emitSearchDone({bool capped = false}) => _searchDoneCtl.add(capped);
+
+  @override
+  Stream<List<PdfSearchItem>> get searchResults => _searchResultsCtl.stream;
+
+  @override
+  Stream<bool> get searchDoneEvents => _searchDoneCtl.stream;
+
+  @override
+  Future<void> startSearch(String query) async {
+    searchQueries.add(query);
+  }
+
+  @override
+  Future<void> cancelSearch() async {
+    cancelSearchCalls++;
+  }
+
+  @override
+  Future<void> goToSearchResult(int page, String match) async {
+    searchJumps.add((page, match));
+  }
+
+  @override
+  Future<void> clearSearchHighlight() async {
+    clearSearchHighlightCalls++;
+  }
 
   @override
   void dispose() {}

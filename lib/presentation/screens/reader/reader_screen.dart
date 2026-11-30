@@ -13,6 +13,7 @@ import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
+import 'package:mood/presentation/screens/reader/reader_search_sheet.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
 import 'package:uuid/uuid.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
@@ -28,7 +29,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-enum _ReaderSheetMode { none, toc, view, bookmarks, editor }
+enum _ReaderSheetMode { none, toc, view, bookmarks, editor, search }
 
 const _bookmarkPalette = ['#D9A9A6', '#F0CBA0', '#A96673', '#8F4E55'];
 
@@ -48,6 +49,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   _ReaderSheetMode _sheetMode = _ReaderSheetMode.none;
   ReaderSelection? _selection;
   bool _selectionPillVisible = false;
+  late final ReaderSearchController _searchController = ReaderSearchController(
+    startSearch: _engine.startSearch,
+    cancelSearch: _engine.cancelSearch,
+  );
+  String _searchOriginCfi = '';
+  bool _searchReturnBarVisible = false;
   Bookmark? _editingBookmark;
   int _page = 0;
   int _totalPages = 0;
@@ -62,6 +69,25 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       repository: ref.read(libraryRepositoryProvider),
     );
     _subscriptions.add(_engine.relocations.listen(_onRelocate));
+    _subscriptions.add(
+      _engine.searchResults.listen((batch) {
+        _searchController.addBatch([
+          for (final item in batch.items)
+            SearchUiItem(
+              target: item.cfi,
+              pre: item.pre,
+              match: item.match,
+              post: item.post,
+              chapterTitle: batch.chapterTitle,
+            ),
+        ]);
+      }),
+    );
+    _subscriptions.add(
+      _engine.searchDoneEvents.listen((done) {
+        _searchController.markDone(capped: done.capped);
+      }),
+    );
     _subscriptions.add(
       _engine.readyEvents.listen((event) {
         if (!mounted) {
@@ -335,6 +361,32 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
+  void _openSearchSheet() {
+    _searchOriginCfi = _currentCfi;
+    _searchReturnBarVisible = false;
+    setState(() => _sheetMode = _ReaderSheetMode.search);
+  }
+
+  void _jumpToSearchResult(SearchUiItem item) {
+    unawaited(_engine.goToSearchResult(item.target));
+    setState(() {
+      _sheetMode = _ReaderSheetMode.none;
+      _searchReturnBarVisible = true;
+    });
+  }
+
+  void _backToSearchOrigin() {
+    if (_searchOriginCfi.isNotEmpty) {
+      unawaited(_engine.goToCfi(_searchOriginCfi));
+    }
+    unawaited(_engine.clearSearchHighlight());
+    unawaited(_searchController.close());
+    setState(() {
+      _searchReturnBarVisible = false;
+      _sheetMode = _ReaderSheetMode.none;
+    });
+  }
+
   void _goBack() {
     if (context.canPop()) {
       context.pop();
@@ -345,6 +397,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   void dispose() {
+    unawaited(_searchController.close());
+    _searchController.dispose();
     _progressSaver.dispose();
     for (final subscription in _subscriptions) {
       subscription.cancel();
@@ -514,6 +568,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       });
                     },
                   ),
+                  _ReaderSheetMode.search => ReaderSearchSheet(
+                    controller: _searchController,
+                    tokens: tokens,
+                    onJump: _jumpToSearchResult,
+                  ),
                   _ReaderSheetMode.editor => BookmarkEditorSheet(
                     key: ValueKey(_editingBookmark?.id ?? 'new'),
                     tokens: tokens,
@@ -536,6 +595,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 },
               ),
             if (!failed &&
+                _searchReturnBarVisible &&
+                _sheetMode == _ReaderSheetMode.none)
+              Positioned(
+                bottom: 148,
+                left: 0,
+                right: 0,
+                child: SearchReturnBar(
+                  tokens: tokens,
+                  onBackToResults: () =>
+                      setState(() => _sheetMode = _ReaderSheetMode.search),
+                  onBackToOrigin: _backToSearchOrigin,
+                ),
+              )
+            else if (!failed &&
                 _selectionPillVisible &&
                 _sheetMode == _ReaderSheetMode.none)
               Positioned(
@@ -763,8 +836,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       icon: const Icon(LucideIcons.search, size: 24),
                       label: l10n.readerSearchLabel,
                       tokens: tokens,
-                      onTap: () =>
-                          MoodToast.show(context, l10n.readerSearchComingSoon),
+                      onTap: () => _openSearchSheet(),
                     ),
                     ReaderBarButton(
                       key: const Key('reader-bookmarks-button'),

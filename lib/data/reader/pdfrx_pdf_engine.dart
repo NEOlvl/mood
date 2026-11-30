@@ -42,8 +42,12 @@ class PdfrxPdfEngineController implements PdfEngineController {
   int _pageCount = 0;
   int _currentPage = 1;
   bool _ready = false;
+  int _searchGeneration = 0;
+  PdfHighlight? _searchHighlight;
   int _overlayBuildTick = 0;
   final _overlayTick = StreamController<int>.broadcast();
+  final _searchResults = StreamController<List<PdfSearchItem>>.broadcast();
+  final _searchDone = StreamController<bool>.broadcast();
 
   @override
   Stream<PdfRelocateEvent> get relocations => _relocations.stream;
@@ -62,6 +66,12 @@ class PdfrxPdfEngineController implements PdfEngineController {
 
   @override
   Stream<String> get highlightTaps => _highlightTaps.stream;
+
+  @override
+  Stream<List<PdfSearchItem>> get searchResults => _searchResults.stream;
+
+  @override
+  Stream<bool> get searchDoneEvents => _searchDone.stream;
 
   @override
   Future<void> openBook(String filePath, {int initialPage = 1}) async {
@@ -393,6 +403,158 @@ class PdfrxPdfEngineController implements PdfEngineController {
   }
 
   @override
+  Future<void> startSearch(String query) async {
+    final generation = ++_searchGeneration;
+    final document = _controller.isReady ? _controller.document : null;
+    if (document == null) {
+      if (!_searchDone.isClosed) {
+        _searchDone.add(false);
+      }
+      return;
+    }
+    final needle = query.toLowerCase();
+    const contextLength = 50;
+    const maxResults = 300;
+    var count = 0;
+    var capped = false;
+    var pagesSinceYield = 0;
+    outer:
+    for (final page in document.pages) {
+      if (_searchGeneration != generation) {
+        return; // cancelled / superseded
+      }
+      // loadText already awaits per page; still yield explicitly every few
+      // pages so a 500+ page scan never starves the UI of frames
+      if (++pagesSinceYield >= 20) {
+        pagesSinceYield = 0;
+        await Future<void>.delayed(Duration.zero);
+      }
+      PdfPageRawText? text;
+      try {
+        text = await page.loadText();
+      } catch (_) {
+        continue;
+      }
+      final fullText = text?.fullText ?? '';
+      if (fullText.isEmpty) {
+        continue;
+      }
+      final normalized = fullText.replaceAll('\n', ' ');
+      final lowered = normalized.toLowerCase();
+      final batch = <PdfSearchItem>[];
+      var from = 0;
+      while (true) {
+        final hit = lowered.indexOf(needle, from);
+        if (hit < 0) {
+          break;
+        }
+        if (count >= maxResults) {
+          capped = true;
+          break outer;
+        }
+        count++;
+        final preStart = hit - contextLength < 0 ? 0 : hit - contextLength;
+        final postEnd = hit + needle.length + contextLength;
+        batch.add(
+          PdfSearchItem(
+            page: page.pageNumber,
+            pre:
+                (preStart == 0 ? '' : '…') +
+                normalized.substring(preStart, hit).trimLeft(),
+            match: normalized.substring(hit, hit + needle.length),
+            post:
+                normalized
+                    .substring(
+                      hit + needle.length,
+                      postEnd > normalized.length ? normalized.length : postEnd,
+                    )
+                    .trimRight() +
+                (postEnd < normalized.length ? '…' : ''),
+          ),
+        );
+        from = hit + needle.length;
+      }
+      if (batch.isNotEmpty && !_searchResults.isClosed) {
+        _searchResults.add(batch);
+      }
+    }
+    if (_searchGeneration == generation && !_searchDone.isClosed) {
+      _searchDone.add(capped);
+    }
+  }
+
+  @override
+  Future<void> cancelSearch() async {
+    _searchGeneration++;
+  }
+
+  @override
+  Future<void> goToSearchResult(int page, String match) async {
+    await goToPage(page);
+    // mark the match with a temporary overlay band: we don't know the exact
+    // rect without re-scanning the page, so scan it once more
+    final document = _controller.isReady ? _controller.document : null;
+    if (document == null || page < 1 || page > document.pages.length) {
+      return;
+    }
+    try {
+      final pageText = await document.pages[page - 1].loadText();
+      final rects = pageText?.charRects ?? [];
+      final fullText = pageText?.fullText ?? '';
+      final hit = fullText.toLowerCase().indexOf(match.toLowerCase());
+      if (hit >= 0 && hit + match.length <= rects.length) {
+        final pdfPage = document.pages[page - 1];
+        var left = double.infinity;
+        var top = double.infinity;
+        var right = double.negativeInfinity;
+        var bottom = double.negativeInfinity;
+        for (var i = hit; i < hit + match.length && i < rects.length; i++) {
+          final r = rects[i];
+          if (r.left < left) left = r.left;
+          if (r.top < top) top = r.top;
+          if (r.right > right) right = r.right;
+          if (r.bottom > bottom) bottom = r.bottom;
+        }
+        if (left.isFinite && pdfPage.width > 0 && pdfPage.height > 0) {
+          _searchHighlight = PdfHighlight(
+            id: '__search__',
+            location: PdfLocation(
+              page: page,
+              rects: [
+                PdfNormRect(
+                  x: (left / pdfPage.width).clamp(0.0, 1.0),
+                  y: (top / pdfPage.height).clamp(0.0, 1.0),
+                  width: ((right - left) / pdfPage.width).clamp(0.0, 1.0),
+                  height: ((bottom - top) / pdfPage.height).clamp(0.0, 1.0),
+                ),
+              ],
+            ),
+            color: '#8F4E55',
+          );
+          _overlayBuildTick++;
+          if (!_overlayTick.isClosed) {
+            _overlayTick.add(_overlayBuildTick);
+          }
+        }
+      }
+    } catch (_) {
+      // geometry unavailable — navigation still happened
+    }
+  }
+
+  @override
+  Future<void> clearSearchHighlight() async {
+    if (_searchHighlight == null) {
+      return;
+    }
+    _searchHighlight = null;
+    _overlayBuildTick++;
+    if (!_overlayTick.isClosed) {
+      _overlayTick.add(_overlayBuildTick);
+    }
+  }
+
+  @override
   Widget buildView(BuildContext context) {
     final path = _filePath;
     if (path == null) {
@@ -454,6 +616,10 @@ class PdfrxPdfEngineController implements PdfEngineController {
     ReaderThemeTokens tokens,
   ) {
     final entries = <(PdfHighlight, Color)>[];
+    final searchHl = _searchHighlight;
+    if (searchHl != null && searchHl.location.page == pageNumber) {
+      entries.add((searchHl, const Color(0xFF8F4E55)));
+    }
     for (final highlight in _highlights) {
       if (highlight.location.page != pageNumber) {
         continue;
@@ -506,5 +672,7 @@ class PdfrxPdfEngineController implements PdfEngineController {
     _selections.close();
     _highlightTaps.close();
     _overlayTick.close();
+    _searchResults.close();
+    _searchDone.close();
   }
 }
