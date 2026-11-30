@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
+import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 import 'package:mood/presentation/utils/color_utils.dart';
 
@@ -73,8 +74,8 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
               ),
             ),
             SizedBox(
-              width: 36,
-              height: 36,
+              width: MoodLayoutTokens.minTapTarget,
+              height: MoodLayoutTokens.minTapTarget,
               child: IconButton(
                 key: const Key('bookmark-editor-close'),
                 icon: const Icon(LucideIcons.x, size: 20),
@@ -308,83 +309,96 @@ class ReaderBookmarksSheet extends StatelessWidget {
               itemBuilder: (context, index) {
                 final bookmark = bookmarks[index];
                 final color = parseMoodColor(bookmark.color) ?? tokens.primary;
-                return Material(
-                  color: tokens.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    key: Key('reader-bookmark-row-${bookmark.id}'),
+                final bookmarkTitle = bookmark.title?.trim().isNotEmpty == true
+                    ? bookmark.title!
+                    : (bookmark.quoteText ?? '').trim().isNotEmpty
+                    ? bookmark.quoteText!
+                    : '—';
+                return Semantics(
+                  button: true,
+                  label: bookmarkTitle,
+                  child: Material(
+                    color: tokens.surface,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => onJump(bookmark),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 58),
-                      padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: tokens.border),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 5,
-                            height: 38,
-                            margin: const EdgeInsets.only(right: 11, top: 2),
-                            decoration: BoxDecoration(
-                              color: color,
-                              borderRadius: BorderRadius.circular(2),
+                    child: InkWell(
+                      key: Key('reader-bookmark-row-${bookmark.id}'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => onJump(bookmark),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 58),
+                        padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: tokens.border),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 5,
+                              height: 38,
+                              margin: const EdgeInsets.only(right: 11, top: 2),
+                              decoration: BoxDecoration(
+                                color: color,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  bookmark.title?.trim().isNotEmpty == true
-                                      ? bookmark.title!
-                                      : (bookmark.quoteText ?? '')
-                                            .trim()
-                                            .isNotEmpty
-                                      ? bookmark.quoteText!
-                                      : '—',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(
-                                        color: tokens.primary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                                if (bookmark.quoteText?.trim().isNotEmpty ==
-                                    true)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 3),
-                                    child: Text(
-                                      bookmark.quoteText!,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontFamily: 'Literata',
-                                        fontSize: 13,
-                                        height: 1.4,
-                                        color: tokens.textPrimary,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    bookmark.title?.trim().isNotEmpty == true
+                                        ? bookmark.title!
+                                        : (bookmark.quoteText ?? '')
+                                              .trim()
+                                              .isNotEmpty
+                                        ? bookmark.quoteText!
+                                        : '—',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(
+                                          color: tokens.primary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                  if (bookmark.quoteText?.trim().isNotEmpty ==
+                                      true)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Text(
+                                        bookmark.quoteText!,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'Literata',
+                                          fontSize: 13,
+                                          height: 1.4,
+                                          color: tokens.textPrimary,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: IconButton(
-                              key: Key('reader-bookmark-edit-${bookmark.id}'),
-                              icon: const Icon(LucideIcons.pencil, size: 17),
-                              color: tokens.textSecondary,
-                              onPressed: () => onEdit(bookmark),
+                            SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: IconButton(
+                                key: Key('reader-bookmark-edit-${bookmark.id}'),
+                                icon: const Icon(LucideIcons.pencil, size: 17),
+                                color: tokens.textSecondary,
+                                tooltip: AppLocalizations.of(context)
+                                    .editBookmark,
+                                onPressed: () => onEdit(bookmark),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

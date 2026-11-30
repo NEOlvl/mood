@@ -98,75 +98,84 @@ class _BookmarkBookCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final tokens = context.moodTokens;
     final latest = group.bookmarks.first;
-    return Material(
-      color: tokens.surface,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
+    return Semantics(
+      button: true,
+      label:
+          '${group.book.title}, ${group.book.author}, '
+          '${l10n.bookmarkCount(group.bookmarks.length)}',
+      child: Material(
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: tokens.border),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 58,
-                child: MoodBookCover(book: group.book, compact: true),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.book.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontSize: 15),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      group.book.author,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      latest.quoteText ??
-                          latest.title ??
-                          l10n.bookmarkFallbackTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontFamily: 'Lora',
-                        fontSize: 12,
-                        color: tokens.textPrimary,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: tokens.border),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 58,
+                  child: MoodBookCover(book: group.book, compact: true),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.book.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontSize: 15),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: tokens.bookPill,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  l10n.bookmarkCount(group.bookmarks.length),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: tokens.active,
-                    fontWeight: FontWeight.w700,
+                      const SizedBox(height: 3),
+                      Text(
+                        group.book.author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        latest.quoteText ??
+                            latest.title ??
+                            l10n.bookmarkFallbackTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontFamily: 'Lora',
+                          fontSize: 12,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.bookPill,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    l10n.bookmarkCount(group.bookmarks.length),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: tokens.active,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

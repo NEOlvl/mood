@@ -26,7 +26,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     border: const Color(0x1F3A2A2D),
     bookAction: const Color(0xFF7B2741),
     bookPill: Color.alphaBlend(
-      const Color(0x298F4E55),
+      const Color(0x228F4E55),
       const Color(0xFFF8F0EE),
     ),
     onAction: const Color(0xFFFFFFFF),

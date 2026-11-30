@@ -287,8 +287,8 @@ class _BookHero extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              SizedBox(
-                width: 36,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 36),
                 child: Text(
                   l10n.percentValue(percent),
                   textAlign: TextAlign.right,

@@ -4,10 +4,21 @@ import 'package:mood/data/database/app_database.dart';
 class DemoDataSeeder {
   const DemoDataSeeder._();
 
-  static Future<void> seedIfEmpty(AppDatabase database) async {
+  /// Seeds the demo library. [demoFiles] maps the demo asset keys
+  /// (`epub-a`, `epub-b`, `fb2`, `pdf` — see `DemoBookLibrary`) to real
+  /// files copied onto the device; entries missing from the map fall back
+  /// to the legacy inert `demo://` paths so seeding never fails outright.
+  static Future<void> seedIfEmpty(
+    AppDatabase database, {
+    Map<String, String> demoFiles = const {},
+  }) async {
     final existing = await database.select(database.books).get();
     if (existing.isNotEmpty) {
       return;
+    }
+
+    String filePathFor(String id, String format, String key) {
+      return demoFiles[key] ?? 'demo://library/$id.$format';
     }
 
     final now = DateTime.now().toUtc();
@@ -18,6 +29,7 @@ class DemoDataSeeder {
           id: 'demo-book-1',
           title: 'Шёпот бумажных домов',
           author: 'Мария Лебедева',
+          filePath: filePathFor('demo-book-1', 'epub', 'epub-a'),
           addedAt: now.subtract(const Duration(days: 21)),
           lastOpenedAt: now.subtract(const Duration(hours: 3)),
           isFavorite: true,
@@ -29,6 +41,7 @@ class DemoDataSeeder {
           id: 'demo-book-2',
           title: 'Северный сад',
           author: 'Антон Ветров',
+          filePath: filePathFor('demo-book-2', 'epub', 'epub-b'),
           addedAt: now.subtract(const Duration(days: 18)),
           lastOpenedAt: now.subtract(const Duration(days: 1, hours: 2)),
           rating: 4,
@@ -39,6 +52,7 @@ class DemoDataSeeder {
           id: 'demo-book-3',
           title: 'Город на переломе',
           author: 'Ирина Соколова',
+          filePath: filePathFor('demo-book-3', 'epub', 'epub-a'),
           addedAt: now.subtract(const Duration(days: 15)),
           lastOpenedAt: now.subtract(const Duration(days: 2)),
           isFavorite: true,
@@ -49,6 +63,7 @@ class DemoDataSeeder {
           id: 'demo-book-4',
           title: 'Тихая механика',
           author: 'Лев Гарин',
+          filePath: filePathFor('demo-book-4', 'epub', 'epub-b'),
           addedAt: now.subtract(const Duration(days: 12)),
           lastOpenedAt: now.subtract(const Duration(days: 4)),
           totalLocations: 244,
@@ -59,6 +74,7 @@ class DemoDataSeeder {
           title: 'Карты ночного неба',
           author: 'Ольга Мирная',
           format: 'fb2',
+          filePath: filePathFor('demo-book-5', 'fb2', 'fb2'),
           addedAt: now.subtract(const Duration(days: 9)),
           lastOpenedAt: now.subtract(const Duration(days: 6)),
           isFavorite: true,
@@ -70,6 +86,7 @@ class DemoDataSeeder {
           id: 'demo-book-6',
           title: 'Письма из тёплого дома',
           author: 'Нина Арская',
+          filePath: filePathFor('demo-book-6', 'epub', 'epub-a'),
           addedAt: now.subtract(const Duration(days: 7)),
           lastOpenedAt: now.subtract(const Duration(days: 8)),
           rating: 3,
@@ -81,6 +98,7 @@ class DemoDataSeeder {
           title: 'Линии воды',
           author: 'Павел Реутов',
           format: 'pdf',
+          filePath: filePathFor('demo-book-7', 'pdf', 'pdf'),
           addedAt: now.subtract(const Duration(days: 4)),
           totalLocations: 156,
           updatedAt: now.subtract(const Duration(days: 4)),
@@ -89,6 +107,7 @@ class DemoDataSeeder {
           id: 'demo-book-8',
           title: 'Дом у спящей реки',
           author: 'Ева Ланская',
+          filePath: filePathFor('demo-book-8', 'epub', 'epub-b'),
           addedAt: now.subtract(const Duration(days: 2)),
           lastOpenedAt: now.subtract(const Duration(days: 3)),
           totalLocations: 287,
@@ -242,6 +261,7 @@ class DemoDataSeeder {
     required DateTime addedAt,
     required DateTime updatedAt,
     String format = 'epub',
+    String? filePath,
     DateTime? lastOpenedAt,
     bool isFavorite = false,
     int rating = 0,
@@ -253,7 +273,7 @@ class DemoDataSeeder {
       title: title,
       author: author,
       format: format,
-      filePath: 'demo://library/$id.$format',
+      filePath: filePath ?? 'demo://library/$id.$format',
       addedAt: addedAt,
       lastOpenedAt: Value(lastOpenedAt),
       isFavorite: Value(isFavorite),

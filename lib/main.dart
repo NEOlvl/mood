@@ -18,6 +18,5 @@ void main() {
       yield LicenseEntryWithLineBreaks([entry.key], text);
     }
   });
-  WidgetsFlutterBinding.ensureInitialized();
   runApp(const ProviderScope(child: MoodApp()));
 }

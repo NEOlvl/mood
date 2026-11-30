@@ -48,6 +48,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/books/
     - assets/fonts/
     - assets/reader/
     - assets/reader/foliate/

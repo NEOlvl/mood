@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mood/application/database/database_provider.dart';
+import 'package:mood/data/repositories/demo_book_library.dart';
 import 'package:mood/data/repositories/demo_data_seeder.dart';
 import 'package:mood/data/repositories/drift_best_quote_repository.dart';
 import 'package:mood/data/repositories/drift_bookmark_repository.dart';
@@ -11,6 +14,8 @@ import 'package:mood/domain/entities/reading_progress.dart';
 import 'package:mood/domain/repositories/best_quote_repository.dart';
 import 'package:mood/domain/repositories/bookmark_repository.dart';
 import 'package:mood/domain/repositories/library_repository.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
   return DriftLibraryRepository(ref.watch(appDatabaseProvider));
@@ -30,8 +35,24 @@ final bestQuotesForBookProvider =
       return ref.watch(bestQuoteRepositoryProvider).watchForBook(bookId);
     });
 
-final libraryBootstrapProvider = FutureProvider<void>((ref) {
-  return DemoDataSeeder.seedIfEmpty(ref.watch(appDatabaseProvider));
+final libraryBootstrapProvider = FutureProvider<void>((ref) async {
+  // Copy the bundled demo books into the sandbox first so the seeded rows
+  // point at real files that open in the reader. If the copy is impossible
+  // (e.g. in unit tests without path_provider) seeding falls back to the
+  // inert demo:// paths rather than failing the whole bootstrap.
+  var demoFiles = <String, String>{};
+  try {
+    final supportDirectory = await getApplicationSupportDirectory();
+    demoFiles = await DemoBookLibrary(
+      Directory(p.join(supportDirectory.path, 'demo')),
+    ).ensureDemoFiles();
+  } catch (_) {
+    // Asset copying is best-effort; seeding must never block first run.
+  }
+  return DemoDataSeeder.seedIfEmpty(
+    ref.watch(appDatabaseProvider),
+    demoFiles: demoFiles,
+  );
 });
 
 final booksProvider = StreamProvider<List<Book>>((ref) {

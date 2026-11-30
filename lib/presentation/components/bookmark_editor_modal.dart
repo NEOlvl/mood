@@ -36,30 +36,33 @@ Future<void> showBookmarkEditorModal(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetContext) {
-      return Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: 20 + MediaQuery.of(sheetContext).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: BookmarkEditorSheet(
-            tokens: tokens,
-            quoteText: bookmark.quoteText,
-            metaText: bookmark.chapterTitle ?? '',
-            initialTitle: bookmark.title ?? '',
-            initialNote: bookmark.note ?? '',
-            isEditing: true,
-            onSave: (title, note) {
-              Navigator.of(sheetContext).pop();
-              onSave(title, note);
-            },
-            onCancel: () => Navigator.of(sheetContext).pop(),
-            onDelete: () {
-              Navigator.of(sheetContext).pop();
-              onDelete();
-            },
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: 20 + MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            child: BookmarkEditorSheet(
+              tokens: tokens,
+              quoteText: bookmark.quoteText,
+              metaText: bookmark.chapterTitle ?? '',
+              initialTitle: bookmark.title ?? '',
+              initialNote: bookmark.note ?? '',
+              isEditing: true,
+              onSave: (title, note) {
+                Navigator.of(sheetContext).pop();
+                onSave(title, note);
+              },
+              onCancel: () => Navigator.of(sheetContext).pop(),
+              onDelete: () {
+                Navigator.of(sheetContext).pop();
+                onDelete();
+              },
+            ),
           ),
         ),
       );

@@ -336,5 +336,6 @@
   "searchCappedNote": "Показаны первые 300 результатов",
   "searchBackToResults": "К результатам",
   "searchBackToOrigin": "Назад к странице",
-  "settingsThemesSubtitle": "Оформление приложения и чтения"
+  "settingsThemesSubtitle": "Оформление приложения и чтения",
+  "searchClearButton": "Очистить поиск"
 }
