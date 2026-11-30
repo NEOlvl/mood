@@ -43,7 +43,9 @@ app.*.map.json
 /android/local.properties
 /android/**/GeneratedPluginRegistrant.java
 /android/key.properties
+**/key.properties
 *.jks
+*.keystore
 
 # iOS/Xcode
 **/ios/**/*.mode1v3

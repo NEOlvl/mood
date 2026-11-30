@@ -1,0 +1,18 @@
+# Launcher icon generation for Mood.
+# Source artwork is produced deterministically by tool/generate_icons.py.
+# Regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/brand/icon-1024.png"
+  adaptive_icon_background: "#D9A9A6"
+  adaptive_icon_foreground: "assets/brand/icon-foreground.png"
+  adaptive_icon_monochrome: "assets/brand/icon-monochrome.png"
+  min_sdk_android: 26
+  web:
+    generate: false
+  windows:
+    generate: false
+  macos:
+    generate: false
