@@ -678,4 +678,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsThemesSubtitle => 'Оформление приложения и чтения';
+
+  @override
+  String get searchClearButton => 'Очистить поиск';
 }

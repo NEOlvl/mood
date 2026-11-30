@@ -44,21 +44,16 @@ class BookImportService {
         stage: BookImportStage.hashing,
         progress: 0.02,
       );
-      String? duplicateHash;
-      await for (final event in _hashFile(file, size)) {
-        if (event.digest != null) {
-          duplicateHash = event.digest;
-        } else {
-          yield BookImportUpdate(
-            stage: BookImportStage.hashing,
-            progress: 0.02 + event.progress * 0.28,
-          );
-        }
-      }
-      final hash = duplicateHash;
-      if (hash == null) {
+      // SHA-256 over a large book is real CPU work; per TZ §3 it runs in a
+      // worker isolate so the UI thread never blocks on big imports.
+      final hash = await compute(hashFileDigest, file.path);
+      if (hash.isEmpty) {
         throw const BookImportException(BookImportErrorCode.ioError);
       }
+      yield const BookImportUpdate(
+        stage: BookImportStage.hashing,
+        progress: 0.3,
+      );
 
       final existing = await repository.getBookByContentHash(hash);
       if (existing != null) {
@@ -163,21 +158,6 @@ class BookImportService {
     }
   }
 
-  Stream<_HashEvent> _hashFile(File file, int size) async* {
-    final collector = _DigestCollector();
-    final sink = sha256.startChunkedConversion(collector);
-    var read = 0;
-    await for (final chunk in file.openRead()) {
-      sink.add(chunk);
-      read += chunk.length;
-      yield _HashEvent(
-        progress: size <= 0 ? 0 : (read / size).clamp(0.0, 1.0).toDouble(),
-      );
-    }
-    sink.close();
-    yield _HashEvent(progress: 1, digest: collector.digest?.toString());
-  }
-
   Stream<double> _copyFile(File source, File destination, int size) async* {
     final sink = destination.openWrite();
     var copied = 0;
@@ -221,11 +201,17 @@ class BookImportService {
   }
 }
 
-class _HashEvent {
-  const _HashEvent({required this.progress, this.digest});
-
-  final double progress;
-  final String? digest;
+/// Computes the SHA-256 digest of the file at [path] in chunked reads.
+/// Intended to run inside a worker isolate via `compute`/`Isolate.run` so
+/// that hashing large books never blocks the UI thread.
+Future<String> hashFileDigest(String path) async {
+  final collector = _DigestCollector();
+  final sink = sha256.startChunkedConversion(collector);
+  await for (final chunk in File(path).openRead()) {
+    sink.add(chunk);
+  }
+  sink.close();
+  return collector.digest?.toString() ?? '';
 }
 
 class _DigestCollector implements Sink<Digest> {

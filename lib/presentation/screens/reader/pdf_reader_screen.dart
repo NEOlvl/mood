@@ -799,53 +799,64 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    ReaderBarButton(
-                      key: const Key('reader-toc-button'),
-                      icon: const Icon(LucideIcons.list, size: 24),
-                      label: l10n.readerTocLabel,
-                      tokens: tokens,
-                      onTap: () =>
-                          setState(() => _sheetMode = _PdfSheetMode.toc),
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-toc-button'),
+                        icon: const Icon(LucideIcons.list, size: 24),
+                        label: l10n.readerTocLabel,
+                        tokens: tokens,
+                        onTap: () =>
+                            setState(() => _sheetMode = _PdfSheetMode.toc),
+                      ),
                     ),
-                    ReaderBarButton(
-                      key: const Key('reader-view-button'),
-                      icon: SizedBox(
-                        height: 24,
-                        child: Center(
-                          child: Text(
-                            'Aa',
-                            style: TextStyle(
-                              fontFamily: 'Literata',
-                              fontSize: 20,
-                              height: 1,
-                              color: tokens.textPrimary.withValues(alpha: 0.75),
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-view-button'),
+                        icon: SizedBox(
+                          height: 24,
+                          child: Center(
+                            child: Text(
+                              'Aa',
+                              style: TextStyle(
+                                fontFamily: 'Literata',
+                                fontSize: 20,
+                                height: 1,
+                                color: tokens.textPrimary.withValues(
+                                  alpha: 0.75,
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                        label: l10n.readerViewLabel,
+                        tokens: tokens,
+                        onTap: () =>
+                            setState(() => _sheetMode = _PdfSheetMode.view),
                       ),
-                      label: l10n.readerViewLabel,
-                      tokens: tokens,
-                      onTap: () =>
-                          setState(() => _sheetMode = _PdfSheetMode.view),
                     ),
-                    ReaderBarButton(
-                      key: const Key('reader-search-button'),
-                      icon: const Icon(LucideIcons.search, size: 24),
-                      label: l10n.readerSearchLabel,
-                      tokens: tokens,
-                      onTap: () {
-                        _searchOriginPage = _page;
-                        _searchReturnBarVisible = false;
-                        setState(() => _sheetMode = _PdfSheetMode.search);
-                      },
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-search-button'),
+                        icon: const Icon(LucideIcons.search, size: 24),
+                        label: l10n.readerSearchLabel,
+                        tokens: tokens,
+                        onTap: () {
+                          _searchOriginPage = _page;
+                          _searchReturnBarVisible = false;
+                          setState(() => _sheetMode = _PdfSheetMode.search);
+                        },
+                      ),
                     ),
-                    ReaderBarButton(
-                      key: const Key('reader-bookmarks-button'),
-                      icon: const Icon(LucideIcons.bookmark, size: 24),
-                      label: l10n.readerBookmarksLabel,
-                      tokens: tokens,
-                      onTap: () =>
-                          setState(() => _sheetMode = _PdfSheetMode.bookmarks),
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-bookmarks-button'),
+                        icon: const Icon(LucideIcons.bookmark, size: 24),
+                        label: l10n.readerBookmarksLabel,
+                        tokens: tokens,
+                        onTap: () => setState(
+                          () => _sheetMode = _PdfSheetMode.bookmarks,
+                        ),
+                      ),
                     ),
                   ],
                 ),

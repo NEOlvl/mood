@@ -20,7 +20,7 @@ class MoodSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.moodTokens;
     return Container(
-      height: 52,
+      constraints: const BoxConstraints(minHeight: 52),
       decoration: BoxDecoration(
         color: tokens.surface,
         borderRadius: BorderRadius.circular(999),

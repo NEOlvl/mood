@@ -165,6 +165,7 @@ class _ReaderSearchSheetState extends State<ReaderSearchSheet> {
                     key: const Key('search-clear'),
                     icon: const Icon(LucideIcons.x, size: 18),
                     color: tokens.textSecondary,
+                    tooltip: l10n.searchClearButton,
                     onPressed: () {
                       _textController.clear();
                       widget.controller.setQuery('');
@@ -310,53 +311,60 @@ class _SearchResultRow extends StatelessWidget {
       if (item.chapterTitle.isNotEmpty) item.chapterTitle,
       if (item.page != null) l10n.pageShort(item.page!),
     ].join(' · ');
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: item.pre,
-                    style: TextStyle(color: tokens.textSecondary),
-                  ),
-                  TextSpan(
-                    text: item.match,
-                    style: TextStyle(
-                      color: tokens.primary,
-                      fontWeight: FontWeight.w700,
+    return Semantics(
+      button: true,
+      label: [
+        '${item.pre}${item.match}${item.post}',
+        if (meta.isNotEmpty) meta,
+      ].join(', '),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: item.pre,
+                      style: TextStyle(color: tokens.textSecondary),
                     ),
-                  ),
-                  TextSpan(
-                    text: item.post,
-                    style: TextStyle(color: tokens.textSecondary),
-                  ),
-                ],
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, height: 1.4),
-            ),
-            if (meta.isNotEmpty) ...[
-              const SizedBox(height: 3),
-              Text(
-                meta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textSecondary,
+                    TextSpan(
+                      text: item.match,
+                      style: TextStyle(
+                        color: tokens.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    TextSpan(
+                      text: item.post,
+                      style: TextStyle(color: tokens.textSecondary),
+                    ),
+                  ],
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, height: 1.4),
               ),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: tokens.textSecondary,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -428,21 +436,25 @@ class _BarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.horizontal(
-        left: first ? const Radius.circular(999) : Radius.zero,
-        right: first ? Radius.zero : const Radius.circular(999),
-      ),
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: tokens.primary,
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.horizontal(
+          left: first ? const Radius.circular(999) : Radius.zero,
+          right: first ? Radius.zero : const Radius.circular(999),
+        ),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: tokens.primary,
+            ),
           ),
         ),
       ),

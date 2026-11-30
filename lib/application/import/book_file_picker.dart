@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:mood/domain/entities/book_import.dart';
 import 'package:path/path.dart' as p;
@@ -22,7 +24,7 @@ class SystemBookFilePicker implements BookFilePicker {
     return BookFileSource(
       path: path,
       displayName: file.name.isNotEmpty ? file.name : p.basename(path),
-      sizeBytes: file.lengthSync(),
+      sizeBytes: await File(path).length(),
     );
   }
 }

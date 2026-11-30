@@ -22,52 +22,60 @@ class ReaderSheetOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Positioned.fill(
       child: IgnorePointer(
         ignoring: !visible,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: AnimatedOpacity(
-                opacity: visible ? 0.45 : 0,
-                duration: animationDuration,
-                child: GestureDetector(
-                  key: const Key('reader-sheet-scrim'),
-                  onTap: onDismiss,
-                  child: ColoredBox(color: tokens.textPrimary),
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: AnimatedSlide(
-                offset: visible ? Offset.zero : const Offset(0, 1),
-                duration: animationDuration,
-                curve: Curves.easeOutCubic,
-                child: Container(
-                  width: double.infinity,
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.85,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tokens.surface,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(24),
+        child: ExcludeSemantics(
+          excluding: !visible,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedOpacity(
+                  opacity: visible ? 0.45 : 0,
+                  duration: animationDuration,
+                  child: Semantics(
+                    button: true,
+                    label: l10n.closeButton,
+                    child: GestureDetector(
+                      key: const Key('reader-sheet-scrim'),
+                      onTap: onDismiss,
+                      child: ColoredBox(color: tokens.textPrimary),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: tokens.textPrimary.withValues(alpha: 0.15),
-                        blurRadius: 30,
-                        offset: const Offset(0, -8),
-                      ),
-                    ],
                   ),
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
-                  child: SingleChildScrollView(child: child),
                 ),
               ),
-            ),
-          ],
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: AnimatedSlide(
+                  offset: visible ? Offset.zero : const Offset(0, 1),
+                  duration: animationDuration,
+                  curve: Curves.easeOutCubic,
+                  child: Container(
+                    width: double.infinity,
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.85,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.surface,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: tokens.textPrimary.withValues(alpha: 0.15),
+                          blurRadius: 30,
+                          offset: const Offset(0, -8),
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+                    child: SingleChildScrollView(child: child),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -304,8 +312,8 @@ class ViewSheetContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              SizedBox(
-                width: 24,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 28),
                 child: Text(
                   '${settings.fontSize.round()}',
                   textAlign: TextAlign.center,
@@ -324,21 +332,23 @@ class ViewSheetContent extends StatelessWidget {
           child: Row(
             children: [
               for (final family in ReaderFontFamily.values) ...[
-                _SheetChip(
-                  key: Key('reader-font-family-${family.name}'),
-                  label: family == ReaderFontFamily.system
-                      ? l10n.readerFontSystemLabel
-                      : family == ReaderFontFamily.literata
-                      ? 'Literata'
-                      : 'Inter',
-                  fontFamily: switch (family) {
-                    ReaderFontFamily.literata => 'Literata',
-                    ReaderFontFamily.inter => 'Inter',
-                    ReaderFontFamily.system => null,
-                  },
-                  selected: settings.fontFamily == family,
-                  tokens: tokens,
-                  onTap: () => onFontFamily(family),
+                Expanded(
+                  child: _SheetChip(
+                    key: Key('reader-font-family-${family.name}'),
+                    label: family == ReaderFontFamily.system
+                        ? l10n.readerFontSystemLabel
+                        : family == ReaderFontFamily.literata
+                        ? 'Literata'
+                        : 'Inter',
+                    fontFamily: switch (family) {
+                      ReaderFontFamily.literata => 'Literata',
+                      ReaderFontFamily.inter => 'Inter',
+                      ReaderFontFamily.system => null,
+                    },
+                    selected: settings.fontFamily == family,
+                    tokens: tokens,
+                    onTap: () => onFontFamily(family),
+                  ),
                 ),
                 if (family != ReaderFontFamily.values.last)
                   const SizedBox(width: 8),
@@ -418,29 +428,36 @@ class _SheetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? tokens.primary : tokens.surface,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected ? tokens.primary : tokens.surface,
         borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 36, minWidth: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? tokens.primary : tokens.border,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: selected ? tokens.primary : tokens.border,
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: fontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: selected ? tokens.onPrimary : tokens.textPrimary,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: selected ? tokens.onPrimary : tokens.textPrimary,
+              ),
             ),
           ),
         ),
@@ -468,28 +485,35 @@ class _ThemeSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Material(
-        color: swatch.background,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: Material(
+          color: swatch.background,
           borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 56, minWidth: 44),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: selected ? tokens.primary : tokens.border,
-                width: selected ? 2 : 1,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56, minWidth: 44),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: selected ? tokens.primary : tokens.border,
+                  width: selected ? 2 : 1,
+                ),
               ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: swatch.textPrimary,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: swatch.textPrimary,
+                ),
               ),
             ),
           ),

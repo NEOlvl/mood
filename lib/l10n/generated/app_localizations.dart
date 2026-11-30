@@ -1276,6 +1276,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Оформление приложения и чтения'**
   String get settingsThemesSubtitle;
+
+  /// No description provided for @searchClearButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить поиск'**
+  String get searchClearButton;
 }
 
 class _AppLocalizationsDelegate

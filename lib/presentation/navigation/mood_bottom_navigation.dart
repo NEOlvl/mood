@@ -95,7 +95,9 @@ class _NavigationItem extends StatelessWidget {
           height: 44,
           child: Center(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 170),
+              duration: MediaQuery.maybeOf(context)?.disableAnimations ?? false
+                  ? Duration.zero
+                  : const Duration(milliseconds: 170),
               curve: Curves.easeOut,
               width: selected ? 54 : 40,
               height: selected ? 34 : 40,

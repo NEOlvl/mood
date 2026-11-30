@@ -340,6 +340,7 @@ List<int> _buildEpub(
       .firstOrNull;
   final bookTitle = _childText(titleInfo, 'book-title') ?? 'Книга';
   final language = _childText(titleInfo, 'lang') ?? 'ru';
+  final author = _fb2AuthorName(titleInfo);
 
   final archive = Archive();
   void addFile(String name, List<int> bytes, {bool compress = true}) {
@@ -393,6 +394,7 @@ List<int> _buildEpub(
       '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
       '<dc:identifier id="bookid">fb2-converted</dc:identifier>'
       '<dc:title>${escapeXml(bookTitle)}</dc:title>'
+      '${author == null ? '' : '<dc:creator>${escapeXml(author)}</dc:creator>'}'
       '<dc:language>${escapeXml(language)}</dc:language>'
       '<meta property="dcterms:modified">2024-01-01T00:00:00Z</meta>'
       '</metadata>'
@@ -436,6 +438,27 @@ String _xhtmlDocument({required String title, required String body}) {
       '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ru" lang="ru">'
       '<head><meta charset="utf-8"/><title>${escapeXml(title)}</title></head>'
       '<body>$body</body></html>';
+}
+
+/// Extracts the first author from the FB2 title-info as a display string
+/// ("First Middle Last"), mirroring the import inspection logic.
+String? _fb2AuthorName(XmlElement? titleInfo) {
+  if (titleInfo == null) {
+    return null;
+  }
+  final author = titleInfo.children
+      .whereType<XmlElement>()
+      .where((element) => element.name.local == 'author')
+      .firstOrNull;
+  if (author == null) {
+    return null;
+  }
+  final parts = [
+    _childText(author, 'first-name'),
+    _childText(author, 'middle-name'),
+    _childText(author, 'last-name'),
+  ].whereType<String>().where((part) => part.isNotEmpty).toList();
+  return parts.isEmpty ? null : parts.join(' ');
 }
 
 String? _childText(XmlElement? parent, String localName) {

@@ -802,49 +802,59 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    ReaderBarButton(
-                      key: const Key('reader-toc-button'),
-                      icon: const Icon(LucideIcons.list, size: 24),
-                      label: l10n.readerTocLabel,
-                      tokens: tokens,
-                      onTap: () =>
-                          setState(() => _sheetMode = _ReaderSheetMode.toc),
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-toc-button'),
+                        icon: const Icon(LucideIcons.list, size: 24),
+                        label: l10n.readerTocLabel,
+                        tokens: tokens,
+                        onTap: () =>
+                            setState(() => _sheetMode = _ReaderSheetMode.toc),
+                      ),
                     ),
-                    ReaderBarButton(
-                      key: const Key('reader-view-button'),
-                      icon: SizedBox(
-                        height: 24,
-                        child: Center(
-                          child: Text(
-                            'Aa',
-                            style: TextStyle(
-                              fontFamily: 'Literata',
-                              fontSize: 20,
-                              height: 1,
-                              color: tokens.textPrimary.withValues(alpha: 0.75),
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-view-button'),
+                        icon: SizedBox(
+                          height: 24,
+                          child: Center(
+                            child: Text(
+                              'Aa',
+                              style: TextStyle(
+                                fontFamily: 'Literata',
+                                fontSize: 20,
+                                height: 1,
+                                color: tokens.textPrimary.withValues(
+                                  alpha: 0.75,
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                        label: l10n.readerViewLabel,
+                        tokens: tokens,
+                        onTap: () =>
+                            setState(() => _sheetMode = _ReaderSheetMode.view),
                       ),
-                      label: l10n.readerViewLabel,
-                      tokens: tokens,
-                      onTap: () =>
-                          setState(() => _sheetMode = _ReaderSheetMode.view),
                     ),
-                    ReaderBarButton(
-                      key: const Key('reader-search-button'),
-                      icon: const Icon(LucideIcons.search, size: 24),
-                      label: l10n.readerSearchLabel,
-                      tokens: tokens,
-                      onTap: () => _openSearchSheet(),
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-search-button'),
+                        icon: const Icon(LucideIcons.search, size: 24),
+                        label: l10n.readerSearchLabel,
+                        tokens: tokens,
+                        onTap: () => _openSearchSheet(),
+                      ),
                     ),
-                    ReaderBarButton(
-                      key: const Key('reader-bookmarks-button'),
-                      icon: const Icon(LucideIcons.bookmark, size: 24),
-                      label: l10n.readerBookmarksLabel,
-                      tokens: tokens,
-                      onTap: () => setState(
-                        () => _sheetMode = _ReaderSheetMode.bookmarks,
+                    Expanded(
+                      child: ReaderBarButton(
+                        key: const Key('reader-bookmarks-button'),
+                        icon: const Icon(LucideIcons.bookmark, size: 24),
+                        label: l10n.readerBookmarksLabel,
+                        tokens: tokens,
+                        onTap: () => setState(
+                          () => _sheetMode = _ReaderSheetMode.bookmarks,
+                        ),
                       ),
                     ),
                   ],
@@ -900,6 +910,9 @@ class ReaderBarButton extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,

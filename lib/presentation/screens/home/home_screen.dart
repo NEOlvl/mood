@@ -72,6 +72,9 @@ class _HomeContent extends ConsumerWidget {
     final books = ref.watch(filteredBooksProvider);
     final recentBooks = ref.watch(recentBooksProvider);
     final continueReading = ref.watch(continueReadingProvider);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final recentRowHeight =
+        184 + (textScale - 1).clamp(0.0, 0.6).toDouble() * 48;
 
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -159,7 +162,7 @@ class _HomeContent extends ConsumerWidget {
                       MoodSectionHeader(l10n.recentBooksTitle),
                       const SizedBox(height: 10),
                       SizedBox(
-                        height: 184,
+                        height: recentRowHeight,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: items.length,

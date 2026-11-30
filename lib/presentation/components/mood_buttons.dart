@@ -28,7 +28,7 @@ class MoodButton extends StatelessWidget {
       MoodButtonKind.ghost => Colors.transparent,
     };
     final foreground = switch (kind) {
-      MoodButtonKind.primary => Colors.white,
+      MoodButtonKind.primary => tokens.onAction,
       MoodButtonKind.secondary => tokens.active,
       MoodButtonKind.ghost => tokens.active,
     };
