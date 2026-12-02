@@ -30,7 +30,7 @@ class SettingsThemesScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             MoodLayoutTokens.screenPadding,
-            22,
+            MoodLayoutTokens.screenHeaderTopPadding,
             MoodLayoutTokens.screenPadding,
             32,
           ),
@@ -288,7 +288,7 @@ class _SettingsStorageScreenState extends ConsumerState<SettingsStorageScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             MoodLayoutTokens.screenPadding,
-            22,
+            MoodLayoutTokens.screenHeaderTopPadding,
             MoodLayoutTokens.screenPadding,
             32,
           ),
@@ -488,7 +488,7 @@ class SettingsAboutScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             MoodLayoutTokens.screenPadding,
-            22,
+            MoodLayoutTokens.screenHeaderTopPadding,
             MoodLayoutTokens.screenPadding,
             32,
           ),
@@ -529,19 +529,14 @@ class SettingsAboutScreen extends StatelessWidget {
               key: const Key('about-policy-tile'),
               icon: LucideIcons.shieldCheck,
               title: l10n.settingsAboutPolicy,
-              subtitle: '',
               onTap: () => context.push('/settings/policy'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             MoodSettingsTile(
               key: const Key('about-licenses-tile'),
               icon: LucideIcons.scale,
               title: l10n.settingsAboutLicenses,
-              subtitle: '',
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: l10n.appTitle,
-              ),
+              onTap: () => context.push('/settings/licenses'),
             ),
           ],
         ),
