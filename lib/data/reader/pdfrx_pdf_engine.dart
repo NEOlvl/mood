@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/reader/pdf_engine.dart';
@@ -6,6 +7,10 @@ import 'package:mood/application/reader/pdf_location.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 import 'package:mood/presentation/utils/color_utils.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+void _pdfLog(String message) {
+  debugPrint('[MoodPdf] $message');
+}
 
 /// pdfrx-backed PDF engine.
 ///
@@ -75,18 +80,116 @@ class PdfrxPdfEngineController implements PdfEngineController {
 
   @override
   Future<void> openBook(String filePath, {int initialPage = 1}) async {
+    _loadStopwatch.reset();
+    _loadStopwatch.start();
+    _stage = 'validating';
+    _pdfLog('openBook: $filePath (initialPage: $initialPage)');
+    final validationError = await _validatePdfFile(filePath);
+    if (validationError != null) {
+      _pdfLog('validation failed: $validationError');
+      if (!_errors.isClosed) {
+        _errors.add(PdfEngineException(validationError));
+      }
+      return;
+    }
     _filePath = filePath;
     _initialPage = initialPage;
+    _currentPage = initialPage;
     _ready = false;
+    _stage = 'viewer-build';
     _overlayBuildTick++;
     _overlayTick.add(_overlayBuildTick);
+    _startWatchdog(filePath);
+  }
+
+  // --- load diagnostics -----------------------------------------------------
+
+  final _loadStopwatch = Stopwatch();
+  String _stage = 'idle';
+  Timer? _watchdog;
+
+  /// Marks the load stage; used by the watchdog error report.
+  void _markStage(String stage) {
+    if (_ready) {
+      return;
+    }
+    _stage = stage;
+  }
+
+  void _startWatchdog(String filePath) {
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 10), () {
+      if (_ready || _errors.isClosed) {
+        return;
+      }
+      var sizeDescription = 'unknown size';
+      try {
+        sizeDescription = '${File(filePath).lengthSync()} bytes';
+      } catch (_) {
+        // keep the watchdog message readable even if stat fails
+      }
+      _pdfLog(
+        'watchdog: document not ready after '
+        '${_loadStopwatch.elapsedMilliseconds} ms (stage: $_stage)',
+      );
+      _errors.add(
+        PdfEngineException(
+          'PDF load timed out after '
+          '${_loadStopwatch.elapsed.inSeconds} s (stage: $_stage, '
+          '$sizeDescription): $filePath',
+        ),
+      );
+    });
+  }
+
+  Future<String?> _validatePdfFile(String path) async {
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        return 'PDF file is missing: $path';
+      }
+      final length = await file.length();
+      if (length <= 0) {
+        return 'PDF file is empty (0 bytes): $path';
+      }
+      final header = await file
+          .openRead(0, 5)
+          .expand((chunk) => chunk)
+          .toList();
+      const signature = [0x25, 0x50, 0x44, 0x46, 0x2D]; // %PDF-
+      var valid = header.length >= signature.length;
+      if (valid) {
+        for (var index = 0; index < signature.length; index++) {
+          if (header[index] != signature[index]) {
+            valid = false;
+            break;
+          }
+        }
+      }
+      if (!valid) {
+        final hex = header
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join(' ');
+        return 'PDF file has an invalid signature '
+            '($length bytes, header: $hex): $path';
+      }
+    } catch (error) {
+      return 'PDF file validation failed for $path: $error';
+    }
+    return null;
   }
 
   Future<void> _onDocumentReady(PdfDocument document) async {
     if (_ready) {
       return;
     }
+    _markStage('document-ready-callback');
+    _pdfLog(
+      'document ready: pages.length=${document.pages.length} '
+      '(${_loadStopwatch.elapsedMilliseconds} ms)',
+    );
     _ready = true;
+    _watchdog?.cancel();
     _pageCount = document.pages.length;
     try {
       final outlineNodes = await document.loadOutline();
@@ -157,6 +260,13 @@ class PdfrxPdfEngineController implements PdfEngineController {
       return;
     }
     _themeKind = kind;
+    // pdfrx applies pageImageColorFilter only when painting freshly rendered
+    // tiles; already cached page bitmaps are not re-filtered by a params-only
+    // rebuild. The theme therefore participates in the viewer key so the
+    // viewer is recreated and re-renders every page with the new filter.
+    // The current page becomes the new initial page so the position survives
+    // the recreation.
+    _initialPage = _currentPage;
     _overlayBuildTick++;
     if (!_overlayTick.isClosed) {
       _overlayTick.add(_overlayBuildTick);
@@ -556,21 +666,27 @@ class PdfrxPdfEngineController implements PdfEngineController {
 
   @override
   Widget buildView(BuildContext context) {
-    final path = _filePath;
-    if (path == null) {
-      return const SizedBox.shrink();
-    }
     final tokens = ReaderThemeTokens.forKind(_themeKind);
+    // The StreamBuilder must exist even before `openBook` assigns the path:
+    // `openBook` is triggered from a post-frame callback, so the first screen
+    // build usually happens while `_filePath` is still null. Returning an
+    // empty widget here meant nothing ever rebuilt the screen once the path
+    // did arrive — the viewer was never created and the page stayed blank
+    // forever. Inside the builder the current tick is irrelevant, but the
+    // stream event is what reconstructs the viewer once the path is set.
     return StreamBuilder<int>(
       stream: _overlayTick.stream,
       initialData: _overlayBuildTick,
       builder: (context, snapshot) {
+        final path = _filePath;
+        if (path == null) {
+          return const SizedBox.shrink();
+        }
         return PdfViewer.file(
           path,
-          key: ValueKey('$path-$_initialPage'),
+          key: ValueKey('$path-$_initialPage-${_themeKind.name}'),
           controller: _controller,
           initialPageNumber: _initialPage,
-          firstAttemptByEmptyPassword: false,
           passwordProvider: () async => null,
           params: PdfViewerParams(
             backgroundColor: tokens.background,
@@ -589,13 +705,33 @@ class PdfrxPdfEngineController implements PdfEngineController {
               }
             },
             onDocumentChanged: (document) {
+              _markStage(
+                document == null
+                    ? 'document-cleared'
+                    : 'document-changed(pages=${document.pages.length})',
+              );
               if (document != null) {
                 unawaited(_onDocumentReady(document));
               }
             },
             onDocumentLoadFinished: (documentRef, loadSucceeded) {
+              _markStage('load-finished(succeeded=$loadSucceeded)');
               if (!loadSucceeded && !_errors.isClosed) {
-                _errors.add(const PdfEngineException('load-failed'));
+                final listenable = documentRef.resolveListenable();
+                final error = listenable.error;
+                var sizeDescription = 'unknown size';
+                try {
+                  sizeDescription = '${File(path).lengthSync()} bytes';
+                } catch (_) {
+                  // keep the original load error readable even if stat fails
+                }
+                _watchdog?.cancel();
+                _errors.add(
+                  PdfEngineException(
+                    'PDF load failed ($sizeDescription): '
+                    '${error ?? 'unknown pdfium error'}',
+                  ),
+                );
               }
             },
             textSelectionParams: PdfTextSelectionParams(
@@ -626,7 +762,9 @@ class PdfrxPdfEngineController implements PdfEngineController {
       }
       entries.add((
         highlight,
-        parseMoodColor(highlight.color) ?? tokens.primary,
+        highlight.color == null
+            ? tokens.primary
+            : parseMoodColor(highlight.color!) ?? tokens.primary,
       ));
     }
     if (entries.isEmpty) {
@@ -665,6 +803,7 @@ class PdfrxPdfEngineController implements PdfEngineController {
 
   @override
   void dispose() {
+    _watchdog?.cancel();
     _relocations.close();
     _readyEvents.close();
     _errors.close();

@@ -22,7 +22,13 @@ import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 class InAppWebViewReaderEngine implements ReaderEngineController {
   InAppWebViewReaderEngine();
 
-  static const origin = 'moodreader://app';
+  // Android WebView cannot fetch()/load ES modules from custom schemes, so
+  // there the same virtual origin is served over https via
+  // shouldInterceptRequest; iOS keeps the WKURLSchemeHandler custom scheme.
+  static const _androidHost = 'moodreader.local';
+  static final origin = Platform.isAndroid
+      ? 'https://$_androidHost'
+      : 'moodreader://app';
 
   final _relocations = StreamController<ReaderRelocateEvent>.broadcast();
   final _readyEvents = StreamController<ReaderReadyEvent>.broadcast();
@@ -40,6 +46,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   List<int>? _bookBytes;
   ReaderSettings? _settings;
   ReaderThemeTokens? _theme;
+  List<ReaderHighlight> _highlights = const [];
   bool _openRequested = false;
   bool _disposed = false;
 
@@ -74,6 +81,13 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     required ReaderSettings settings,
     required ReaderThemeTokens theme,
   }) async {
+    final validationError = await _validateBookFile(source.filePath);
+    if (validationError != null) {
+      if (!_errors.isClosed) {
+        _errors.add(ReaderEngineException(validationError));
+      }
+      return;
+    }
     _bookPath = source.filePath;
     _bookBytes = null;
     _pendingOpenCfi = initialCfi;
@@ -100,6 +114,10 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       'window.moodReader && window.moodReader.open('
       '${jsonEncode(<String, Object?>{'cfi': cfi})})',
     );
+    // Bookmark streams often emit before the module bridge is ready. The last
+    // highlight set is therefore cached in Dart and replayed after open rather
+    // than relying on a JS call that optional-chaining could have dropped.
+    await _flushHighlights();
   }
 
   Map<String, Object?> _styleConfig(
@@ -110,6 +128,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       'fontSize': settings.fontSize,
       'fontFamily': settings.fontFamily.name,
       'lineHeight': settings.lineHeight.value,
+      'themeKind': settings.themeKind.name,
       'background': _hexColor(theme.background),
       'text': _hexColor(theme.textPrimary),
     };
@@ -165,15 +184,23 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
 
   @override
   Future<void> setHighlights(List<ReaderHighlight> highlights) {
+    _highlights = List.of(highlights);
+    return _flushHighlights();
+  }
+
+  Future<void> _flushHighlights() async {
+    if (!_bridgeReady || _disposed) {
+      return;
+    }
     final payload = jsonEncode([
-      for (final highlight in highlights)
+      for (final highlight in _highlights)
         <String, Object?>{
           'id': highlight.id,
           'cfi': highlight.cfi,
           'color': highlight.color,
         },
     ]);
-    return _evaluate('window.moodReader?.setHighlights($payload)');
+    await _evaluate('window.moodReader?.setHighlights($payload)');
   }
 
   @override
@@ -186,6 +213,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       handlerName: 'bridgeReady',
       callback: (args) {
         _bridgeReady = true;
+        unawaited(_flushHighlights());
         unawaited(_flushOpen());
       },
     );
@@ -206,6 +234,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
                   label: item['label']?.toString() ?? '',
                   href: item['href']?.toString() ?? '',
                   depth: _intValue(item['depth']),
+                  id: _nullableIntValue(item['id']),
                 ),
               );
             }
@@ -235,8 +264,11 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
             chapterIndex: _intValue(payload['chapterIndex']),
             chapterCount: _intValue(payload['chapterCount']),
             chapterTitle: payload['chapterTitle']?.toString() ?? '',
+            tocItemId: _nullableIntValue(payload['tocItemId']),
             page: _intValue(payload['page']),
             totalPages: _intValue(payload['totalPages']),
+            chapterPage: _nullableIntValue(payload['chapterPage']),
+            chapterTotalPages: _nullableIntValue(payload['chapterTotalPages']),
           ),
         );
       },
@@ -273,6 +305,9 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
             cfi: cfi,
             text: text,
             chapterIndex: _intValue(payload['chapterIndex']),
+            chapterTitle: payload['chapterTitle']?.toString(),
+            tocItemId: _nullableIntValue(payload['tocItemId']),
+            rect: _selectionRectValue(payload['rect']),
           ),
         );
       },
@@ -385,6 +420,42 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 
+  int? _nullableIntValue(Object? value) {
+    if (value == null) {
+      return null;
+    }
+    return _intValue(value);
+  }
+
+  ReaderSelectionRect? _selectionRectValue(Object? value) {
+    if (value is! Map) {
+      return null;
+    }
+    double? number(Object? raw) {
+      if (raw is num && raw.isFinite) {
+        return raw.toDouble();
+      }
+      return double.tryParse(raw?.toString() ?? '');
+    }
+
+    final left = number(value['left']);
+    final top = number(value['top']);
+    final right = number(value['right']);
+    final bottom = number(value['bottom']);
+    if (left == null || top == null || right == null || bottom == null) {
+      return null;
+    }
+    if (right <= left || bottom <= top) {
+      return null;
+    }
+    return ReaderSelectionRect(
+      left: left,
+      top: top,
+      right: right,
+      bottom: bottom,
+    );
+  }
+
   double _doubleValue(Object? value) {
     if (value is double) {
       return value;
@@ -409,11 +480,30 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     );
   }
 
+  Future<WebResourceResponse?> _onInterceptRequest(
+    WebResourceRequest request,
+  ) async {
+    final resource = await _resolveResource(request);
+    if (resource == null) {
+      return null;
+    }
+    final (contentType, bytes) = resource;
+    return WebResourceResponse(
+      contentType: contentType,
+      contentEncoding: 'utf-8',
+      statusCode: 200,
+      reasonPhrase: 'OK',
+      headers: const {'Access-Control-Allow-Origin': '*'},
+      data: bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+    );
+  }
+
   Future<(String, List<int>)?> _resolveResource(
     WebResourceRequest request,
   ) async {
     final url = request.url;
-    if (url.scheme != 'moodreader') {
+    final isVirtualHost = url.scheme == 'https' && url.host == _androidHost;
+    if (url.scheme != 'moodreader' && !isVirtualHost) {
       return null;
     }
     final path = url.path.isEmpty ? '/reader.html' : url.path;
@@ -436,6 +526,33 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     }
   }
 
+  Future<String?> _validateBookFile(String path) async {
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        return 'EPUB file is missing: $path';
+      }
+      final length = await file.length();
+      if (length <= 0) {
+        return 'EPUB file is empty (0 bytes): $path';
+      }
+      final header = await file
+          .openRead(0, 4)
+          .expand((chunk) => chunk)
+          .toList();
+      if (header.length < 2 || header[0] != 0x50 || header[1] != 0x4B) {
+        final hex = header
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join(' ');
+        return 'EPUB file has an invalid ZIP signature '
+            '($length bytes, header: $hex): $path';
+      }
+    } catch (error) {
+      return 'EPUB file validation failed for $path: $error';
+    }
+    return null;
+  }
+
   Future<List<int>?> _readBookBytes() async {
     final cached = _bookBytes;
     if (cached != null) {
@@ -449,7 +566,10 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       final bytes = await File(path).readAsBytes();
       _bookBytes = bytes;
       return bytes;
-    } catch (_) {
+    } catch (error) {
+      if (!_errors.isClosed) {
+        _errors.add(ReaderEngineException('EPUB file read failed: $error'));
+      }
       return null;
     }
   }
@@ -492,16 +612,35 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       initialUrlRequest: URLRequest(url: WebUri('$origin/reader.html')),
       initialSettings: InAppWebViewSettings(
         resourceCustomSchemes: const ['moodreader'],
+        useShouldInterceptRequest: Platform.isAndroid,
         transparentBackground: true,
         disableVerticalScroll: true,
         disableHorizontalScroll: true,
         supportZoom: false,
         javaScriptEnabled: true,
         domStorageEnabled: false,
+        // All reader resources are local and are served through
+        // shouldInterceptRequest. Blocking network loads also keeps the
+        // release WebView independent of the INTERNET permission: Android
+        // otherwise throws while applying the plugin default
+        // blockNetworkLoads=false, leaving the EPUB surface blank.
+        blockNetworkLoads: true,
+        // The reader draws its own selection pill in Flutter. Android's
+        // native floating action mode would otherwise cover that pill;
+        // disabling the WebView context menu keeps the DOM selection itself
+        // (and therefore selectionchange/CFI reporting) intact while
+        // suppressing the system Copy/Share toolbar.
+        disableContextMenu: true,
+        disabledActionModeMenuItems:
+            ActionModeMenuItem.MENU_ITEM_SHARE |
+            ActionModeMenuItem.MENU_ITEM_WEB_SEARCH |
+            ActionModeMenuItem.MENU_ITEM_PROCESS_TEXT,
       ),
       onWebViewCreated: _onWebViewCreated,
       onLoadResourceWithCustomScheme: (controller, request) =>
           _onCustomScheme(request),
+      shouldInterceptRequest: (controller, request) =>
+          _onInterceptRequest(request),
       onLoadStop: (controller, url) {
         // safety net: module scripts have executed by the load event, so if
         // the bridgeReady handler was missed the open can still be flushed

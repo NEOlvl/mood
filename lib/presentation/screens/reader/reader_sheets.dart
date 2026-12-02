@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/reader/reader_engine.dart';
 import 'package:mood/domain/entities/reader_settings.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
+import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 
 class ReaderSheetOverlay extends StatelessWidget {
@@ -32,7 +33,7 @@ class ReaderSheetOverlay extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: AnimatedOpacity(
-                  opacity: visible ? 0.45 : 0,
+                  opacity: visible ? 1 : 0,
                   duration: animationDuration,
                   child: Semantics(
                     button: true,
@@ -40,7 +41,9 @@ class ReaderSheetOverlay extends StatelessWidget {
                     child: GestureDetector(
                       key: const Key('reader-sheet-scrim'),
                       onTap: onDismiss,
-                      child: ColoredBox(color: tokens.textPrimary),
+                      child: const ColoredBox(
+                        color: ReaderThemeTokens.sheetScrim,
+                      ),
                     ),
                   ),
                 ),
@@ -109,19 +112,38 @@ class TocSheetContent extends StatelessWidget {
     required this.currentChapterTitle,
     required this.tokens,
     required this.onItemTap,
+    this.currentTocItemId,
     super.key,
   });
 
   final List<ReaderTocItem> items;
   final int currentChapterIndex;
   final String currentChapterTitle;
+  final int? currentTocItemId;
   final ReaderThemeTokens tokens;
   final ValueChanged<ReaderTocItem> onItemTap;
 
   bool _isCurrent(int index, ReaderTocItem item) {
-    if (currentChapterTitle.isNotEmpty &&
-        item.label.trim() == currentChapterTitle.trim()) {
-      return true;
+    // chapterIndex is a spine-section index, not a row in the flattened TOC.
+    // Prefer the exact pre-order TOC id resolved by foliate; this is the only
+    // reliable way to distinguish nested entries and duplicate labels.
+    final resolvedId = currentTocItemId;
+    if (resolvedId != null && items.any((entry) => entry.id != null)) {
+      return item.id == resolvedId;
+    }
+
+    // Legacy engine fallback: never use label matching as an OR condition,
+    // because duplicate chapter labels would light up several rows. Pick the
+    // first exact label match as a single best-effort row; otherwise retain
+    // the old index approximation, which is at least unambiguous.
+    final wantedTitle = currentChapterTitle.trim();
+    if (wantedTitle.isNotEmpty) {
+      final firstTitleMatch = items.indexWhere(
+        (entry) => entry.label.trim() == wantedTitle,
+      );
+      if (firstTitleMatch >= 0) {
+        return index == firstTitleMatch;
+      }
     }
     return index == currentChapterIndex;
   }
@@ -136,18 +158,22 @@ class TocSheetContent extends StatelessWidget {
         ReaderSheetTitle(l10n.readerTocTitle, tokens: tokens),
         const SizedBox(height: 18),
         if (items.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-            decoration: BoxDecoration(
-              border: Border.all(color: tokens.border),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              l10n.readerTocEmpty,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: tokens.textSecondary),
+          MoodDashedBorder(
+            color: tokens.border,
+            radius: 14,
+            width: 1,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 18,
+              ),
+              child: Text(
+                l10n.readerTocEmpty,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: tokens.textSecondary),
+              ),
             ),
           )
         else
@@ -165,7 +191,7 @@ class TocSheetContent extends StatelessWidget {
                   label: item.label,
                   child: Material(
                     color: current
-                        ? tokens.primary.withValues(alpha: 0.08)
+                        ? tokens.accent.withValues(alpha: 0.08)
                         : tokens.surface,
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
@@ -183,7 +209,7 @@ class TocSheetContent extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: current ? tokens.primary : tokens.border,
+                            color: current ? tokens.accent : tokens.border,
                             width: current ? 1.5 : 1,
                           ),
                         ),
@@ -194,7 +220,7 @@ class TocSheetContent extends StatelessWidget {
                               height: 30,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: tokens.primary,
+                                color: tokens.accent,
                                 borderRadius: BorderRadius.circular(9),
                               ),
                               child: Text(
@@ -202,7 +228,7 @@ class TocSheetContent extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: tokens.onPrimary,
+                                  color: tokens.onAccent,
                                 ),
                               ),
                             ),
@@ -281,10 +307,10 @@ class ViewSheetContent extends StatelessWidget {
                     thumbShape: const RoundSliderThumbShape(
                       enabledThumbRadius: 12,
                     ),
-                    activeTrackColor: tokens.primary,
+                    activeTrackColor: tokens.accent,
                     inactiveTrackColor: tokens.border,
-                    thumbColor: tokens.primary,
-                    overlayColor: tokens.primary.withValues(alpha: 0.12),
+                    thumbColor: tokens.accent,
+                    overlayColor: tokens.accent.withValues(alpha: 0.12),
                   ),
                   child: Slider(
                     key: const Key('reader-font-size-slider'),
@@ -311,18 +337,6 @@ class ViewSheetContent extends StatelessWidget {
                   color: tokens.textPrimary,
                 ),
               ),
-              const SizedBox(width: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 28),
-                child: Text(
-                  '${settings.fontSize.round()}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: tokens.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -332,23 +346,21 @@ class ViewSheetContent extends StatelessWidget {
           child: Row(
             children: [
               for (final family in ReaderFontFamily.values) ...[
-                Expanded(
-                  child: _SheetChip(
-                    key: Key('reader-font-family-${family.name}'),
-                    label: family == ReaderFontFamily.system
-                        ? l10n.readerFontSystemLabel
-                        : family == ReaderFontFamily.literata
-                        ? 'Literata'
-                        : 'Inter',
-                    fontFamily: switch (family) {
-                      ReaderFontFamily.literata => 'Literata',
-                      ReaderFontFamily.inter => 'Inter',
-                      ReaderFontFamily.system => null,
-                    },
-                    selected: settings.fontFamily == family,
-                    tokens: tokens,
-                    onTap: () => onFontFamily(family),
-                  ),
+                _SheetChip(
+                  key: Key('reader-font-family-${family.name}'),
+                  label: family == ReaderFontFamily.system
+                      ? l10n.readerFontSystemLabel
+                      : family == ReaderFontFamily.literata
+                      ? 'Literata'
+                      : 'Inter',
+                  fontFamily: switch (family) {
+                    ReaderFontFamily.literata => 'Literata',
+                    ReaderFontFamily.inter => 'Inter',
+                    ReaderFontFamily.system => 'Georgia',
+                  },
+                  selected: settings.fontFamily == family,
+                  tokens: tokens,
+                  onTap: () => onFontFamily(family),
                 ),
                 if (family != ReaderFontFamily.values.last)
                   const SizedBox(width: 8),
@@ -496,7 +508,7 @@ class _ThemeSwatch extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 56, minWidth: 44),
+              height: 56,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
@@ -505,15 +517,33 @@ class _ThemeSwatch extends StatelessWidget {
                   width: selected ? 2 : 1,
                 ),
               ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: swatch.textPrimary,
-                ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (selected)
+                    Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: tokens.primary),
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  Center(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: swatch.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

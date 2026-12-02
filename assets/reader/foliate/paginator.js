@@ -1,5 +1,16 @@
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+// Android predictive-back gestures begin in a narrow system-controlled strip
+// at either physical screen edge. Treating those touches as reader swipes
+// makes the page slide underneath the system back animation, so the paginator
+// must not claim touches that start there. 28px covers the platform gesture
+// zone while leaving normal in-content page-turn swipes intact.
+const EDGE_GESTURE_INSET_PX = 28
+
+const isScreenEdgeGesture = x => typeof x !== 'number'
+    || x <= EDGE_GESTURE_INSET_PX
+    || x >= globalThis.innerWidth - EDGE_GESTURE_INSET_PX
+
 const debounce = (f, wait, immediate) => {
     let timeout
     return (...args) => {
@@ -594,7 +605,14 @@ export class Paginator extends HTMLElement {
         }, 700)
         this.addEventListener('load', ({ detail: { doc } }) => {
             let isPointerSelecting = false
-            doc.addEventListener('pointerdown', () => isPointerSelecting = true)
+            // Automatic page advancement while dragging a selection is useful
+            // with a desktop mouse, but disastrous for touch selection: Android
+            // selection handles continuously adjust the range, and treating
+            // those adjustments as an edge drag makes foliate turn pages by
+            // itself. The range then spans whole columns/pages and WebView
+            // paints the enormous pink blocks seen on phones.
+            doc.addEventListener('pointerdown', e =>
+                isPointerSelecting = e.pointerType === 'mouse')
             doc.addEventListener('pointerup', () => isPointerSelecting = false)
             let isKeyboardSelecting = false
             doc.addEventListener('keydown', () => isKeyboardSelecting = true)
@@ -822,6 +840,11 @@ export class Paginator extends HTMLElement {
     }
     #onTouchStart(e) {
         const touch = e.changedTouches[0]
+        if (isScreenEdgeGesture(touch?.screenX)) {
+            this.#touchState = null
+            this.#touchScrolled = false
+            return
+        }
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
             t: e.timeStamp,
@@ -830,6 +853,7 @@ export class Paginator extends HTMLElement {
     }
     #onTouchMove(e) {
         const state = this.#touchState
+        if (!state) return
         if (state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
         if (this.scrolled || state.pinched) return
@@ -851,15 +875,16 @@ export class Paginator extends HTMLElement {
         this.scrollBy(dx, dy)
     }
     #onTouchEnd() {
+        const state = this.#touchState
         this.#touchScrolled = false
-        if (this.scrolled) return
+        if (!state || this.scrolled) return
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at
         // anything that doesn't work
         requestAnimationFrame(() => {
             if (globalThis.visualViewport.scale === 1)
-                this.snap(this.#touchState.vx, this.#touchState.vy)
+                this.snap(state.vx, state.vy)
         })
     }
     // allows one to process rects as if they were LTR and horizontal

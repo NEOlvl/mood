@@ -367,9 +367,45 @@ export class View extends HTMLElement {
     }
     async addAnnotation(annotation, remove) {
         const { value } = annotation
+        const resolveAnnotation = async cfi => {
+            let resolved
+            try {
+                resolved = await this.resolveNavigation(cfi)
+            } catch (e) {
+                console.error(e)
+                return null
+            }
+            const index = resolved?.index
+            const anchor = resolved?.anchor
+            if (!Number.isInteger(index) || index < 0
+                || index >= (this.book?.sections?.length ?? 0)
+                || typeof anchor !== 'function') return null
+            return { index, anchor }
+        }
+        const getValidRange = (anchor, doc) => {
+            if (!doc) return null
+            let range
+            try {
+                range = anchor(doc)
+            } catch (e) {
+                console.error(e)
+                return null
+            }
+            // A stale CFI must never fall back to painting a page-sized or
+            // otherwise meaningless area. If it no longer resolves to a real,
+            // non-collapsed range with visible geometry, the correct rendering
+            // is no annotation at all.
+            if (!range || range.collapsed
+                || typeof range.getClientRects !== 'function') return null
+            const hasVisibleRect = Array.from(range.getClientRects())
+                .some(rect => rect.width > 0 && rect.height > 0)
+            return hasVisibleRect ? range : null
+        }
         if (value.startsWith(SEARCH_PREFIX)) {
             const cfi = value.replace(SEARCH_PREFIX, '')
-            const { index, anchor } = await this.resolveNavigation(cfi)
+            const resolved = await resolveAnnotation(cfi)
+            if (!resolved) return
+            const { index, anchor } = resolved
             const obj = this.#getOverlayer(index)
             if (obj) {
                 const { overlayer, doc } = obj
@@ -377,23 +413,28 @@ export class View extends HTMLElement {
                     overlayer.remove(value)
                     return
                 }
-                const range = doc ? anchor(doc) : anchor
-                overlayer.add(value, range, this.#searchDraw, this.#searchDrawOptions)
+                const range = getValidRange(anchor, doc)
+                if (range) overlayer.add(value, range, this.#searchDraw,
+                    this.#searchDrawOptions)
             }
             return
         }
-        const { index, anchor } = await this.resolveNavigation(value)
+        const resolved = await resolveAnnotation(value)
+        if (!resolved) return
+        const { index, anchor } = resolved
         const obj = this.#getOverlayer(index)
         if (obj) {
             const { overlayer, doc } = obj
             overlayer.remove(value)
             if (!remove) {
-                const range = doc ? anchor(doc) : anchor
-                const draw = (func, opts) => overlayer.add(value, range, func, opts)
-                this.#emit('draw-annotation', { draw, annotation, doc, range })
+                const range = getValidRange(anchor, doc)
+                if (range) {
+                    const draw = (func, opts) => overlayer.add(value, range, func, opts)
+                    this.#emit('draw-annotation', { draw, annotation, doc, range })
+                }
             }
         }
-        const label = this.#tocProgress.getProgress(index)?.label ?? ''
+        const label = this.#tocProgress?.getProgress(index)?.label ?? ''
         return { index, label }
     }
     deleteAnnotation(annotation) {

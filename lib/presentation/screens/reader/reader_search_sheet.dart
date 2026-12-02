@@ -89,6 +89,22 @@ class ReaderSearchController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears the query, results and progress flags and cancels any pending
+  /// or running search. Used when the search sheet is opened fresh: the
+  /// field must start empty instead of resurrecting the previous session's
+  /// query. The return-bar flow ("back to results") must NOT call this —
+  /// it reopens the sheet with the session intact.
+  void reset() {
+    _debounce?.cancel();
+    _query = '';
+    _items.clear();
+    _done = false;
+    _capped = false;
+    _searching = false;
+    notifyListeners();
+    unawaited(_cancelSearch());
+  }
+
   Future<void> close() async {
     _debounce?.cancel();
     await _cancelSearch();
