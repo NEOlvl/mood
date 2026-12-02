@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  NOTE: edited manually after `dart run flutter_launcher_icons`.
-  The generator wraps foreground/monochrome in a 16% inset, but the artwork in
-  assets/brand/icon-foreground.png / icon-monochrome.png is already drawn
-  inside the 66% adaptive safe zone, so the inset would shrink it twice.
-  If you re-run the generator, remove the <inset> wrappers again.
+  Edited after `dart run flutter_launcher_icons`: the generator wraps the
+  foreground/monochrome in a 16% inset, but assets/brand/icon-foreground.png
+  is already edge-to-edge adaptive artwork and icon-monochrome.png is already
+  inside the safe zone. If the generator is re-run, remove the inset wrappers
+  again.
 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
   <background android:drawable="@color/ic_launcher_background"/>

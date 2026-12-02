@@ -6,7 +6,7 @@ flutter_launcher_icons:
   ios: true
   remove_alpha_ios: true
   image_path: "assets/brand/icon-1024.png"
-  adaptive_icon_background: "#D9A9A6"
+  adaptive_icon_background: "#F0E4E1"
   adaptive_icon_foreground: "assets/brand/icon-foreground.png"
   adaptive_icon_monochrome: "assets/brand/icon-monochrome.png"
   min_sdk_android: 26

@@ -5,6 +5,7 @@ import 'package:mood/application/import/book_import_providers.dart';
 import 'package:mood/application/theme/app_theme_controller.dart';
 import 'package:mood/domain/theme/app_theme_settings.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
+import 'package:mood/presentation/bootstrap/mood_launch_splash.dart';
 import 'package:mood/presentation/theme/mood_theme_factory.dart';
 
 class MoodApp extends ConsumerWidget {
@@ -27,6 +28,9 @@ class MoodApp extends ConsumerWidget {
       title: 'Mood',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      builder: (context, child) => MoodLaunchSplashOverlay(
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: MoodThemeFactory.resolve(
         themeId: themeSettings.themeId,
         brightness: Brightness.light,
