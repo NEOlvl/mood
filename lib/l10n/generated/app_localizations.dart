@@ -179,6 +179,23 @@ abstract class AppLocalizations {
   /// **'Стр. {current} из {total}'**
   String pageOf(int current, int total);
 
+  /// No description provided for @pageOfChapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стр. {current} из {total} · глава {chapter}'**
+  String pageOfChapter(int current, int total, int chapter);
+
+  /// No description provided for @readerPageOfChapter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стр. {current} из {total} · {chapterCurrent}/{chapterTotal} в главе'**
+  String readerPageOfChapter(
+    int current,
+    int total,
+    int chapterCurrent,
+    int chapterTotal,
+  );
+
   /// No description provided for @readingProgressLabel.
   ///
   /// In ru, this message translates to:
@@ -200,7 +217,7 @@ abstract class AppLocalizations {
   /// No description provided for @addBookFormats.
   ///
   /// In ru, this message translates to:
-  /// **'EPUB, FB2 или PDF'**
+  /// **'EPUB, FB2, PDF или TXT'**
   String get addBookFormats;
 
   /// No description provided for @chooseFile.
@@ -272,7 +289,7 @@ abstract class AppLocalizations {
   /// No description provided for @importUnsupportedError.
   ///
   /// In ru, this message translates to:
-  /// **'Формат не поддерживается. Выберите EPUB, FB2 или PDF.'**
+  /// **'Формат не поддерживается. Выберите EPUB, FB2, PDF или TXT.'**
   String get importUnsupportedError;
 
   /// No description provided for @importCorruptedError.
@@ -344,13 +361,13 @@ abstract class AppLocalizations {
   /// No description provided for @bookmarksEmptyTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Закладок пока нет'**
+  /// **'Пока нет закладок'**
   String get bookmarksEmptyTitle;
 
   /// No description provided for @bookmarksEmptyMessage.
   ///
   /// In ru, this message translates to:
-  /// **'Сохраняйте фрагменты в читалке — они появятся здесь.'**
+  /// **'Откройте книгу, выделите фрагмент текста и сохраните его с заметкой.'**
   String get bookmarksEmptyMessage;
 
   /// No description provided for @bookmarkFallbackTitle.
@@ -566,7 +583,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerOpenErrorMessage.
   ///
   /// In ru, this message translates to:
-  /// **'Файл книги недоступен или повреждён.'**
+  /// **'Файл книги недоступен или повреждён. Переимпортируйте книгу.'**
   String get readerOpenErrorMessage;
 
   /// No description provided for @readerOpeningLabel.
@@ -580,6 +597,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Прогресс чтения'**
   String get readingProgressSliderLabel;
+
+  /// No description provided for @readerPreviousPageLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предыдущая страница'**
+  String get readerPreviousPageLabel;
+
+  /// No description provided for @readerNextPageLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Следующая страница'**
+  String get readerNextPageLabel;
 
   /// No description provided for @readerTocTitle.
   ///
@@ -725,6 +754,48 @@ abstract class AppLocalizations {
   /// **'Добавьте комментарий, мысль или впечатление'**
   String get bookmarkNoteFieldHint;
 
+  /// No description provided for @bookmarkColorFieldLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цвет выделения'**
+  String get bookmarkColorFieldLabel;
+
+  /// No description provided for @bookmarkColorClassic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Классический розовый'**
+  String get bookmarkColorClassic;
+
+  /// No description provided for @bookmarkColorAmber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Янтарный'**
+  String get bookmarkColorAmber;
+
+  /// No description provided for @bookmarkColorGreen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зелёный'**
+  String get bookmarkColorGreen;
+
+  /// No description provided for @bookmarkColorBlue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Синий'**
+  String get bookmarkColorBlue;
+
+  /// No description provided for @bookmarkColorTeal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бирюзовый'**
+  String get bookmarkColorTeal;
+
+  /// No description provided for @bookmarkColorViolet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фиолетовый'**
+  String get bookmarkColorViolet;
+
   /// No description provided for @cancelButton.
   ///
   /// In ru, this message translates to:
@@ -844,6 +915,198 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Убрано из избранного'**
   String get removedFromFavoritesToast;
+
+  /// No description provided for @editBookTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить книгу'**
+  String get editBookTooltip;
+
+  /// No description provided for @editBookTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить книгу'**
+  String get editBookTitle;
+
+  /// No description provided for @bookTitleFieldLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get bookTitleFieldLabel;
+
+  /// No description provided for @bookTitleFieldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название книги'**
+  String get bookTitleFieldHint;
+
+  /// No description provided for @bookAuthorFieldLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автор'**
+  String get bookAuthorFieldLabel;
+
+  /// No description provided for @bookAuthorFieldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автор книги'**
+  String get bookAuthorFieldHint;
+
+  /// No description provided for @bookCoverSectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обложка'**
+  String get bookCoverSectionTitle;
+
+  /// No description provided for @chooseCoverButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать обложку'**
+  String get chooseCoverButton;
+
+  /// No description provided for @removeCoverButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать обложку'**
+  String get removeCoverButton;
+
+  /// No description provided for @bookTitleRequiredError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите название книги'**
+  String get bookTitleRequiredError;
+
+  /// No description provided for @bookUpdatedToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга обновлена'**
+  String get bookUpdatedToast;
+
+  /// No description provided for @bookEditSaveErrorToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить изменения'**
+  String get bookEditSaveErrorToast;
+
+  /// No description provided for @invalidCoverTypeToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите изображение PNG или JPEG'**
+  String get invalidCoverTypeToast;
+
+  /// No description provided for @cropCoverTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кадрирование обложки'**
+  String get cropCoverTitle;
+
+  /// No description provided for @cropCoverHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите или масштабируйте изображение, чтобы выбрать фрагмент 2:3'**
+  String get cropCoverHint;
+
+  /// No description provided for @cropCoverApplyButton.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить'**
+  String get cropCoverApplyButton;
+
+  /// No description provided for @cropCoverErrorToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось кадрировать изображение'**
+  String get cropCoverErrorToast;
+
+  /// No description provided for @deleteBookTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить книгу'**
+  String get deleteBookTooltip;
+
+  /// No description provided for @deleteBookConfirmTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить книгу?'**
+  String get deleteBookConfirmTitle;
+
+  /// No description provided for @deleteBookConfirmMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Она переместится в корзину'**
+  String get deleteBookConfirmMessage;
+
+  /// No description provided for @deleteBookConfirmAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'В корзину'**
+  String get deleteBookConfirmAction;
+
+  /// No description provided for @bookMovedToTrashToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга перемещена в корзину'**
+  String get bookMovedToTrashToast;
+
+  /// No description provided for @settingsTrash.
+  ///
+  /// In ru, this message translates to:
+  /// **'Корзина'**
+  String get settingsTrash;
+
+  /// No description provided for @trashEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Корзина пуста'**
+  String get trashEmptyTitle;
+
+  /// No description provided for @trashEmptyMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалённые книги появятся здесь, и их можно будет восстановить.'**
+  String get trashEmptyMessage;
+
+  /// No description provided for @trashDeletedAt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалена {date}'**
+  String trashDeletedAt(String date);
+
+  /// No description provided for @restoreBookAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановить'**
+  String get restoreBookAction;
+
+  /// No description provided for @deleteForeverAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить навсегда'**
+  String get deleteForeverAction;
+
+  /// No description provided for @deleteForeverConfirmTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить навсегда?'**
+  String get deleteForeverConfirmTitle;
+
+  /// No description provided for @deleteForeverConfirmMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это действие необратимо'**
+  String get deleteForeverConfirmMessage;
+
+  /// No description provided for @bookRestoredToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга восстановлена'**
+  String get bookRestoredToast;
+
+  /// No description provided for @bookDeletedForeverToast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Книга удалена навсегда'**
+  String get bookDeletedForeverToast;
 
   /// No description provided for @pagesCount.
   ///

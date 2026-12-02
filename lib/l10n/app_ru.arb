@@ -27,6 +27,37 @@
       }
     }
   },
+  "pageOfChapter": "Стр. {current} из {total} · глава {chapter}",
+  "@pageOfChapter": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "chapter": {
+        "type": "int"
+      }
+    }
+  },
+  "readerPageOfChapter": "Стр. {current} из {total} · {chapterCurrent}/{chapterTotal} в главе",
+  "@readerPageOfChapter": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "chapterCurrent": {
+        "type": "int"
+      },
+      "chapterTotal": {
+        "type": "int"
+      }
+    }
+  },
   "readingProgressLabel": "Прочитано {percent}",
   "@readingProgressLabel": {
     "placeholders": {
@@ -37,7 +68,7 @@
   },
   "addBook": "Добавить книгу",
   "addBookDropTitle": "Загрузите файл книги",
-  "addBookFormats": "EPUB, FB2 или PDF",
+  "addBookFormats": "EPUB, FB2, PDF или TXT",
   "chooseFile": "Выбрать файл",
   "addBookSupportMessage": "Файл будет сохранён в локальную библиотеку. Для одинаковых книг проверяется hash, чтобы не создавать дубликаты.",
   "openingFilePicker": "Открываем выбор файла…",
@@ -49,7 +80,7 @@
   "openBook": "Открыть книгу",
   "openExistingBook": "Открыть существующую",
   "tryAgain": "Выбрать другой файл",
-  "importUnsupportedError": "Формат не поддерживается. Выберите EPUB, FB2 или PDF.",
+  "importUnsupportedError": "Формат не поддерживается. Выберите EPUB, FB2, PDF или TXT.",
   "importCorruptedError": "Файл повреждён или не является книгой выбранного формата.",
   "importDrmError": "Книга защищена DRM и не может быть импортирована.",
   "importCancelled": "Импорт отменён.",
@@ -61,8 +92,8 @@
   "nothingFoundMessage": "Попробуйте изменить запрос или искать по автору.",
   "favoritesEmptyTitle": "В избранном пока пусто",
   "favoritesEmptyMessage": "Отмечайте книги сердцем, чтобы быстро возвращаться к ним.",
-  "bookmarksEmptyTitle": "Закладок пока нет",
-  "bookmarksEmptyMessage": "Сохраняйте фрагменты в читалке — они появятся здесь.",
+  "bookmarksEmptyTitle": "Пока нет закладок",
+  "bookmarksEmptyMessage": "Откройте книгу, выделите фрагмент текста и сохраните его с заметкой.",
   "bookmarkFallbackTitle": "Закладка",
   "bookmarkCount": "{count, plural, one{{count} закладка} few{{count} закладки} many{{count} закладок} other{{count} закладки}}",
   "@bookmarkCount": {
@@ -140,9 +171,11 @@
   "readerQuickBookmarkTooltip": "Быстрая закладка",
   "readerBookmarkComingSoon": "Закладки появятся на следующих этапах",
   "readerOpenErrorTitle": "Не удалось открыть книгу",
-  "readerOpenErrorMessage": "Файл книги недоступен или повреждён.",
+  "readerOpenErrorMessage": "Файл книги недоступен или повреждён. Переимпортируйте книгу.",
   "readerOpeningLabel": "Открываем книгу…",
   "readingProgressSliderLabel": "Прогресс чтения",
+  "readerPreviousPageLabel": "Предыдущая страница",
+  "readerNextPageLabel": "Следующая страница",
   "readerTocTitle": "Оглавление",
   "readerTocEmpty": "В этой книге нет оглавления",
   "readerViewTitle": "Оформление",
@@ -167,6 +200,13 @@
   "bookmarkTitleFieldHint": "Например: Важная мысль",
   "bookmarkNoteFieldLabel": "Личная заметка",
   "bookmarkNoteFieldHint": "Добавьте комментарий, мысль или впечатление",
+  "bookmarkColorFieldLabel": "Цвет выделения",
+  "bookmarkColorClassic": "Классический розовый",
+  "bookmarkColorAmber": "Янтарный",
+  "bookmarkColorGreen": "Зелёный",
+  "bookmarkColorBlue": "Синий",
+  "bookmarkColorTeal": "Бирюзовый",
+  "bookmarkColorViolet": "Фиолетовый",
   "cancelButton": "Отмена",
   "saveButton": "Сохранить",
   "deleteBookmarkButton": "Удалить закладку",
@@ -211,6 +251,45 @@
   "bookEmptyToast": "Эта книга пока пустая",
   "addedToFavoritesToast": "Добавлено в избранное",
   "removedFromFavoritesToast": "Убрано из избранного",
+  "editBookTooltip": "Изменить книгу",
+  "editBookTitle": "Изменить книгу",
+  "bookTitleFieldLabel": "Название",
+  "bookTitleFieldHint": "Название книги",
+  "bookAuthorFieldLabel": "Автор",
+  "bookAuthorFieldHint": "Автор книги",
+  "bookCoverSectionTitle": "Обложка",
+  "chooseCoverButton": "Выбрать обложку",
+  "removeCoverButton": "Убрать обложку",
+  "bookTitleRequiredError": "Введите название книги",
+  "bookUpdatedToast": "Книга обновлена",
+  "bookEditSaveErrorToast": "Не удалось сохранить изменения",
+  "invalidCoverTypeToast": "Выберите изображение PNG или JPEG",
+  "cropCoverTitle": "Кадрирование обложки",
+  "cropCoverHint": "Перетащите или масштабируйте изображение, чтобы выбрать фрагмент 2:3",
+  "cropCoverApplyButton": "Применить",
+  "cropCoverErrorToast": "Не удалось кадрировать изображение",
+  "deleteBookTooltip": "Удалить книгу",
+  "deleteBookConfirmTitle": "Удалить книгу?",
+  "deleteBookConfirmMessage": "Она переместится в корзину",
+  "deleteBookConfirmAction": "В корзину",
+  "bookMovedToTrashToast": "Книга перемещена в корзину",
+  "settingsTrash": "Корзина",
+  "trashEmptyTitle": "Корзина пуста",
+  "trashEmptyMessage": "Удалённые книги появятся здесь, и их можно будет восстановить.",
+  "trashDeletedAt": "Удалена {date}",
+  "@trashDeletedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreBookAction": "Восстановить",
+  "deleteForeverAction": "Удалить навсегда",
+  "deleteForeverConfirmTitle": "Удалить навсегда?",
+  "deleteForeverConfirmMessage": "Это действие необратимо",
+  "bookRestoredToast": "Книга восстановлена",
+  "bookDeletedForeverToast": "Книга удалена навсегда",
   "pagesCount": "{count, plural, one{{count} страница} few{{count} страницы} many{{count} страниц} other{{count} страницы}}",
   "@pagesCount": {
     "placeholders": {
