@@ -363,15 +363,16 @@ class _BookHero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final tokens = context.moodTokens;
-    final isEmpty = book.totalLocations == 0;
+    // For EPUB/FB2/TXT a zero totalLocations value means “pagination is not
+    // known yet”, not “the book is empty”: reflowable page counts depend on
+    // viewport and typography and are persisted only after the first reader
+    // pagination pass. Treating unknown as empty creates a first-open deadlock.
     final percent = progress == null
         ? 0
         : (progress!.percent.clamp(0.0, 1.0) * 100).round();
 
     String continueMeta;
-    if (isEmpty) {
-      continueMeta = l10n.bookEmptyMeta;
-    } else if (progress == null) {
+    if (progress == null) {
       continueMeta = l10n.continueMetaStart;
     } else {
       final page = readingProgressPageNumber(
@@ -465,77 +466,66 @@ class _BookHero extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: Opacity(
-                  opacity: isEmpty ? 0.55 : 1,
-                  child: Material(
-                    color: tokens.bookAction,
+                child: Material(
+                  color: tokens.bookAction,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    key: const Key('book-continue-button'),
                     borderRadius: BorderRadius.circular(18),
-                    child: InkWell(
-                      key: const Key('book-continue-button'),
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () {
-                        if (isEmpty) {
-                          MoodToast.show(context, l10n.bookEmptyToast);
-                          return;
-                        }
-                        openBookInReader(context, book);
-                      },
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 60),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: tokens.onAction.withValues(alpha: 0.2),
-                              ),
-                              child: Icon(
-                                LucideIcons.play,
-                                size: 19,
-                                color: tokens.onAction,
-                              ),
+                    onTap: () => openBookInReader(context, book),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 60),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: tokens.onAction.withValues(alpha: 0.2),
                             ),
-                            const SizedBox(width: 13),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    l10n.continueAction,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          color: tokens.onAction,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    continueMeta,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: tokens.onAction.withValues(
-                                            alpha: 0.88,
-                                          ),
-                                          fontSize: 12,
-                                        ),
-                                  ),
-                                ],
-                              ),
+                            child: Icon(
+                              LucideIcons.play,
+                              size: 19,
+                              color: tokens.onAction,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 13),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  l10n.continueAction,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: tokens.onAction,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  continueMeta,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: tokens.onAction.withValues(
+                                          alpha: 0.88,
+                                        ),
+                                        fontSize: 12,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

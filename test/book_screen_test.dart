@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/domain/entities/best_quote.dart';
@@ -51,16 +52,19 @@ void main() {
     expect(find.text('Добавлено в избранное'), findsOneWidget);
   });
 
-  testWidgets('empty book continue button shows toast instead of opening', (
+  testWidgets('unknown reflowable page count does not block first open', (
     tester,
   ) async {
     final library = FakeLibraryRepository(empty: true);
     await pumpBookScreen(tester, library: library);
 
+    expect(find.text('В этой книге пока нет страниц'), findsNothing);
     await tester.tap(find.byKey(const Key('book-continue-button')));
     await tester.pump();
-    await tester.pump();
-    expect(find.text('Эта книга пока пустая'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('reader-opened-book-1'), findsOneWidget);
+    expect(find.text('Эта книга пока пустая'), findsNothing);
   });
 
   testWidgets('continue meta shows chapter and page from progress', (
@@ -365,6 +369,23 @@ Future<void> pumpBookScreen(
   FakeBestQuoteRepository? bestQuoteRepository,
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
+  final router = GoRouter(
+    initialLocation: '/books/book-1',
+    routes: [
+      GoRoute(
+        path: '/books/:bookId',
+        builder: (context, state) =>
+            BookScreen(bookId: state.pathParameters['bookId']!),
+      ),
+      GoRoute(
+        path: '/reader/:bookId',
+        builder: (context, state) => Scaffold(
+          body: Text('reader-opened-${state.pathParameters['bookId']}'),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -377,7 +398,7 @@ Future<void> pumpBookScreen(
           bestQuoteRepository ?? FakeBestQuoteRepository(),
         ),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
         theme: MoodThemeFactory.resolve(
           themeId: 'powder-rose',
           brightness: Brightness.light,
@@ -387,7 +408,7 @@ Future<void> pumpBookScreen(
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const BookScreen(bookId: 'book-1'),
+        routerConfig: router,
       ),
     ),
   );
