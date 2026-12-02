@@ -3,37 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
-import 'package:mood/presentation/theme/mood_theme_tokens.dart';
+import 'package:mood/presentation/theme/mood_card_palette.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
-import 'package:mood/presentation/theme/reader_theme_tokens.dart';
-
-ReaderThemeTokens readerTokensFromMood(MoodThemeTokens tokens) {
-  return ReaderThemeTokens(
-    background: tokens.canvas,
-    surface: tokens.surface,
-    border: tokens.border,
-    primary: tokens.active,
-    textPrimary: tokens.textPrimary,
-    textSecondary: tokens.textSecondary,
-    focus: tokens.active,
-    onPrimary: tokens.onAction,
-  );
-}
 
 Future<void> showBookmarkEditorModal(
   BuildContext context, {
   required Bookmark bookmark,
-  required void Function(String title, String note) onSave,
+  required void Function(String title, String note, String? colorOrNull) onSave,
   required VoidCallback onDelete,
 }) {
-  final tokens = readerTokensFromMood(context.moodTokens);
+  // The bookmark editor always uses the light card palette (`.bm-editor`),
+  // even when opened from library screens.
+  final tokens = MoodCardPalette.readerTokens;
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: tokens.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
     builder: (sheetContext) {
       return SafeArea(
@@ -52,10 +41,11 @@ Future<void> showBookmarkEditorModal(
               metaText: bookmark.chapterTitle ?? '',
               initialTitle: bookmark.title ?? '',
               initialNote: bookmark.note ?? '',
+              initialColorOrNull: bookmark.colorOrNull,
               isEditing: true,
-              onSave: (title, note) {
+              onSaveWithColor: (title, note, colorOrNull) {
                 Navigator.of(sheetContext).pop();
-                onSave(title, note);
+                onSave(title, note, colorOrNull);
               },
               onCancel: () => Navigator.of(sheetContext).pop(),
               onDelete: () {
@@ -79,13 +69,13 @@ void openBookmarkEditor(
   showBookmarkEditorModal(
     context,
     bookmark: bookmark,
-    onSave: (title, note) {
+    onSave: (title, note, colorOrNull) {
       final updated = Bookmark(
         id: bookmark.id,
         bookId: bookmark.bookId,
         chapterIndex: bookmark.chapterIndex,
         location: bookmark.location,
-        color: bookmark.color,
+        color: colorOrNull,
         createdAt: bookmark.createdAt,
         updatedAt: DateTime.now().toUtc(),
         quoteText: bookmark.quoteText,
