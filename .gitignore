@@ -33,6 +33,9 @@ migrate_working_dir/
 /build/
 coverage/
 
+# Local verification screenshots
+/shots/
+
 # Symbolication / obfuscation
 app.*.symbols
 app.*.map.json
