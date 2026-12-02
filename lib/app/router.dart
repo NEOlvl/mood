@@ -11,9 +11,11 @@ import 'package:mood/presentation/screens/bookmarks/bookmarks_screen.dart';
 import 'package:mood/presentation/screens/favorites/favorites_screen.dart';
 import 'package:mood/presentation/screens/home/home_screen.dart';
 import 'package:mood/presentation/screens/reader/reader_format_dispatcher.dart';
+import 'package:mood/presentation/screens/settings/licenses_screen.dart';
 import 'package:mood/presentation/screens/settings/privacy_policy_screen.dart';
 import 'package:mood/presentation/screens/settings/settings_screen.dart';
 import 'package:mood/presentation/screens/settings/settings_screens.dart';
+import 'package:mood/presentation/screens/settings/trash_screen.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -22,6 +24,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
+    // Android exposes VIEW/SEND document URIs to Flutter as the platform
+    // deep-link location. Those URIs are import payloads, not navigation
+    // routes; MainActivity hands them to the import gateway separately.
+    redirect: (context, state) {
+      if (state.uri.scheme == 'content' || state.uri.scheme == 'file') {
+        return '/home';
+      }
+      return null;
+    },
     routes: <RouteBase>[
       GoRoute(path: '/', redirect: (context, state) => '/home'),
       StatefulShellRoute.indexedStack(
@@ -99,12 +110,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SettingsStorageScreen(),
       ),
       GoRoute(
+        path: '/settings/trash',
+        builder: (context, state) => const TrashScreen(),
+      ),
+      GoRoute(
         path: '/settings/about',
         builder: (context, state) => const SettingsAboutScreen(),
       ),
       GoRoute(
         path: '/settings/policy',
         builder: (context, state) => const PrivacyPolicyScreen(),
+      ),
+      GoRoute(
+        path: '/settings/licenses',
+        builder: (context, state) => const LicensesScreen(),
       ),
       GoRoute(
         path: '/add',
