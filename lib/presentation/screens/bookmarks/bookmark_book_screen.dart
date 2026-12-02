@@ -1,5 +1,6 @@
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/domain/entities/bookmark.dart';
@@ -7,9 +8,8 @@ import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/components/bookmark_card.dart';
 import 'package:mood/presentation/components/bookmark_editor_modal.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
-import 'package:mood/presentation/components/mood_page_header.dart';
-import 'package:mood/presentation/components/mood_section_header.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
+import 'package:mood/presentation/utils/chapter_label_utils.dart';
 
 class BookmarkBookScreen extends ConsumerWidget {
   const BookmarkBookScreen({required this.bookId, super.key});
@@ -49,14 +49,16 @@ class BookmarkBookScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       MoodLayoutTokens.screenPadding,
-                      18,
+                      MoodLayoutTokens.compactHeaderTopPadding,
                       MoodLayoutTokens.screenPadding,
-                      16,
+                      12,
                     ),
-                    child: MoodPageHeader(
-                      title: item.title,
-                      subtitle: item.author,
-                      onBack: () => Navigator.of(context).maybePop(),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _BackToBooksButton(
+                        label: l10n.allBooksTitle,
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
                     ),
                   ),
                 ),
@@ -104,15 +106,29 @@ class BookmarkBookScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              MoodSectionHeader(
-                                group.chapterTitle == null
-                                    ? l10n.chapterLabel(group.chapterIndex + 1)
-                                    : l10n.chapterLabelTitled(
-                                        group.chapterIndex + 1,
-                                        group.chapterTitle!,
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  2,
+                                  index == 0 ? 2 : 10,
+                                  0,
+                                  7,
+                                ),
+                                child: Text(
+                                  formatChapterLabel(
+                                    chapterNumber: group.chapterIndex + 1,
+                                    chapterTitle: group.chapterTitle,
+                                    chapterLabel: l10n.chapterLabel,
+                                    chapterLabelTitled: l10n.chapterLabelTitled,
+                                  ),
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        color: context.moodTokens.active,
+                                        fontFamily: 'Lora',
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
                                       ),
+                                ),
                               ),
-                              const SizedBox(height: 7),
                               for (final bookmark in group.bookmarks) ...[
                                 BookmarkCard(
                                   bookmark: bookmark,
@@ -128,9 +144,9 @@ class BookmarkBookScreen extends ConsumerWidget {
                                     bookmark,
                                   ),
                                 ),
-                                const SizedBox(height: 9),
+                                const SizedBox(height: 12),
                               ],
-                              const SizedBox(height: 9),
+                              const SizedBox(height: 8),
                             ],
                           ),
                         );
@@ -167,6 +183,54 @@ class BookmarkBookScreen extends ConsumerWidget {
           ),
         )
         .toList();
+  }
+}
+
+class _BackToBooksButton extends StatelessWidget {
+  const _BackToBooksButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.moodTokens;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            decoration: BoxDecoration(
+              color: tokens.surface.withValues(alpha: 0.72),
+              border: Border.all(color: tokens.border),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.chevronLeft, size: 16, color: tokens.active),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
