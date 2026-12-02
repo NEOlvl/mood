@@ -24,7 +24,7 @@ class FavoritesScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   MoodLayoutTokens.screenPadding,
-                  22,
+                  MoodLayoutTokens.screenHeaderTopPadding,
                   MoodLayoutTokens.screenPadding,
                   18,
                 ),

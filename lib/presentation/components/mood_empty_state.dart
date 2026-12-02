@@ -18,13 +18,10 @@ class MoodEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.moodTokens;
-    return CustomPaint(
-      painter: _DashedBorderPainter(
-        color: tokens.border,
-        radius: 20,
-        dashWidth: 7,
-        dashSpace: 5,
-      ),
+    return MoodDashedBorder(
+      color: tokens.border,
+      radius: 20,
+      width: 1,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
@@ -56,35 +53,100 @@ class MoodEmptyState extends StatelessWidget {
   }
 }
 
+/// Reusable dashed-border container (`.qt-empty`, `.panel-empty`,
+/// `.bm-empty` in the prototype).
+class MoodDashedBorder extends StatelessWidget {
+  const MoodDashedBorder({
+    required this.color,
+    required this.radius,
+    required this.child,
+    super.key,
+    this.width = 1.5,
+    this.dashWidth = 7,
+    this.dashSpace = 5,
+  });
+
+  final Color color;
+  final double radius;
+  final double width;
+  final double dashWidth;
+  final double dashSpace;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedBorderPainter(
+        color: color,
+        radius: radius,
+        width: width,
+        dashWidth: dashWidth,
+        dashSpace: dashSpace,
+      ),
+      child: child,
+    );
+  }
+}
+
 class _DashedBorderPainter extends CustomPainter {
   const _DashedBorderPainter({
     required this.color,
     required this.radius,
+    required this.width,
     required this.dashWidth,
     required this.dashSpace,
   });
 
   final Color color;
   final double radius;
+  final double width;
   final double dashWidth;
   final double dashSpace;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
+    // This painter is used in several adaptive empty states. Invalid geometry
+    // (zero-size layouts, NaN widths or a zero dash gap) must fail closed:
+    // otherwise path metrics can loop forever or produce hairline stroke noise
+    // that looks like rendering corruption on some devices.
+    if (!size.width.isFinite ||
+        !size.height.isFinite ||
+        size.width <= 1 ||
+        size.height <= 1 ||
+        !width.isFinite ||
+        width <= 0 ||
+        !dashWidth.isFinite ||
+        dashWidth <= 0 ||
+        !dashSpace.isFinite ||
+        dashSpace <= 0) {
+      return;
+    }
+
+    final inset = math.min(width / 2, math.min(size.width, size.height) / 2);
+    final rect = (Offset.zero & size).deflate(inset);
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    final safeRadius = radius.isFinite
+        ? radius.clamp(0.0, math.min(rect.width, rect.height) / 2).toDouble()
+        : 0.0;
     final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)),
-      );
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(safeRadius)));
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = width;
 
     for (final metric in path.computeMetrics()) {
+      if (!metric.length.isFinite || metric.length <= 0) {
+        continue;
+      }
       var distance = 0.0;
       while (distance < metric.length) {
         final end = math.min(distance + dashWidth, metric.length);
+        if (end <= distance) {
+          break;
+        }
         canvas.drawPath(metric.extractPath(distance, end), paint);
         distance = end + dashSpace;
       }
@@ -95,6 +157,7 @@ class _DashedBorderPainter extends CustomPainter {
   bool shouldRepaint(_DashedBorderPainter oldDelegate) {
     return oldDelegate.color != color ||
         oldDelegate.radius != radius ||
+        oldDelegate.width != width ||
         oldDelegate.dashWidth != dashWidth ||
         oldDelegate.dashSpace != dashSpace;
   }

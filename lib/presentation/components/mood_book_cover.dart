@@ -4,165 +4,187 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mood/domain/entities/book.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
+/// Book cover matching the prototype's `.cov`:
+/// 2:3 aspect, 8px radius, 1px border, soft shadow, bottom-aligned white
+/// title/author over a saturated fallback color, or a full-bleed cover image.
 class MoodBookCover extends StatelessWidget {
-  const MoodBookCover({
-    required this.book,
-    super.key,
-    this.borderRadius = MoodLayoutTokens.coverRadius,
-    this.compact = false,
-  });
+  const MoodBookCover({required this.book, super.key});
 
   final Book book;
-  final double borderRadius;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.moodTokens;
+    final radius = BorderRadius.circular(MoodLayoutTokens.coverRadius);
     return Semantics(
       image: true,
       label: '${book.title}, ${book.author}',
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: AspectRatio(
-          aspectRatio: 2 / 3,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: _coverGradient(tokens),
-              border: Border.all(color: tokens.border),
-            ),
-            child: _coverPath(book.coverPath) != null
-                ? Image.file(
-                    File(_coverPath(book.coverPath)!),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _CoverFallback(book: book, compact: compact),
-                  )
-                : _CoverFallback(book: book, compact: compact),
+      child: AspectRatio(
+        aspectRatio: 2 / 3,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(color: tokens.border),
+            boxShadow: [
+              BoxShadow(
+                color: tokens.textPrimary.withValues(alpha: 0.10),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: _CoverContent(book: book),
           ),
         ),
       ),
     );
   }
+}
 
-  String? _coverPath(String? path) {
+class _CoverContent extends StatelessWidget {
+  const _CoverContent({required this.book});
+
+  final Book book;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = _coverPath(book.coverPath);
+    if (path != null) {
+      // Real cover image: full-bleed, object-fit cover. Per the prototype
+      // (`.cov-img` z-index 2) it sits above the spine/glare overlays, so no
+      // gradients are drawn on top of it.
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        // Covers are currently never wider than 104 logical pixels. Decode a
+        // shared 128dp thumbnail instead of the original EPUB/photo bitmap;
+        // otherwise a handful of large covers can evict each other from the
+        // image cache and cause repeated full-resolution decodes while grids
+        // are scrolling.
+        cacheWidth: 128,
+        useLogicalCacheSize: true,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) =>
+            _CoverFallback(book: book),
+      );
+    }
+    return _CoverFallback(book: book);
+  }
+
+  static String? _coverPath(String? path) {
     if (path == null || path.startsWith('demo://')) {
       return null;
     }
     return path;
   }
-
-  LinearGradient _coverGradient(MoodThemeTokens tokens) {
-    final variant =
-        book.contentHash.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % 4;
-    final base = switch (variant) {
-      0 => tokens.accent,
-      1 => tokens.highlight,
-      2 => Color.alphaBlend(
-        tokens.active.withValues(alpha: 0.22),
-        tokens.accent,
-      ),
-      _ => Color.alphaBlend(
-        tokens.highlight.withValues(alpha: 0.58),
-        tokens.accent,
-      ),
-    };
-    return LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.alphaBlend(base.withValues(alpha: 0.34), tokens.surface),
-        Color.alphaBlend(base.withValues(alpha: 0.76), tokens.surface),
-      ],
-    );
-  }
 }
 
 class _CoverFallback extends StatelessWidget {
-  const _CoverFallback({required this.book, required this.compact});
+  const _CoverFallback({required this.book});
 
   final Book book;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.moodTokens;
-    return Stack(
-      children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          child: Container(
-            width: 6,
-            color: tokens.active.withValues(alpha: 0.24),
-          ),
-        ),
-        Positioned(
-          right: compact ? 7 : 10,
-          top: compact ? 7 : 10,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    final palette = tokens.coverPalette;
+    final fallbackColor = palette.isEmpty
+        ? tokens.active
+        : palette[book.contentHash.codeUnits.fold<int>(
+                0,
+                (sum, unit) => sum + unit,
+              ) %
+              palette.length];
+
+    return Container(
+      color: fallbackColor,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // `.cov::before` — spine shadow + glare, only on fallback covers.
+          const DecoratedBox(
             decoration: BoxDecoration(
-              color: tokens.surface.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              book.format.name.toUpperCase(),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: tokens.active,
-                fontSize: compact ? 8 : 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0x38000000), // rgba(0,0,0,.22)
+                  Color(0x0D000000), // rgba(0,0,0,.05)
+                  Color(0x14FFFFFF), // rgba(255,255,255,.08)
+                  Color(0x00FFFFFF),
+                ],
+                stops: [0.0, 0.06, 0.08, 0.12],
               ),
             ),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            compact ? 12 : 18,
-            compact ? 12 : 18,
-            compact ? 8 : 12,
-            compact ? 10 : 14,
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                // CSS 105deg: mostly to the right, slightly downwards.
+                begin: Alignment(-0.97, -0.26),
+                end: Alignment(0.97, 0.26),
+                colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+                stops: [0.0, 0.4],
+              ),
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Spacer(flex: 2),
-              Text(
-                book.title,
-                maxLines: compact ? 3 : 4,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: compact ? 12 : 15,
-                  height: 1.18,
-                  fontWeight: FontWeight.w700,
+          // Bottom-left aligned title/author. Positioned inside the stack
+          // (rather than a full-height column) so long text is clipped by
+          // the cover's ClipRRect instead of overflowing, matching the
+          // prototype's `overflow: hidden` on `.cov`.
+          Positioned(
+            left: 9,
+            right: 9,
+            bottom: 9,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  book.title,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Lora',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                    color: Colors.white,
+                    shadows: [
+                      Shadow(
+                        offset: Offset(0, 1),
+                        blurRadius: 3,
+                        color: Color(0x4D000000),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SizedBox(height: compact ? 4 : 7),
-              Text(
-                book.author,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: tokens.textSecondary,
-                  fontSize: compact ? 9 : 10,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                width: compact ? 24 : 34,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: tokens.active.withValues(alpha: 0.32),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ],
+                if (book.author.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Opacity(
+                    opacity: 0.85,
+                    child: Text(
+                      book.author,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 9,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
