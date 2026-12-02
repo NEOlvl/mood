@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:mood/domain/entities/book_import.dart';
@@ -45,10 +46,32 @@ class IncomingBookFileGateway {
     if (path == null || path.isEmpty) {
       throw const BookImportException(BookImportErrorCode.ioError);
     }
+    final materialized = File(path);
+    if (!await materialized.exists()) {
+      throw const BookImportException(
+        BookImportErrorCode.ioError,
+        'Materialized incoming file is missing',
+      );
+    }
+    final actualSize = await materialized.length();
+    final expectedSize = result?['size'] as int?;
+    if (actualSize <= 0 ||
+        (expectedSize != null &&
+            expectedSize > 0 &&
+            actualSize != expectedSize)) {
+      // Android document providers report the original content length. If the
+      // cached copy is shorter, importing it would create a permanently
+      // corrupt library row; remove the partial cache file and fail instead.
+      await materialized.delete().catchError((_) => materialized);
+      throw BookImportException(
+        BookImportErrorCode.ioError,
+        'Incoming file copy is incomplete: $actualSize of ${expectedSize ?? 0} bytes',
+      );
+    }
     return BookFileSource(
       path: path,
       displayName: result?['displayName'] as String? ?? p.basename(path),
-      sizeBytes: result?['size'] as int?,
+      sizeBytes: actualSize,
     );
   }
 

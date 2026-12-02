@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
 
     private fun captureSharedUri(intent: Intent?, notifyDart: Boolean) {
         val uri = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> firstStreamUri(intent)
             Intent.ACTION_SEND_MULTIPLE -> firstStreamListUri(intent)
             else -> null
