@@ -56,6 +56,21 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String pageOfChapter(int current, int total, int chapter) {
+    return 'Стр. $current из $total · глава $chapter';
+  }
+
+  @override
+  String readerPageOfChapter(
+    int current,
+    int total,
+    int chapterCurrent,
+    int chapterTotal,
+  ) {
+    return 'Стр. $current из $total · $chapterCurrent/$chapterTotal в главе';
+  }
+
+  @override
   String readingProgressLabel(String percent) {
     return 'Прочитано $percent';
   }
@@ -67,7 +82,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addBookDropTitle => 'Загрузите файл книги';
 
   @override
-  String get addBookFormats => 'EPUB, FB2 или PDF';
+  String get addBookFormats => 'EPUB, FB2, PDF или TXT';
 
   @override
   String get chooseFile => 'Выбрать файл';
@@ -105,7 +120,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get importUnsupportedError =>
-      'Формат не поддерживается. Выберите EPUB, FB2 или PDF.';
+      'Формат не поддерживается. Выберите EPUB, FB2, PDF или TXT.';
 
   @override
   String get importCorruptedError =>
@@ -146,11 +161,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отмечайте книги сердцем, чтобы быстро возвращаться к ним.';
 
   @override
-  String get bookmarksEmptyTitle => 'Закладок пока нет';
+  String get bookmarksEmptyTitle => 'Пока нет закладок';
 
   @override
   String get bookmarksEmptyMessage =>
-      'Сохраняйте фрагменты в читалке — они появятся здесь.';
+      'Откройте книгу, выделите фрагмент текста и сохраните его с заметкой.';
 
   @override
   String get bookmarkFallbackTitle => 'Закладка';
@@ -281,13 +296,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get readerOpenErrorTitle => 'Не удалось открыть книгу';
 
   @override
-  String get readerOpenErrorMessage => 'Файл книги недоступен или повреждён.';
+  String get readerOpenErrorMessage =>
+      'Файл книги недоступен или повреждён. Переимпортируйте книгу.';
 
   @override
   String get readerOpeningLabel => 'Открываем книгу…';
 
   @override
   String get readingProgressSliderLabel => 'Прогресс чтения';
+
+  @override
+  String get readerPreviousPageLabel => 'Предыдущая страница';
+
+  @override
+  String get readerNextPageLabel => 'Следующая страница';
 
   @override
   String get readerTocTitle => 'Оглавление';
@@ -363,6 +385,27 @@ class AppLocalizationsRu extends AppLocalizations {
       'Добавьте комментарий, мысль или впечатление';
 
   @override
+  String get bookmarkColorFieldLabel => 'Цвет выделения';
+
+  @override
+  String get bookmarkColorClassic => 'Классический розовый';
+
+  @override
+  String get bookmarkColorAmber => 'Янтарный';
+
+  @override
+  String get bookmarkColorGreen => 'Зелёный';
+
+  @override
+  String get bookmarkColorBlue => 'Синий';
+
+  @override
+  String get bookmarkColorTeal => 'Бирюзовый';
+
+  @override
+  String get bookmarkColorViolet => 'Фиолетовый';
+
+  @override
   String get cancelButton => 'Отмена';
 
   @override
@@ -428,6 +471,106 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get removedFromFavoritesToast => 'Убрано из избранного';
+
+  @override
+  String get editBookTooltip => 'Изменить книгу';
+
+  @override
+  String get editBookTitle => 'Изменить книгу';
+
+  @override
+  String get bookTitleFieldLabel => 'Название';
+
+  @override
+  String get bookTitleFieldHint => 'Название книги';
+
+  @override
+  String get bookAuthorFieldLabel => 'Автор';
+
+  @override
+  String get bookAuthorFieldHint => 'Автор книги';
+
+  @override
+  String get bookCoverSectionTitle => 'Обложка';
+
+  @override
+  String get chooseCoverButton => 'Выбрать обложку';
+
+  @override
+  String get removeCoverButton => 'Убрать обложку';
+
+  @override
+  String get bookTitleRequiredError => 'Введите название книги';
+
+  @override
+  String get bookUpdatedToast => 'Книга обновлена';
+
+  @override
+  String get bookEditSaveErrorToast => 'Не удалось сохранить изменения';
+
+  @override
+  String get invalidCoverTypeToast => 'Выберите изображение PNG или JPEG';
+
+  @override
+  String get cropCoverTitle => 'Кадрирование обложки';
+
+  @override
+  String get cropCoverHint =>
+      'Перетащите или масштабируйте изображение, чтобы выбрать фрагмент 2:3';
+
+  @override
+  String get cropCoverApplyButton => 'Применить';
+
+  @override
+  String get cropCoverErrorToast => 'Не удалось кадрировать изображение';
+
+  @override
+  String get deleteBookTooltip => 'Удалить книгу';
+
+  @override
+  String get deleteBookConfirmTitle => 'Удалить книгу?';
+
+  @override
+  String get deleteBookConfirmMessage => 'Она переместится в корзину';
+
+  @override
+  String get deleteBookConfirmAction => 'В корзину';
+
+  @override
+  String get bookMovedToTrashToast => 'Книга перемещена в корзину';
+
+  @override
+  String get settingsTrash => 'Корзина';
+
+  @override
+  String get trashEmptyTitle => 'Корзина пуста';
+
+  @override
+  String get trashEmptyMessage =>
+      'Удалённые книги появятся здесь, и их можно будет восстановить.';
+
+  @override
+  String trashDeletedAt(String date) {
+    return 'Удалена $date';
+  }
+
+  @override
+  String get restoreBookAction => 'Восстановить';
+
+  @override
+  String get deleteForeverAction => 'Удалить навсегда';
+
+  @override
+  String get deleteForeverConfirmTitle => 'Удалить навсегда?';
+
+  @override
+  String get deleteForeverConfirmMessage => 'Это действие необратимо';
+
+  @override
+  String get bookRestoredToast => 'Книга восстановлена';
+
+  @override
+  String get bookDeletedForeverToast => 'Книга удалена навсегда';
 
   @override
   String pagesCount(int count) {
