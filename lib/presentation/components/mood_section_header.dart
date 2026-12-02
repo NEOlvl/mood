@@ -24,9 +24,9 @@ class MoodSectionHeader extends StatelessWidget {
             child: Text(
               title,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: tokens.active,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+                color: tokens.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

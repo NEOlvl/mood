@@ -1,7 +1,28 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mood/presentation/theme/mood_card_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
-enum MoodButtonKind { primary, secondary, ghost }
+enum MoodButtonKind {
+  /// Library primary button (`.m-btn`): accent background, dark text.
+  primary,
+
+  /// Muted book-pill surface with active-colored text.
+  secondary,
+
+  /// Transparent with a border (`.m-btn.ghost`).
+  ghost,
+
+  /// Book-page action context: deep wine background, white text.
+  /// Only for places where the prototype uses `--book-action` buttons.
+  bookAction,
+
+  /// Second-palette primary button (`.c-btn`): used on add-book/reader-card
+  /// context screens.
+  cardPrimary,
+
+  /// Transparent second-palette action with the card border/primary colors.
+  cardGhost,
+}
 
 class MoodButton extends StatelessWidget {
   const MoodButton({
@@ -23,19 +44,29 @@ class MoodButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.moodTokens;
     final background = switch (kind) {
-      MoodButtonKind.primary => tokens.bookAction,
+      MoodButtonKind.primary => tokens.accent,
       MoodButtonKind.secondary => tokens.bookPill,
       MoodButtonKind.ghost => Colors.transparent,
+      MoodButtonKind.bookAction => tokens.bookAction,
+      MoodButtonKind.cardPrimary => MoodCardPalette.primary,
+      MoodButtonKind.cardGhost => Colors.transparent,
     };
     final foreground = switch (kind) {
-      MoodButtonKind.primary => tokens.onAction,
+      MoodButtonKind.primary => tokens.textPrimary,
       MoodButtonKind.secondary => tokens.active,
-      MoodButtonKind.ghost => tokens.active,
+      MoodButtonKind.ghost => tokens.textPrimary,
+      MoodButtonKind.bookAction => tokens.onAction,
+      MoodButtonKind.cardPrimary => MoodCardPalette.onPrimary,
+      MoodButtonKind.cardGhost => MoodCardPalette.primary,
     };
+    final isCard =
+        kind == MoodButtonKind.cardPrimary || kind == MoodButtonKind.cardGhost;
 
     return SizedBox(
       width: expand ? double.infinity : null,
-      height: 46,
+      // `.c-btn` is 52px tall; other buttons keep a 46px touch-friendly
+      // minimum (prototype: 44px).
+      height: isCard ? 52 : 46,
       child: TextButton.icon(
         onPressed: onPressed,
         icon: icon == null
@@ -51,10 +82,16 @@ class MoodButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(MoodLayoutTokens.buttonRadius),
             side: kind == MoodButtonKind.ghost
                 ? BorderSide(color: tokens.border)
+                : kind == MoodButtonKind.cardGhost
+                ? const BorderSide(color: MoodCardPalette.border)
                 : BorderSide.none,
           ),
-          textStyle: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: isCard ? 16 : 15,
+            fontWeight: FontWeight.w600,
+            height: 1.2,
+          ),
         ),
       ),
     );

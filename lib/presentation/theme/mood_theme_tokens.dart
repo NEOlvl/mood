@@ -13,6 +13,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     required this.bookAction,
     required this.bookPill,
     required this.onAction,
+    required this.coverPalette,
   });
 
   static final powderRoseLight = MoodThemeTokens(
@@ -25,11 +26,24 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     textSecondary: const Color(0xFF6E5655),
     border: const Color(0x1F3A2A2D),
     bookAction: const Color(0xFF7B2741),
+    // color-mix(in srgb, #8F4E55 16%, #F8F0EE 84%)
     bookPill: Color.alphaBlend(
-      const Color(0x228F4E55),
+      const Color(0x298F4E55),
       const Color(0xFFF8F0EE),
     ),
     onAction: const Color(0xFFFFFFFF),
+    // Saturated-but-muted fallback cover colors (deep plums, mauves and
+    // wine-adjacent tones), matching the prototype's `book.color` seeds.
+    coverPalette: const [
+      Color(0xFF9E5264),
+      Color(0xFF7A2E35),
+      Color(0xFF7B2741),
+      Color(0xFF5B3D6D),
+      Color(0xFF6E4258),
+      Color(0xFF6E1F2D),
+      Color(0xFF435A7A),
+      Color(0xFF2F5D50),
+    ],
   );
 
   final Color canvas;
@@ -43,6 +57,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
   final Color bookAction;
   final Color bookPill;
   final Color onAction;
+  final List<Color> coverPalette;
 
   @override
   MoodThemeTokens copyWith({
@@ -57,6 +72,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     Color? bookAction,
     Color? bookPill,
     Color? onAction,
+    List<Color>? coverPalette,
   }) {
     return MoodThemeTokens(
       canvas: canvas ?? this.canvas,
@@ -70,6 +86,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
       bookAction: bookAction ?? this.bookAction,
       bookPill: bookPill ?? this.bookPill,
       onAction: onAction ?? this.onAction,
+      coverPalette: coverPalette ?? this.coverPalette,
     );
   }
 
@@ -90,6 +107,7 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
       bookAction: Color.lerp(bookAction, other.bookAction, t)!,
       bookPill: Color.lerp(bookPill, other.bookPill, t)!,
       onAction: Color.lerp(onAction, other.onAction, t)!,
+      coverPalette: t < 0.5 ? coverPalette : other.coverPalette,
     );
   }
 }
@@ -98,14 +116,17 @@ class MoodLayoutTokens {
   const MoodLayoutTokens._();
 
   static const screenPadding = 20.0;
+  static const screenHeaderTopPadding = 12.0;
+  static const compactHeaderTopPadding = 10.0;
+  static const homeSearchTopPadding = 14.0;
   static const gridSpacing = 12.0;
   static const sectionSpacing = 24.0;
   static const cardRadius = 18.0;
   static const buttonRadius = 14.0;
-  static const coverRadius = 14.0;
+  static const coverRadius = 8.0;
   static const navigationRadius = 28.0;
   static const minTapTarget = 44.0;
-  static const bottomNavigationHeight = 68.0;
+  static const bottomNavigationHeight = 72.0;
   static const bottomNavigationClearance = 112.0;
 }
 

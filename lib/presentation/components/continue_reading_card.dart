@@ -3,6 +3,7 @@ import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/components/mood_book_cover.dart';
 import 'package:mood/presentation/components/mood_buttons.dart';
+import 'package:mood/presentation/components/mood_progress_bar.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/utils/location_utils.dart';
 
@@ -22,122 +23,107 @@ class ContinueReadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = context.moodTokens;
-    final page = locationPageNumber(item.progress.location);
-    final percentLabel = formatPercent(item.progress.percent);
-
-    return Semantics(
-      button: true,
-      label:
-          '${item.book.title}, ${item.book.author}, '
-          '${l10n.readingProgressLabel(percentLabel)}',
-      child: Material(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          onTap: onOpenBook,
-          borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: tokens.border),
-              boxShadow: [
-                BoxShadow(
-                  color: tokens.textPrimary.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 7),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 72,
-                  child: MoodBookCover(book: item.book, compact: true),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.book.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontSize: 17),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.book.author,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 12),
-                      Semantics(
-                        label: l10n.readingProgressLabel(percentLabel),
-                        child: MoodProgressBar(value: item.progress.percent),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        page == null
-                            ? percentLabel
-                            : l10n.pageOf(page, item.book.totalLocations),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: tokens.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                MoodButton(label: l10n.readAction, onPressed: onRead),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final page = readingProgressPageNumber(
+      location: item.progress.location,
+      percent: item.progress.percent,
+      totalLocations: item.book.totalLocations,
     );
-  }
-}
+    final percentLabel = formatPercent(item.progress.percent);
+    final chapter = item.progress.chapterIndex >= 0
+        ? item.progress.chapterIndex + 1
+        : null;
+    final progressText = page == null || item.book.totalLocations <= 0
+        ? percentLabel
+        : chapter == null
+        ? l10n.pageOf(page, item.book.totalLocations)
+        : l10n.pageOfChapter(page, item.book.totalLocations, chapter);
 
-class MoodProgressBar extends StatelessWidget {
-  const MoodProgressBar({required this.value, super.key});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.moodTokens;
-    final normalized = value.clamp(0.0, 1.0);
-    return SizedBox(
-      height: 6,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return Stack(
+    return Material(
+      color: tokens.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tokens.textPrimary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const SizedBox.expand(),
-              ),
-              FractionallySizedBox(
-                widthFactor: normalized,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: tokens.highlight,
-                    borderRadius: BorderRadius.circular(999),
+              SizedBox(
+                width: 96,
+                child: InkWell(
+                  onTap: onOpenBook,
+                  borderRadius: BorderRadius.circular(
+                    MoodLayoutTokens.coverRadius,
                   ),
-                  child: const SizedBox.expand(),
+                  child: MoodBookCover(book: item.book),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.book.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontFamily: 'Lora',
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.book.author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: tokens.textSecondary,
+                                fontSize: 13,
+                              ),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          label: l10n.readingProgressLabel(percentLabel),
+                          child: MoodProgressBar(value: item.progress.percent),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          progressText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: tokens.textSecondary,
+                                fontSize: 13,
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                        MoodButton(
+                          label: l10n.readAction,
+                          expand: true,
+                          onPressed: onRead,
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }
