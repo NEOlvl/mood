@@ -65,7 +65,7 @@ void main() {
     final hashMs = watch.elapsedMilliseconds;
     expect(hash, isNotEmpty);
 
-    // 2. EPUB inspection (metadata parse) of the 5MB+ 30-chapter EPUB.
+    // 2. EPUB inspection (metadata parse) of the 5MB+ multi-chapter EPUB.
     watch = Stopwatch()..start();
     final metadata = await compute(
       inspectBookFile,
@@ -77,7 +77,7 @@ void main() {
     );
     watch.stop();
     final inspectMs = watch.elapsedMilliseconds;
-    expect(metadata.totalLocations, 30);
+    expect(metadata.totalLocations, 0);
     expect(metadata.title, 'Большая книга');
 
     // 3. FB2 -> EPUB conversion of the 2.5MB FB2 corpus book.

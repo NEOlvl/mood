@@ -58,7 +58,7 @@ void main() {
 
         expect(metadata.title, 'Степная дорога');
         expect(metadata.author, 'Автор Проверочный');
-        expect(metadata.totalLocations, 3);
+        expect(metadata.totalLocations, 0);
         expect(metadata.coverBytes, isNull);
         expect(metadata.coverExtension, isNull);
       },
@@ -69,29 +69,29 @@ void main() {
       final metadata = await inspect(file, BookFormat.epub);
 
       expect(metadata.title, 'Книга без оглавления');
-      expect(metadata.totalLocations, 2);
+      expect(metadata.totalLocations, 0);
+    });
+
+    test('EPUB with nested Cyrillic TOC keeps metadata while page count remains unknown', () async {
+      final file = await stage('epub_nested_toc.epub');
+      final metadata = await inspect(file, BookFormat.epub);
+
+      expect(metadata.title, 'Вложенное оглавление');
+      expect(metadata.totalLocations, 0);
+      expect(metadata.coverBytes, isNotEmpty);
+      expect(metadata.coverExtension, 'png');
     });
 
     test(
-      'EPUB with nested Cyrillic TOC keeps metadata and spine count',
+      'EPUB with embedded images imports while page count remains unknown',
       () async {
-        final file = await stage('epub_nested_toc.epub');
+        final file = await stage('epub_with_images.epub');
         final metadata = await inspect(file, BookFormat.epub);
 
-        expect(metadata.title, 'Вложенное оглавление');
-        expect(metadata.totalLocations, 4);
-        expect(metadata.coverBytes, isNotEmpty);
-        expect(metadata.coverExtension, 'png');
+        expect(metadata.title, 'Книга с иллюстрациями');
+        expect(metadata.totalLocations, 0);
       },
     );
-
-    test('EPUB with embedded images imports all spine items', () async {
-      final file = await stage('epub_with_images.epub');
-      final metadata = await inspect(file, BookFormat.epub);
-
-      expect(metadata.title, 'Книга с иллюстрациями');
-      expect(metadata.totalLocations, 2);
-    });
 
     test('corrupted zip is reported as corruptedFile', () async {
       final file = await stage('corrupted.epub');
@@ -129,7 +129,7 @@ void main() {
 
       expect(metadata.title, 'Тихая механика');
       expect(metadata.author, 'Лев Гарин');
-      expect(metadata.totalLocations, 2);
+      expect(metadata.totalLocations, 0);
     });
 
     test(
@@ -138,9 +138,9 @@ void main() {
         final file = await stage('fb2_missing_description.fb2');
         final metadata = await inspect(file, BookFormat.fb2);
 
-        expect(metadata.title, 'fb2_missing_description');
+        expect(metadata.title, 'Fb2 missing description');
         expect(metadata.author, isEmpty);
-        expect(metadata.totalLocations, 3);
+        expect(metadata.totalLocations, 0);
         expect(metadata.coverBytes, isNull);
       },
     );
@@ -222,7 +222,7 @@ void main() {
 
       expect(last.stage, BookImportStage.done);
       expect(last.book?.title, 'Степная дорога');
-      expect(last.book?.totalLocations, 3);
+      expect(last.book?.totalLocations, 0);
       expect(last.book?.coverPath, isNull);
       expect(File(last.book!.filePath).existsSync(), isTrue);
     });

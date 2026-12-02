@@ -151,7 +151,7 @@ void main() {
     expect(bookmarks.bookmarks, hasLength(1));
   });
 
-  testWidgets('pencil on book page opens editor and save updates bookmark', (
+  testWidgets('book page omits bookmark list and file format stat', (
     tester,
   ) async {
     final bookmarks = FakeBookmarkRepository()
@@ -162,27 +162,11 @@ void main() {
       bookmarkRepository: bookmarks,
     );
 
-    final pencil = find.byKey(const Key('bookmark-edit-bm-1'));
-    await tester.scrollUntilVisible(pencil, 100);
-    await tester.pump();
-    await tester.tap(pencil);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.text('Редактировать закладку'), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const Key('bookmark-editor-title')),
-      'Новое название',
-    );
-    tester
-        .widget<FilledButton>(find.byKey(const Key('bookmark-editor-save')))
-        .onPressed!();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(bookmarks.bookmarks.single.title, 'Новое название');
-    expect(find.text('Закладка обновлена'), findsOneWidget);
+    expect(find.text('Закладки'), findsNothing);
+    expect(find.byKey(const Key('bookmark-edit-bm-1')), findsNothing);
+    expect(find.text('EPUB'), findsNothing);
+    expect(find.text('320 страниц'), findsOneWidget);
+    expect(find.text('1 закладка'), findsOneWidget);
   });
 
   testWidgets('level 2 groups only chapters with bookmarks and shows titles', (
@@ -239,6 +223,117 @@ void main() {
     expect(bookmarks.bookmarks, isEmpty);
     expect(find.text('Закладка удалена'), findsOneWidget);
   });
+
+  testWidgets('edit sheet validates empty title and saves metadata', (
+    tester,
+  ) async {
+    final library = FakeLibraryRepository();
+    await pumpBookScreen(tester, library: library);
+
+    await tester.tap(find.byKey(const Key('book-edit-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Изменить книгу'), findsOneWidget);
+    expect(find.byKey(const Key('book-cover-remove')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('book-editor-title')), '   ');
+    await tester.tap(find.byKey(const Key('book-editor-save')));
+    await tester.pump();
+    expect(find.text('Введите название книги'), findsOneWidget);
+    expect(library.updatedTitles, isEmpty);
+
+    await tester.enterText(
+      find.byKey(const Key('book-editor-title')),
+      '  Тихая редакция  ',
+    );
+    await tester.enterText(
+      find.byKey(const Key('book-editor-author')),
+      '  Ирина Соколова  ',
+    );
+    await tester.tap(find.byKey(const Key('book-editor-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(library.updatedTitles['book-1'], 'Тихая редакция');
+    expect(library.updatedAuthors['book-1'], 'Ирина Соколова');
+    expect(find.text('Книга обновлена'), findsOneWidget);
+    expect(find.text('Тихая редакция'), findsWidgets);
+  });
+
+  testWidgets('custom cover can be removed from the edit sheet', (
+    tester,
+  ) async {
+    final library = FakeLibraryRepository();
+    await library.updateBookDetails(
+      bookId: 'book-1',
+      title: 'Шёпот бумажных домов',
+      author: 'Мария Лебедева',
+      coverImagePath: '/tmp/cover.png',
+    );
+    await pumpBookScreen(tester, library: library);
+
+    await tester.tap(find.byKey(const Key('book-edit-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('book-cover-remove')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('book-cover-remove')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('book-editor-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(library.coverRemovals, contains('book-1'));
+    expect(library.books.single.coverPath, isNull);
+    expect(library.books.single.hasCustomCover, isFalse);
+  });
+
+  testWidgets('delete button confirms and moves book to trash', (tester) async {
+    final library = FakeLibraryRepository();
+    await pumpBookScreen(tester, library: library);
+
+    await tester.tap(find.byKey(const Key('book-delete-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Удалить книгу?'), findsOneWidget);
+    expect(find.text('Она переместится в корзину'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('book-delete-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(library.softDeleted, ['book-1']);
+    expect(find.text('Книга перемещена в корзину'), findsOneWidget);
+  });
+
+  testWidgets('bookmarks tab editor saves the selected highlight color', (
+    tester,
+  ) async {
+    final bookmarks = FakeBookmarkRepository()
+      ..bookmarks.add(makeBookmark('bm-1', quote: 'Фрагмент', color: null));
+    await pumpBookmarkBookScreen(
+      tester,
+      library: FakeLibraryRepository(),
+      bookmarkRepository: bookmarks,
+    );
+
+    await tester.tap(find.byKey(const Key('bookmark-edit-bm-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Цвет выделения'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('bookmark-color-green')));
+    await tester.tap(find.byKey(const Key('bookmark-color-green')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('bookmark-editor-save')));
+    await tester.tap(find.byKey(const Key('bookmark-editor-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(bookmarks.bookmarks.single.colorOrNull, '#6E8B67');
+  });
 }
 
 Bookmark makeBookmark(
@@ -246,13 +341,14 @@ Bookmark makeBookmark(
   String? quote,
   int chapterIndex = 0,
   String? chapterTitle,
+  String? color = '#D9A9A6',
 }) {
   return Bookmark(
     id: id,
     bookId: 'book-1',
     chapterIndex: chapterIndex,
     location: 'demo-page-12',
-    color: '#D9A9A6',
+    color: color,
     createdAt: DateTime.utc(2026, 1, 1),
     updatedAt: DateTime.utc(2026, 1, 1),
     quoteText: quote,
@@ -355,6 +451,11 @@ class FakeLibraryRepository implements LibraryRepository {
   final List<Book> books;
   final ratings = <String, int>{};
   final favorites = <String, bool>{};
+  final softDeleted = <String>[];
+  final updatedTitles = <String, String>{};
+  final updatedAuthors = <String, String>{};
+  final coverImageUpdates = <String, String?>{};
+  final coverRemovals = <String>[];
   final _updates = StreamController<void>.broadcast();
 
   void _emit() => _updates.add(null);
@@ -373,6 +474,9 @@ class FakeLibraryRepository implements LibraryRepository {
 
   @override
   Stream<List<Book>> watchRecentBooks({int limit = 8}) => watchBooks();
+
+  @override
+  Stream<List<Book>> watchTrashedBooks() => Stream.value(const []);
 
   @override
   Stream<Book?> watchBook(String bookId) async* {
@@ -399,6 +503,55 @@ class FakeLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> upsertBook(Book book) async {}
+
+  @override
+  Future<void> updateBookDetails({
+    required String bookId,
+    required String title,
+    required String author,
+    String? coverImagePath,
+    bool removeCover = false,
+  }) async {
+    final normalizedTitle = title.trim();
+    if (normalizedTitle.isEmpty) {
+      throw ArgumentError.value(title, 'title');
+    }
+    final index = books.indexWhere((book) => book.id == bookId);
+    if (index < 0) {
+      return;
+    }
+    updatedTitles[bookId] = normalizedTitle;
+    updatedAuthors[bookId] = author.trim();
+    if (coverImagePath != null) {
+      coverImageUpdates[bookId] = coverImagePath;
+    }
+    if (removeCover) {
+      coverRemovals.add(bookId);
+    }
+    final book = books[index];
+    final coverPath = removeCover
+        ? null
+        : coverImagePath == null
+        ? book.coverPath
+        : '/app/covers/custom_${book.id}.png';
+    books[index] = Book(
+      id: book.id,
+      contentHash: book.contentHash,
+      title: normalizedTitle,
+      author: author.trim(),
+      format: book.format,
+      filePath: book.filePath,
+      coverPath: coverPath,
+      addedAt: book.addedAt,
+      lastOpenedAt: book.lastOpenedAt,
+      deletedAt: book.deletedAt,
+      isFavorite: book.isFavorite,
+      rating: book.rating,
+      totalLocations: book.totalLocations,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _emit();
+  }
 
   @override
   Future<void> setFavorite(String bookId, bool isFavorite) async {
@@ -438,6 +591,18 @@ class FakeLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> markOpened(String bookId, DateTime openedAt) async {}
+
+  @override
+  Future<void> softDeleteBook(String bookId) async {
+    softDeleted.add(bookId);
+    _emit();
+  }
+
+  @override
+  Future<void> restoreBook(String bookId) async {}
+
+  @override
+  Future<void> deleteBookForever(String bookId) async {}
 
   @override
   Future<void> upsertProgress(ReadingProgress progress) async {}

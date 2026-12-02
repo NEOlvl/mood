@@ -47,6 +47,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'home screen does not overflow on a 320dp phone at textScaler 1.3',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryBootstrapProvider.overrideWith((ref) async {}),
+            libraryRepositoryProvider.overrideWithValue(
+              _FakeLibraryRepository(bookCount: 3),
+            ),
+            bookmarkRepositoryProvider.overrideWithValue(
+              _FakeBookmarkRepository(),
+            ),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+            child: const MoodApp(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+
+      expect(find.text('Недавние'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('settings screen does not overflow at textScaler 1.3', (
     tester,
   ) async {
@@ -80,22 +117,23 @@ void main() {
 }
 
 class _FakeLibraryRepository implements LibraryRepository {
-  _FakeLibraryRepository()
+  _FakeLibraryRepository({int bookCount = 1})
     : books = [
-        Book(
-          id: 'book-1',
-          contentHash: 'hash-1',
-          title: 'Шёпот бумажных домов',
-          author: 'Мария Лебедева',
-          format: BookFormat.epub,
-          filePath: 'demo://book-1.epub',
-          addedAt: DateTime.utc(2026, 1, 1),
-          lastOpenedAt: DateTime.utc(2026, 1, 2),
-          isFavorite: true,
-          rating: 5,
-          totalLocations: 320,
-          updatedAt: DateTime.utc(2026, 1, 2),
-        ),
+        for (var index = 1; index <= bookCount; index++)
+          Book(
+            id: 'book-$index',
+            contentHash: 'hash-$index',
+            title: 'Шёпот бумажных домов',
+            author: 'Мария Лебедева',
+            format: BookFormat.epub,
+            filePath: 'demo://book-$index.epub',
+            addedAt: DateTime.utc(2026, 1, 1),
+            lastOpenedAt: DateTime.utc(2026, 1, 2),
+            isFavorite: true,
+            rating: 5,
+            totalLocations: 320,
+            updatedAt: DateTime.utc(2026, 1, 2),
+          ),
       ];
 
   final List<Book> books;
@@ -110,6 +148,9 @@ class _FakeLibraryRepository implements LibraryRepository {
   @override
   Stream<List<Book>> watchRecentBooks({int limit = 8}) =>
       Stream.value(books.take(limit).toList());
+
+  @override
+  Stream<List<Book>> watchTrashedBooks() => Stream.value(const []);
 
   @override
   Stream<Book?> watchBook(String bookId) =>
@@ -136,6 +177,15 @@ class _FakeLibraryRepository implements LibraryRepository {
   Future<void> upsertBook(Book book) async {}
 
   @override
+  Future<void> updateBookDetails({
+    required String bookId,
+    required String title,
+    required String author,
+    String? coverImagePath,
+    bool removeCover = false,
+  }) async {}
+
+  @override
   Future<void> setFavorite(String bookId, bool isFavorite) async {}
 
   @override
@@ -143,6 +193,15 @@ class _FakeLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> markOpened(String bookId, DateTime openedAt) async {}
+
+  @override
+  Future<void> softDeleteBook(String bookId) async {}
+
+  @override
+  Future<void> restoreBook(String bookId) async {}
+
+  @override
+  Future<void> deleteBookForever(String bookId) async {}
 
   @override
   Future<void> upsertProgress(ReadingProgress progress) async {}

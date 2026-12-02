@@ -37,28 +37,63 @@ void main() {
     expect(find.text('Продолжить чтение'), findsOneWidget);
     expect(find.text('Недавние'), findsOneWidget);
     expect(find.text('Шёпот бумажных домов'), findsWidgets);
-    expect(find.byIcon(LucideIcons.settings), findsOneWidget);
+    expect(find.byIcon(LucideIcons.slidersHorizontal), findsOneWidget);
+  });
+
+  testWidgets('fresh empty library shows immediate add affordances', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryBootstrapProvider.overrideWith((ref) async {}),
+          libraryRepositoryProvider.overrideWithValue(
+            _FakeLibraryRepository(empty: true),
+          ),
+          bookmarkRepositoryProvider.overrideWithValue(
+            _FakeBookmarkRepository(),
+          ),
+        ],
+        child: const MoodApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+
+    expect(find.text('В библиотеке пока пусто'), findsOneWidget);
+    expect(
+      find.text('Добавьте первую книгу, чтобы она появилась на главной полке.'),
+      findsOneWidget,
+    );
+    // The dashed shelf button is visible before the empty-state card, and the
+    // card itself repeats the same action for discoverability.
+    expect(find.text('Добавить книгу'), findsNWidgets(2));
   });
 }
 
 class _FakeLibraryRepository implements LibraryRepository {
-  _FakeLibraryRepository()
-    : books = [
-        Book(
-          id: 'book-1',
-          contentHash: 'hash-1',
-          title: 'Шёпот бумажных домов',
-          author: 'Мария Лебедева',
-          format: BookFormat.epub,
-          filePath: 'demo://book-1.epub',
-          addedAt: DateTime.utc(2026, 1, 1),
-          lastOpenedAt: DateTime.utc(2026, 1, 2),
-          isFavorite: true,
-          rating: 5,
-          totalLocations: 320,
-          updatedAt: DateTime.utc(2026, 1, 2),
-        ),
-      ];
+  _FakeLibraryRepository({bool empty = false})
+    : books = empty
+          ? <Book>[]
+          : [
+              Book(
+                id: 'book-1',
+                contentHash: 'hash-1',
+                title: 'Шёпот бумажных домов',
+                author: 'Мария Лебедева',
+                format: BookFormat.epub,
+                filePath: 'demo://book-1.epub',
+                addedAt: DateTime.utc(2026, 1, 1),
+                lastOpenedAt: DateTime.utc(2026, 1, 2),
+                isFavorite: true,
+                rating: 5,
+                totalLocations: 320,
+                updatedAt: DateTime.utc(2026, 1, 2),
+              ),
+            ];
 
   final List<Book> books;
 
@@ -72,6 +107,9 @@ class _FakeLibraryRepository implements LibraryRepository {
   @override
   Stream<List<Book>> watchRecentBooks({int limit = 8}) =>
       Stream.value(books.take(limit).toList());
+
+  @override
+  Stream<List<Book>> watchTrashedBooks() => Stream.value(const []);
 
   @override
   Stream<Book?> watchBook(String bookId) =>
@@ -98,6 +136,15 @@ class _FakeLibraryRepository implements LibraryRepository {
   Future<void> upsertBook(Book book) async {}
 
   @override
+  Future<void> updateBookDetails({
+    required String bookId,
+    required String title,
+    required String author,
+    String? coverImagePath,
+    bool removeCover = false,
+  }) async {}
+
+  @override
   Future<void> setFavorite(String bookId, bool isFavorite) async {}
 
   @override
@@ -105,6 +152,15 @@ class _FakeLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> markOpened(String bookId, DateTime openedAt) async {}
+
+  @override
+  Future<void> softDeleteBook(String bookId) async {}
+
+  @override
+  Future<void> restoreBook(String bookId) async {}
+
+  @override
+  Future<void> deleteBookForever(String bookId) async {}
 
   @override
   Future<void> upsertProgress(ReadingProgress progress) async {}

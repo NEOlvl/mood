@@ -82,6 +82,9 @@ class _RecordingLibraryRepository implements LibraryRepository {
       Stream.value(const []);
 
   @override
+  Stream<List<Book>> watchTrashedBooks() => Stream.value(const []);
+
+  @override
   Stream<Book?> watchBook(String bookId) => Stream.value(null);
 
   @override
@@ -98,6 +101,15 @@ class _RecordingLibraryRepository implements LibraryRepository {
   Future<void> upsertBook(Book book) async {}
 
   @override
+  Future<void> updateBookDetails({
+    required String bookId,
+    required String title,
+    required String author,
+    String? coverImagePath,
+    bool removeCover = false,
+  }) async {}
+
+  @override
   Future<void> setFavorite(String bookId, bool isFavorite) async {}
 
   @override
@@ -105,4 +117,13 @@ class _RecordingLibraryRepository implements LibraryRepository {
 
   @override
   Future<void> markOpened(String bookId, DateTime openedAt) async {}
+
+  @override
+  Future<void> softDeleteBook(String bookId) async {}
+
+  @override
+  Future<void> restoreBook(String bookId) async {}
+
+  @override
+  Future<void> deleteBookForever(String bookId) async {}
 }

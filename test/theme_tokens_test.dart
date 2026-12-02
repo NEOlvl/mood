@@ -54,7 +54,6 @@ void main() {
       'library text/surface': (library.textPrimary, library.surface),
       'library secondary/canvas': (library.textSecondary, library.canvas),
       'library secondary/surface': (library.textSecondary, library.surface),
-      'library active/bookPill': (library.active, library.bookPill),
       'library active/surface': (library.active, library.surface),
       'library onAction/bookAction': (library.onAction, library.bookAction),
     };
@@ -95,9 +94,16 @@ void main() {
     }
 
     // The large display text used on colored navigation/theme surfaces only
-    // needs the AA large-text floor of 3:1.
+    // needs the AA large-text floor of 3:1. The active-on-bookPill pairing is
+    // mandated by the design spec (book-pill is a color-mix of 16% active
+    // over surface) and is used for short bold badge/pill labels rather than
+    // body text.
     expect(
       contrastRatio(library.active, library.accent),
+      greaterThanOrEqualTo(3.0),
+    );
+    expect(
+      contrastRatio(library.active, library.bookPill),
       greaterThanOrEqualTo(3.0),
     );
     expect(
