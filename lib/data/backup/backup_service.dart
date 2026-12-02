@@ -86,7 +86,7 @@ class BackupService {
       'quoteText': bookmark.quoteText,
       'note': bookmark.note,
       'title': bookmark.title,
-      'color': bookmark.color,
+      'color': bookmark.colorOrNull,
       'page': bookmark.page,
       'chapterTitle': bookmark.chapterTitle,
       'createdAt': bookmark.createdAt.toUtc().toIso8601String(),
@@ -253,7 +253,7 @@ class BackupService {
     if (id is! String ||
         location is! String ||
         chapterIndex is! int ||
-        color is! String ||
+        (color != null && color is! String) ||
         createdAt == null ||
         updatedAt == null) {
       return null;
@@ -263,7 +263,7 @@ class BackupService {
       bookId: bookId,
       chapterIndex: chapterIndex,
       location: location,
-      color: color,
+      color: color as String?,
       createdAt: createdAt.toUtc(),
       updatedAt: updatedAt.toUtc(),
       quoteText: raw['quoteText'] as String?,

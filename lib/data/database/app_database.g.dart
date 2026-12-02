@@ -99,6 +99,17 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
     'isFavorite',
   );
@@ -158,6 +169,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     coverPath,
     addedAt,
     lastOpenedAt,
+    deletedAt,
     isFavorite,
     rating,
     totalLocations,
@@ -243,6 +255,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         ),
       );
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     if (data.containsKey('is_favorite')) {
       context.handle(
         _isFavoriteMeta,
@@ -317,6 +335,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_opened_at'],
       ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
       isFavorite: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_favorite'],
@@ -352,6 +374,7 @@ class Book extends DataClass implements Insertable<Book> {
   final String? coverPath;
   final DateTime addedAt;
   final DateTime? lastOpenedAt;
+  final DateTime? deletedAt;
   final bool isFavorite;
   final int rating;
   final int totalLocations;
@@ -366,6 +389,7 @@ class Book extends DataClass implements Insertable<Book> {
     this.coverPath,
     required this.addedAt,
     this.lastOpenedAt,
+    this.deletedAt,
     required this.isFavorite,
     required this.rating,
     required this.totalLocations,
@@ -386,6 +410,9 @@ class Book extends DataClass implements Insertable<Book> {
     map['added_at'] = Variable<DateTime>(addedAt);
     if (!nullToAbsent || lastOpenedAt != null) {
       map['last_opened_at'] = Variable<DateTime>(lastOpenedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
     map['is_favorite'] = Variable<bool>(isFavorite);
     map['rating'] = Variable<int>(rating);
@@ -409,6 +436,9 @@ class Book extends DataClass implements Insertable<Book> {
       lastOpenedAt: lastOpenedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastOpenedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
       isFavorite: Value(isFavorite),
       rating: Value(rating),
       totalLocations: Value(totalLocations),
@@ -431,6 +461,7 @@ class Book extends DataClass implements Insertable<Book> {
       coverPath: serializer.fromJson<String?>(json['coverPath']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       lastOpenedAt: serializer.fromJson<DateTime?>(json['lastOpenedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       isFavorite: serializer.fromJson<bool>(json['isFavorite']),
       rating: serializer.fromJson<int>(json['rating']),
       totalLocations: serializer.fromJson<int>(json['totalLocations']),
@@ -450,6 +481,7 @@ class Book extends DataClass implements Insertable<Book> {
       'coverPath': serializer.toJson<String?>(coverPath),
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'lastOpenedAt': serializer.toJson<DateTime?>(lastOpenedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'isFavorite': serializer.toJson<bool>(isFavorite),
       'rating': serializer.toJson<int>(rating),
       'totalLocations': serializer.toJson<int>(totalLocations),
@@ -467,6 +499,7 @@ class Book extends DataClass implements Insertable<Book> {
     Value<String?> coverPath = const Value.absent(),
     DateTime? addedAt,
     Value<DateTime?> lastOpenedAt = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
     bool? isFavorite,
     int? rating,
     int? totalLocations,
@@ -481,6 +514,7 @@ class Book extends DataClass implements Insertable<Book> {
     coverPath: coverPath.present ? coverPath.value : this.coverPath,
     addedAt: addedAt ?? this.addedAt,
     lastOpenedAt: lastOpenedAt.present ? lastOpenedAt.value : this.lastOpenedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     isFavorite: isFavorite ?? this.isFavorite,
     rating: rating ?? this.rating,
     totalLocations: totalLocations ?? this.totalLocations,
@@ -501,6 +535,7 @@ class Book extends DataClass implements Insertable<Book> {
       lastOpenedAt: data.lastOpenedAt.present
           ? data.lastOpenedAt.value
           : this.lastOpenedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       isFavorite: data.isFavorite.present
           ? data.isFavorite.value
           : this.isFavorite,
@@ -524,6 +559,7 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('coverPath: $coverPath, ')
           ..write('addedAt: $addedAt, ')
           ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('rating: $rating, ')
           ..write('totalLocations: $totalLocations, ')
@@ -543,6 +579,7 @@ class Book extends DataClass implements Insertable<Book> {
     coverPath,
     addedAt,
     lastOpenedAt,
+    deletedAt,
     isFavorite,
     rating,
     totalLocations,
@@ -561,6 +598,7 @@ class Book extends DataClass implements Insertable<Book> {
           other.coverPath == this.coverPath &&
           other.addedAt == this.addedAt &&
           other.lastOpenedAt == this.lastOpenedAt &&
+          other.deletedAt == this.deletedAt &&
           other.isFavorite == this.isFavorite &&
           other.rating == this.rating &&
           other.totalLocations == this.totalLocations &&
@@ -577,6 +615,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<String?> coverPath;
   final Value<DateTime> addedAt;
   final Value<DateTime?> lastOpenedAt;
+  final Value<DateTime?> deletedAt;
   final Value<bool> isFavorite;
   final Value<int> rating;
   final Value<int> totalLocations;
@@ -592,6 +631,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.coverPath = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.lastOpenedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.isFavorite = const Value.absent(),
     this.rating = const Value.absent(),
     this.totalLocations = const Value.absent(),
@@ -608,6 +648,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.coverPath = const Value.absent(),
     required DateTime addedAt,
     this.lastOpenedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.isFavorite = const Value.absent(),
     this.rating = const Value.absent(),
     this.totalLocations = const Value.absent(),
@@ -631,6 +672,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<String>? coverPath,
     Expression<DateTime>? addedAt,
     Expression<DateTime>? lastOpenedAt,
+    Expression<DateTime>? deletedAt,
     Expression<bool>? isFavorite,
     Expression<int>? rating,
     Expression<int>? totalLocations,
@@ -647,6 +689,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (coverPath != null) 'cover_path': coverPath,
       if (addedAt != null) 'added_at': addedAt,
       if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (isFavorite != null) 'is_favorite': isFavorite,
       if (rating != null) 'rating': rating,
       if (totalLocations != null) 'total_locations': totalLocations,
@@ -665,6 +708,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Value<String?>? coverPath,
     Value<DateTime>? addedAt,
     Value<DateTime?>? lastOpenedAt,
+    Value<DateTime?>? deletedAt,
     Value<bool>? isFavorite,
     Value<int>? rating,
     Value<int>? totalLocations,
@@ -681,6 +725,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       coverPath: coverPath ?? this.coverPath,
       addedAt: addedAt ?? this.addedAt,
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       isFavorite: isFavorite ?? this.isFavorite,
       rating: rating ?? this.rating,
       totalLocations: totalLocations ?? this.totalLocations,
@@ -719,6 +764,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     if (lastOpenedAt.present) {
       map['last_opened_at'] = Variable<DateTime>(lastOpenedAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (isFavorite.present) {
       map['is_favorite'] = Variable<bool>(isFavorite.value);
     }
@@ -749,6 +797,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('coverPath: $coverPath, ')
           ..write('addedAt: $addedAt, ')
           ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('rating: $rating, ')
           ..write('totalLocations: $totalLocations, ')
@@ -1214,9 +1263,9 @@ class $BookmarksTable extends Bookmarks
   late final GeneratedColumn<String> color = GeneratedColumn<String>(
     'color',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _pageMeta = const VerificationMeta('page');
   @override
@@ -1342,8 +1391,6 @@ class $BookmarksTable extends Bookmarks
         _colorMeta,
         color.isAcceptableOrUnknown(data['color']!, _colorMeta),
       );
-    } else if (isInserting) {
-      context.missing(_colorMeta);
     }
     if (data.containsKey('page')) {
       context.handle(
@@ -1416,7 +1463,7 @@ class $BookmarksTable extends Bookmarks
       color: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}color'],
-      )!,
+      ),
       page: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}page'],
@@ -1450,7 +1497,9 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
   final String? quoteText;
   final String? note;
   final String? title;
-  final String color;
+
+  /// Null means the classic unified bookmark color (#A24F5E).
+  final String? color;
   final int? page;
   final String? chapterTitle;
   final DateTime createdAt;
@@ -1463,7 +1512,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     this.quoteText,
     this.note,
     this.title,
-    required this.color,
+    this.color,
     this.page,
     this.chapterTitle,
     required this.createdAt,
@@ -1485,7 +1534,9 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     if (!nullToAbsent || title != null) {
       map['title'] = Variable<String>(title);
     }
-    map['color'] = Variable<String>(color);
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<String>(color);
+    }
     if (!nullToAbsent || page != null) {
       map['page'] = Variable<int>(page);
     }
@@ -1510,7 +1561,9 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       title: title == null && nullToAbsent
           ? const Value.absent()
           : Value(title),
-      color: Value(color),
+      color: color == null && nullToAbsent
+          ? const Value.absent()
+          : Value(color),
       page: page == null && nullToAbsent ? const Value.absent() : Value(page),
       chapterTitle: chapterTitle == null && nullToAbsent
           ? const Value.absent()
@@ -1533,7 +1586,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       quoteText: serializer.fromJson<String?>(json['quoteText']),
       note: serializer.fromJson<String?>(json['note']),
       title: serializer.fromJson<String?>(json['title']),
-      color: serializer.fromJson<String>(json['color']),
+      color: serializer.fromJson<String?>(json['color']),
       page: serializer.fromJson<int?>(json['page']),
       chapterTitle: serializer.fromJson<String?>(json['chapterTitle']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -1551,7 +1604,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
       'quoteText': serializer.toJson<String?>(quoteText),
       'note': serializer.toJson<String?>(note),
       'title': serializer.toJson<String?>(title),
-      'color': serializer.toJson<String>(color),
+      'color': serializer.toJson<String?>(color),
       'page': serializer.toJson<int?>(page),
       'chapterTitle': serializer.toJson<String?>(chapterTitle),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -1567,7 +1620,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     Value<String?> quoteText = const Value.absent(),
     Value<String?> note = const Value.absent(),
     Value<String?> title = const Value.absent(),
-    String? color,
+    Value<String?> color = const Value.absent(),
     Value<int?> page = const Value.absent(),
     Value<String?> chapterTitle = const Value.absent(),
     DateTime? createdAt,
@@ -1580,7 +1633,7 @@ class Bookmark extends DataClass implements Insertable<Bookmark> {
     quoteText: quoteText.present ? quoteText.value : this.quoteText,
     note: note.present ? note.value : this.note,
     title: title.present ? title.value : this.title,
-    color: color ?? this.color,
+    color: color.present ? color.value : this.color,
     page: page.present ? page.value : this.page,
     chapterTitle: chapterTitle.present ? chapterTitle.value : this.chapterTitle,
     createdAt: createdAt ?? this.createdAt,
@@ -1667,7 +1720,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
   final Value<String?> quoteText;
   final Value<String?> note;
   final Value<String?> title;
-  final Value<String> color;
+  final Value<String?> color;
   final Value<int?> page;
   final Value<String?> chapterTitle;
   final Value<DateTime> createdAt;
@@ -1696,7 +1749,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     this.quoteText = const Value.absent(),
     this.note = const Value.absent(),
     this.title = const Value.absent(),
-    required String color,
+    this.color = const Value.absent(),
     this.page = const Value.absent(),
     this.chapterTitle = const Value.absent(),
     required DateTime createdAt,
@@ -1706,7 +1759,6 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
        bookId = Value(bookId),
        chapterIndex = Value(chapterIndex),
        location = Value(location),
-       color = Value(color),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<Bookmark> custom({
@@ -1749,7 +1801,7 @@ class BookmarksCompanion extends UpdateCompanion<Bookmark> {
     Value<String?>? quoteText,
     Value<String?>? note,
     Value<String?>? title,
-    Value<String>? color,
+    Value<String?>? color,
     Value<int?>? page,
     Value<String?>? chapterTitle,
     Value<DateTime>? createdAt,
@@ -2547,6 +2599,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<String?> coverPath,
   required DateTime addedAt,
   Value<DateTime?> lastOpenedAt,
+  Value<DateTime?> deletedAt,
   Value<bool> isFavorite,
   Value<int> rating,
   Value<int> totalLocations,
@@ -2563,6 +2616,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<String?> coverPath,
   Value<DateTime> addedAt,
   Value<DateTime?> lastOpenedAt,
+  Value<DateTime?> deletedAt,
   Value<bool> isFavorite,
   Value<int> rating,
   Value<int> totalLocations,
@@ -2686,6 +2740,11 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<DateTime> get lastOpenedAt => $composableBuilder(
     column: $table.lastOpenedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2840,6 +2899,11 @@ class $$BooksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isFavorite => $composableBuilder(
     column: $table.isFavorite,
     builder: (column) => ColumnOrderings(column),
@@ -2900,6 +2964,9 @@ class $$BooksTableAnnotationComposer
     column: $table.lastOpenedAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   GeneratedColumn<bool> get isFavorite => $composableBuilder(
     column: $table.isFavorite,
@@ -3035,6 +3102,7 @@ class $$BooksTableTableManager
                 Value<String?> coverPath = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
                 Value<DateTime?> lastOpenedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<bool> isFavorite = const Value.absent(),
                 Value<int> rating = const Value.absent(),
                 Value<int> totalLocations = const Value.absent(),
@@ -3050,6 +3118,7 @@ class $$BooksTableTableManager
                 coverPath: coverPath,
                 addedAt: addedAt,
                 lastOpenedAt: lastOpenedAt,
+                deletedAt: deletedAt,
                 isFavorite: isFavorite,
                 rating: rating,
                 totalLocations: totalLocations,
@@ -3067,6 +3136,7 @@ class $$BooksTableTableManager
                 Value<String?> coverPath = const Value.absent(),
                 required DateTime addedAt,
                 Value<DateTime?> lastOpenedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<bool> isFavorite = const Value.absent(),
                 Value<int> rating = const Value.absent(),
                 Value<int> totalLocations = const Value.absent(),
@@ -3082,6 +3152,7 @@ class $$BooksTableTableManager
                 coverPath: coverPath,
                 addedAt: addedAt,
                 lastOpenedAt: lastOpenedAt,
+                deletedAt: deletedAt,
                 isFavorite: isFavorite,
                 rating: rating,
                 totalLocations: totalLocations,
@@ -3547,7 +3618,7 @@ typedef $$BookmarksTableCreateCompanionBuilder = BookmarksCompanion Function({
   Value<String?> quoteText,
   Value<String?> note,
   Value<String?> title,
-  required String color,
+  Value<String?> color,
   Value<int?> page,
   Value<String?> chapterTitle,
   required DateTime createdAt,
@@ -3562,7 +3633,7 @@ typedef $$BookmarksTableUpdateCompanionBuilder = BookmarksCompanion Function({
   Value<String?> quoteText,
   Value<String?> note,
   Value<String?> title,
-  Value<String> color,
+  Value<String?> color,
   Value<int?> page,
   Value<String?> chapterTitle,
   Value<DateTime> createdAt,
@@ -3941,7 +4012,7 @@ class $$BookmarksTableTableManager
                 Value<String?> quoteText = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> title = const Value.absent(),
-                Value<String> color = const Value.absent(),
+                Value<String?> color = const Value.absent(),
                 Value<int?> page = const Value.absent(),
                 Value<String?> chapterTitle = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -3971,7 +4042,7 @@ class $$BookmarksTableTableManager
                 Value<String?> quoteText = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> title = const Value.absent(),
-                required String color,
+                Value<String?> color = const Value.absent(),
                 Value<int?> page = const Value.absent(),
                 Value<String?> chapterTitle = const Value.absent(),
                 required DateTime createdAt,
