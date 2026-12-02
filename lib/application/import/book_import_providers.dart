@@ -45,19 +45,30 @@ final incomingBookUriProvider = StreamProvider<Uri>((ref) {
   return Stream.multi((controller) {
     Future(() async {
       final initial = await gateway.consumeInitialUri();
-      if (initial != null) {
+      if (initial != null && _isBookUri(initial)) {
         controller.add(initial);
       }
+      // Android ACTION_VIEW/ACTION_SEND intents are captured by MainActivity.
+      // app_links is still the iOS deep-link path; its stream does not include
+      // the cold-start link, so that link has to be consumed explicitly.
+      if (Platform.isIOS) {
+        final initialLink = await appLinks.getInitialLink();
+        if (initialLink != null && _isBookUri(initialLink)) {
+          controller.add(initialLink);
+        }
+      }
     }).catchError(controller.addError);
-    final appLinksSubscription = appLinks.uriLinkStream
-        .where(_isBookUri)
-        .listen(controller.add, onError: controller.addError);
+    final appLinksSubscription = Platform.isIOS
+        ? appLinks.uriLinkStream
+              .where(_isBookUri)
+              .listen(controller.add, onError: controller.addError)
+        : null;
     final nativeSubscription = gateway.uriStream.listen(
       controller.add,
       onError: controller.addError,
     );
     controller.onCancel = () async {
-      await appLinksSubscription.cancel();
+      await appLinksSubscription?.cancel();
       await nativeSubscription.cancel();
     };
   });
@@ -71,7 +82,10 @@ bool _isBookUri(Uri uri) {
     return false;
   }
   final extension = p.extension(uri.path).replaceFirst('.', '').toLowerCase();
-  return extension == 'epub' || extension == 'fb2' || extension == 'pdf';
+  return extension == 'epub' ||
+      extension == 'fb2' ||
+      extension == 'pdf' ||
+      extension == 'txt';
 }
 
 enum BookImportUiStatus { idle, picking, importing, success, duplicate, error }
@@ -157,8 +171,59 @@ class BookImportController extends Notifier<BookImportState> {
     );
     final service = await ref.read(bookImportServiceProvider.future);
     await for (final update in service.importFile(source)) {
-      state = _stateForUpdate(source, update);
+      final nextState = _stateForUpdate(source, update);
+      if (update.stage == BookImportStage.done && update.book != null) {
+        final copyError = await _validateImportedCopy(source, update.book!);
+        state = copyError == null
+            ? nextState
+            : BookImportState(
+                status: BookImportUiStatus.error,
+                fileName: source.displayName,
+                progress: 1,
+                errorCode: BookImportErrorCode.corruptedFile,
+                errorMessage: copyError,
+              );
+      } else {
+        state = nextState;
+      }
     }
+  }
+
+  Future<String?> _validateImportedCopy(
+    BookFileSource source,
+    Book book,
+  ) async {
+    try {
+      final copied = File(book.filePath);
+      if (!await copied.exists()) {
+        return 'Copied book file is missing: ${book.filePath}';
+      }
+      final copiedSize = await copied.length();
+      if (copiedSize <= 0) {
+        return 'Copied book file is empty: ${book.filePath}';
+      }
+      if (book.format == BookFormat.txt) {
+        // TXT imports are stored as generated EPUBs, so their size deliberately
+        // differs from the plain-text source. Validate the container signature
+        // instead of comparing byte counts.
+        final header = await copied
+            .openRead(0, 2)
+            .expand((chunk) => chunk)
+            .toList();
+        if (header.length != 2 || header[0] != 0x50 || header[1] != 0x4B) {
+          return 'Converted TXT EPUB has an invalid ZIP signature';
+        }
+      } else {
+        final expectedSize =
+            source.sizeBytes ?? await File(source.path).length();
+        if (copiedSize != expectedSize) {
+          return 'Copied book file is incomplete: $copiedSize of $expectedSize bytes';
+        }
+      }
+    } catch (error) {
+      return 'Copied book file validation failed: $error';
+    }
+    return null;
   }
 
   void reset() {

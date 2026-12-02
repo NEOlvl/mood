@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mood/data/import/book_import_worker.dart';
+import 'package:mood/data/import/txt_to_epub.dart';
 import 'package:mood/domain/entities/book.dart';
 import 'package:mood/domain/entities/book_import.dart';
 import 'package:mood/domain/repositories/library_repository.dart';
@@ -23,6 +24,7 @@ class BookImportService {
     var copiedCover = false;
     late File destination;
     late File coverDestination;
+    File? temporaryConvertedBook;
 
     try {
       final file = File(source.path);
@@ -85,14 +87,45 @@ class BookImportService {
       await booksDirectory.create(recursive: true);
       await coversDirectory.create(recursive: true);
 
-      destination = File(p.join(booksDirectory.path, '$hash.${format.name}'));
-      await for (final progress in _copyFile(file, destination, size)) {
-        yield BookImportUpdate(
+      final storedExtension = format == BookFormat.txt ? 'epub' : format.name;
+      destination = File(p.join(booksDirectory.path, '$hash.$storedExtension'));
+      if (format == BookFormat.txt) {
+        // TXT has no portable document structure of its own. Convert it to a
+        // minimal EPUB at import time so pagination, CFIs, search, bookmarks
+        // and themes all use exactly the same mature pipeline as real EPUBs.
+        yield const BookImportUpdate(
           stage: BookImportStage.copying,
-          progress: 0.55 + progress * 0.35,
+          progress: 0.55,
         );
+        final temporary = File('${destination.path}.tmp');
+        temporaryConvertedBook = temporary;
+        if (await temporary.exists()) {
+          await temporary.delete();
+        }
+        await compute(
+          convertTxtToEpub,
+          TxtConversionRequest(
+            inputPath: file.path,
+            outputPath: temporary.path,
+            title: metadata.title,
+          ),
+        );
+        await temporary.rename(destination.path);
+        temporaryConvertedBook = null;
+        copiedBook = true;
+        yield const BookImportUpdate(
+          stage: BookImportStage.copying,
+          progress: 0.9,
+        );
+      } else {
+        await for (final progress in _copyFile(file, destination, size)) {
+          yield BookImportUpdate(
+            stage: BookImportStage.copying,
+            progress: 0.55 + progress * 0.35,
+          );
+        }
+        copiedBook = true;
       }
-      copiedBook = true;
 
       if (metadata.coverBytes != null) {
         final extension = _safeCoverExtension(metadata.coverExtension);
@@ -130,6 +163,10 @@ class BookImportService {
         book: book,
       );
     } on BookImportException catch (error) {
+      final temporary = temporaryConvertedBook;
+      if (temporary != null) {
+        await temporary.delete().catchError((_) => temporary);
+      }
       if (copiedBook) {
         await destination.delete().catchError((_) => destination);
       }
@@ -142,7 +179,28 @@ class BookImportService {
         errorCode: error.code,
         errorMessage: error.message,
       );
+    } on TxtConversionException catch (error) {
+      final temporary = temporaryConvertedBook;
+      if (temporary != null) {
+        await temporary.delete().catchError((_) => temporary);
+      }
+      if (copiedBook) {
+        await destination.delete().catchError((_) => destination);
+      }
+      if (copiedCover) {
+        await coverDestination.delete().catchError((_) => coverDestination);
+      }
+      yield BookImportUpdate(
+        stage: BookImportStage.failed,
+        progress: 1,
+        errorCode: BookImportErrorCode.corruptedFile,
+        errorMessage: error.message,
+      );
     } catch (error) {
+      final temporary = temporaryConvertedBook;
+      if (temporary != null) {
+        await temporary.delete().catchError((_) => temporary);
+      }
       if (copiedBook) {
         await destination.delete().catchError((_) => destination);
       }
@@ -179,14 +237,14 @@ class BookImportService {
       'epub' => BookFormat.epub,
       'fb2' => BookFormat.fb2,
       'pdf' => BookFormat.pdf,
+      'txt' => BookFormat.txt,
       _ => null,
     };
   }
 
   String _fallbackTitle(String displayName, String path) {
     final name = displayName.isNotEmpty ? displayName : p.basename(path);
-    final withoutExtension = p.basenameWithoutExtension(name).trim();
-    return withoutExtension.isEmpty ? 'Книга' : withoutExtension;
+    return name.trim().isEmpty ? 'Книга' : name;
   }
 
   String _safeCoverExtension(String? extension) {
