@@ -1,9 +1,11 @@
 # Native splash generation for Mood.
-# Background is the library bg colour from the TZ 7 palette.
+# The pre-Android-12 artwork is the full-screen design captured from
+# docs/design/mood-splash.html. Android 12+ is constrained by the platform to a
+# centred icon, so it uses the smaller brand artwork instead.
 # Regenerate with: dart run flutter_native_splash:create
 flutter_native_splash:
   color: "#F0E4E1"
-  image: "assets/brand/splash-icon.png"
+  image: "assets/brand/splash-screen-portrait.png"
 
   android: true
   ios: true
@@ -12,6 +14,7 @@ flutter_native_splash:
   android_12:
     color: "#F0E4E1"
     image: "assets/brand/splash-icon-android12.png"
+    icon_background_color: "#F4E8E6"
 
-  android_gravity: center
-  ios_content_mode: center
+  android_gravity: fill
+  ios_content_mode: scaleAspectFill

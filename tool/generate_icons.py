@@ -1,238 +1,202 @@
 #!/usr/bin/env python3
-"""Deterministic brand-asset generator for Mood.
+"""Brand-asset generator for Mood.
 
-Renders the app icon family from the TZ 7 palette with PIL only:
+The canonical artwork is assets/brand/mood-icon-artwork.jpg, supplied as a
+rounded-square rendering on a black matte. This script removes that matte,
+reconstructs the corner pixels for full-bleed uses, and writes the icon family:
 
-  assets/brand/icon-1024.png            full-bleed plate, no transparency (stores)
-  assets/brand/icon-foreground.png      adaptive-icon foreground (transparent,
-                                        disc + ribbon inside the 66% safe zone)
-  assets/brand/icon-monochrome.png      white ribbon silhouette on transparency
-                                        (Android themed icons)
-  assets/brand/splash-icon.png          rounded plate + ribbon for the splash
-  assets/brand/splash-icon-android12.png  variant sized for the Android 12
-                                        circular splash mask
+  assets/brand/icon-1024.png              full-bleed store/legacy source
+  assets/brand/icon-foreground.png        adaptive-icon foreground
+  assets/brand/icon-monochrome.png        sparkle silhouette for themed icons
+  assets/brand/splash-icon.png            rounded artwork on transparency
+  assets/brand/splash-icon-android12.png  full artwork for the Android 12 mask
+  android/app/src/main/res/mipmap-*/ic_launcher_round.png
 
-Design source: the prototype favicon -- bookmark #F0CBA0 on a plate #D9A9A6
-(mood.html <link rel="icon">). Ribbon geometry keeps the favicon proportions:
-width 20/64 of the plate, top at 12/64, bottom at 52/64, notch depth 7/64.
-
-Run: python tool/generate_icons.py
+After running this script, regenerate the standard Android launcher densities
+with: dart run flutter_launcher_icons
 """
 
 from PIL import Image, ImageDraw, ImageFilter
 import os
 
-# TZ 7 palette
-PLATE = (217, 169, 166, 255)      # #D9A9A6
-RIBBON = (240, 203, 160, 255)     # #F0CBA0
-ACCENT = (143, 78, 85, 255)       # #8F4E55
-TRANSPARENT = (0, 0, 0, 0)
+import numpy as np
 
-OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "assets", "brand")
+try:
+    from scipy.ndimage import binary_dilation, distance_transform_edt
+except ImportError:  # pragma: no cover - this machine has scipy; fallback below.
+    binary_dilation = None
+    distance_transform_edt = None
 
-# Render at 4x and downscale for clean anti-aliased edges.
-SS = 4
+ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+BRAND_DIR = os.path.join(ROOT, "assets", "brand")
+RES_DIR = os.path.join(ROOT, "android", "app", "src", "main", "res")
+ARTWORK = os.path.join(BRAND_DIR, "mood-icon-artwork.jpg")
 
-
-def lerp_color(c1, c2, t):
-    return tuple(round(a + (b - a) * t) for a, b in zip(c1, c2))
-
-
-def shade(color, factor):
-    """Darken an RGBA color by a multiplier, keeping alpha."""
-    return (round(color[0] * factor), round(color[1] * factor),
-            round(color[2] * factor), color[3])
+# Pixels outside the supplied rounded artwork are black. Everything in the
+# artwork itself is a pale pink/white, so this threshold only affects the matte
+# and its anti-aliased edge.
+MATTE_THRESHOLD = 24
 
 
-def ribbon_polygon(cx, top, width, height, notch):
-    """Bookmark ribbon with a triangular notch cut at the bottom."""
-    x1 = cx - width / 2
-    x2 = cx + width / 2
-    y2 = top + height
-    return [
-        (x1, top),
-        (x2, top),
-        (x2, y2),
-        (cx, y2 - notch),
-        (x1, y2),
+def load_artwork():
+    """Return (full_bleed_rgba, rounded_rgba) reconstructed from the JPEG."""
+    source = Image.open(ARTWORK).convert("RGB")
+    rgb = np.asarray(source).copy()
+    luminance = rgb.mean(axis=2)
+    core_matte = luminance < MATTE_THRESHOLD
+
+    # Include the dark JPEG transition rim in the reconstructed region. The
+    # nearest-neighbour fill is then heavily blurred inside that region, which
+    # continues the artwork's broad colour fields without radial streaks.
+    if binary_dilation is not None:
+        fill_region = binary_dilation(core_matte, iterations=10)
+    else:  # approximate ten one-pixel dilations with PIL
+        fill_mask = Image.fromarray(np.where(core_matte, 255, 0).astype(np.uint8), "L")
+        for _ in range(10):
+            fill_mask = fill_mask.filter(ImageFilter.MaxFilter(3))
+        fill_region = np.asarray(fill_mask) > 0
+
+    if distance_transform_edt is not None:
+        _, indices = distance_transform_edt(fill_region, return_indices=True)
+        nearest = rgb[indices[0], indices[1]]
+    else:
+        # Dependency-free fallback: iterative neighbour diffusion. Slower, but
+        # only used by this offline asset generator.
+        nearest = rgb.astype(np.float32)
+        known = ~fill_region
+        for _ in range(700):
+            if known.all():
+                break
+            padded = np.pad(nearest, ((1, 1), (1, 1), (0, 0)), mode="edge")
+            known_pad = np.pad(known, ((1, 1), (1, 1)), mode="edge")
+            total = np.zeros_like(nearest)
+            count = np.zeros(known.shape, dtype=np.float32)
+            for dy, dx in ((0, 1), (2, 1), (1, 0), (1, 2)):
+                total += padded[dy:dy + known.shape[0], dx:dx + known.shape[1]]
+                count += known_pad[dy:dy + known.shape[0], dx:dx + known.shape[1]].astype(np.float32)
+            unknown = ~known
+            fillable = unknown & (count > 0)
+            nearest[fillable] = total[fillable] / count[fillable, None]
+            known[fillable] = True
+        nearest = np.clip(nearest, 0, 255).astype(np.uint8)
+
+    blurred = np.asarray(Image.fromarray(nearest, "RGB").filter(ImageFilter.GaussianBlur(24)))
+    filled = nearest.copy()
+    filled[fill_region] = blurred[fill_region]
+
+    # Keep authentic pixels everywhere outside the reconstructed matte. Derive
+    # the rounded alpha from the core matte, eroding two pixels of JPEG fringe
+    # before feathering the edge.
+    authentic = ~fill_region
+    filled[authentic] = rgb[authentic]
+
+    valid = ~core_matte
+    mask = Image.fromarray(np.where(valid, 255, 0).astype(np.uint8), "L")
+    mask = mask.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1.1))
+
+    full = Image.fromarray(filled, "RGB").convert("RGBA")
+    rounded = full.copy()
+    rounded.putalpha(mask)
+    return full, rounded
+
+
+def fitted_plate(rounded, canvas_size, fill_ratio):
+    """Centre the rounded artwork on a transparent square canvas."""
+    canvas = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
+    plate_size = round(canvas_size * fill_ratio)
+    plate = rounded.resize((plate_size, plate_size), Image.LANCZOS)
+    offset = (canvas_size - plate_size) // 2
+    canvas.alpha_composite(plate, (offset, offset))
+    return canvas
+
+
+def quadratic(p0, p1, p2, steps=16):
+    for index in range(steps + 1):
+        t = index / steps
+        mt = 1 - t
+        yield (
+            mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
+            mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1],
+        )
+
+
+def sparkle_polygon(cx, cy, radius):
+    """Four-point curved sparkle from docs/design/mood-splash.html."""
+    controls = [
+        ((0, -1), (0.1, -0.1), (1, 0)),
+        ((1, 0), (0.1, 0.1), (0, 1)),
+        ((0, 1), (-0.1, 0.1), (-1, 0)),
+        ((-1, 0), (-0.1, -0.1), (0, -1)),
     ]
-
-
-def expand_polygon(points, cx, cy, scale):
-    """Scale a polygon around a center point (for a thin edge silhouette)."""
-    return [
-        (cx + (x - cx) * scale, cy + (y - cy) * scale) for x, y in points
-    ]
-
-
-def vertical_gradient(size, box, color_top, color_bottom, radius=0):
-    """RGBA image of `size` with a rounded rect filled by a subtle vertical
-    gradient from color_top to color_bottom. `box` is (x, y, w, h)."""
-    img = Image.new("RGBA", (size, size), TRANSPARENT)
-    bx, by, bw, bh = box
-    grad = Image.new("RGBA", (int(bw), int(bh)), TRANSPARENT)
-    for y in range(int(bh)):
-        t = y / max(int(bh) - 1, 1)
-        # ease the shading toward the bottom so the top stays flat
-        row = lerp_color(color_top, color_bottom, t * t)
-        ImageDraw.Draw(grad).line([(0, y), (int(bw), y)], fill=row)
-    mask = Image.new("L", (int(bw), int(bh)), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        [0, 0, int(bw) - 1, int(bh) - 1], radius=radius, fill=255
-    )
-    img.paste(grad, (int(bx), int(by)), mask)
-    return img
-
-
-def draw_ribbon(base, cx, top, width, height, notch, edge=True):
-    """Draw the bookmark ribbon with soft accent shadow, thin accent edge
-    and a subtle vertical shading, composited onto `base`."""
-    size = base.width
-    pts = ribbon_polygon(cx, top, width, height, notch)
-
-    # soft drop shadow in the accent color
-    shadow = Image.new("RGBA", (size, size), TRANSPARENT)
-    offset = size * 0.012
-    shifted = [(x, y + offset) for x, y in pts]
-    ImageDraw.Draw(shadow).polygon(shifted, fill=shade(ACCENT, 1.0)[:3] + (90,))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(size * 0.008))
-    base.alpha_composite(shadow)
-
-    # thin accent edge: slightly enlarged silhouette behind the ribbon
-    if edge:
-        cy = top + height / 2
-        edge_pts = expand_polygon(pts, cx, cy, 1.045)
-        edge_layer = Image.new("RGBA", (size, size), TRANSPARENT)
-        ImageDraw.Draw(edge_layer).polygon(edge_pts, fill=ACCENT)
-        base.alpha_composite(edge_layer)
-
-    # ribbon body with a subtle vertical shading
-    ribbon = Image.new("RGBA", (size, size), TRANSPARENT)
-    grad = Image.new("RGBA", (size, size), TRANSPARENT)
-    for y in range(int(top), int(top + height)):
-        t = (y - top) / max(height - 1, 1)
-        row = lerp_color(RIBBON, shade(RIBBON, 0.94), t)
-        ImageDraw.Draw(grad).line([(0, y), (size, y)], fill=row)
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).polygon(pts, fill=255)
-    ribbon.paste(grad, (0, 0), mask)
-    base.alpha_composite(ribbon)
-
-
-def render_full_icon(size):
-    """Full-bleed plate filling the whole canvas (stores apply their own
-    corner masking), ribbon centred per the favicon proportions."""
-    canvas = size * SS
-    img = vertical_gradient(
-        canvas,
-        (0, 0, canvas, canvas),
-        PLATE,
-        shade(PLATE, 0.90),
-        radius=0,
-    )
-    draw_ribbon(
-        img,
-        cx=canvas / 2,
-        top=canvas * 12 / 64,
-        width=canvas * 20 / 64,
-        height=canvas * 40 / 64,
-        notch=canvas * 7 / 64,
-    )
-    return img.resize((size, size), Image.LANCZOS)
-
-
-def render_foreground(size):
-    """Adaptive-icon foreground: transparency outside, a plate-coloured disc
-    plus the ribbon inside the central safe zone (66% diameter)."""
-    canvas = size * SS
-    img = Image.new("RGBA", (canvas, canvas), TRANSPARENT)
-
-    # disc: 66% safe-zone diameter, gently shaded so it reads against the
-    # flat adaptive background layer of the same plate colour
-    d = canvas * 0.66
-    x0 = (canvas - d) / 2
-    disc = vertical_gradient(
-        canvas,
-        (x0, x0, d, d),
-        shade(PLATE, 1.0),
-        shade(PLATE, 0.88),
-        radius=d / 2,
-    )
-    img.alpha_composite(disc)
-
-    # ribbon scaled to sit comfortably inside the disc
-    scale = 0.66 / 1.15  # ribbon occupies ~57% of the canvas height
-    draw_ribbon(
-        img,
-        cx=canvas / 2,
-        top=canvas * (0.5 - (40 / 64) * scale / 2) - canvas * 0.01,
-        width=canvas * (20 / 64) * scale,
-        height=canvas * (40 / 64) * scale,
-        notch=canvas * (7 / 64) * scale,
-    )
-    return img.resize((size, size), Image.LANCZOS)
+    points = []
+    for p0, p1, p2 in controls:
+        for x, y in quadratic(p0, p1, p2):
+            points.append((cx + x * radius, cy + y * radius))
+    return points
 
 
 def render_monochrome(size):
-    """White ribbon silhouette on transparency for Android themed icons.
-    Kept inside the central safe zone like the foreground."""
-    canvas = size * SS
-    img = Image.new("RGBA", (canvas, canvas), TRANSPARENT)
-    scale = 0.66 / 1.15
-    pts = ribbon_polygon(
-        cx=canvas / 2,
-        top=canvas * (0.5 - (40 / 64) * scale / 2) - canvas * 0.01,
-        width=canvas * (20 / 64) * scale,
-        height=canvas * (40 / 64) * scale,
-        notch=canvas * (7 / 64) * scale,
+    """White sparkle silhouette inside the adaptive-icon safe zone."""
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.polygon(
+        sparkle_polygon(size / 2, size / 2, size * 0.19),
+        fill=(255, 255, 255, 255),
     )
-    ImageDraw.Draw(img).polygon(pts, fill=(255, 255, 255, 255))
-    return img.resize((size, size), Image.LANCZOS)
+    return image
 
 
-def render_splash(size, corner_ratio, fill_ratio):
-    """Rounded plate with ribbon on transparency, for splash screens.
-    `fill_ratio` is how much of the canvas the plate occupies."""
-    canvas = size * SS
-    img = Image.new("RGBA", (canvas, canvas), TRANSPARENT)
-    plate = canvas * fill_ratio
-    x0 = (canvas - plate) / 2
-    grad = vertical_gradient(
-        canvas,
-        (x0, x0, plate, plate),
-        PLATE,
-        shade(PLATE, 0.90),
-        radius=plate * corner_ratio,
-    )
-    img.alpha_composite(grad)
-    draw_ribbon(
-        img,
-        cx=canvas / 2,
-        top=x0 + plate * 12 / 64,
-        width=plate * 20 / 64,
-        height=plate * 40 / 64,
-        notch=plate * 7 / 64,
-    )
-    return img.resize((size, size), Image.LANCZOS)
+def render_round_icon(full, size):
+    """Circular legacy launcher icon."""
+    icon = full.resize((size, size), Image.LANCZOS)
+    scale = 4
+    mask = Image.new("L", (size * scale, size * scale), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.ellipse((0, 0, size * scale - 1, size * scale - 1), fill=255)
+    mask = mask.resize((size, size), Image.LANCZOS)
+    output = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    output.paste(icon, (0, 0), mask)
+    return output
+
+
+def write_round_densities(full):
+    densities = {
+        "mdpi": 48,
+        "hdpi": 72,
+        "xhdpi": 96,
+        "xxhdpi": 144,
+        "xxxhdpi": 192,
+    }
+    for density, size in densities.items():
+        directory = os.path.join(RES_DIR, f"mipmap-{density}")
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, "ic_launcher_round.png")
+        render_round_icon(full, size).save(path)
+        print(f"wrote {os.path.relpath(path, ROOT)} ({size}x{size})")
 
 
 def main():
-    os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(BRAND_DIR, exist_ok=True)
+    full, rounded = load_artwork()
 
     outputs = {
-        "icon-1024.png": render_full_icon(1024),
-        "icon-foreground.png": render_foreground(1024),
+        "icon-1024.png": full.resize((1024, 1024), Image.LANCZOS),
+        # The foreground deliberately reaches the canvas edges: the launcher
+        # applies the adaptive mask, while the central sparkle remains safely
+        # inside the inner 66% zone.
+        "icon-foreground.png": rounded.resize((1024, 1024), Image.LANCZOS),
         "icon-monochrome.png": render_monochrome(1024),
-        # splash: rounded plate (favicon radius 14/64) on transparency
-        "splash-icon.png": render_splash(1152, corner_ratio=14 / 64, fill_ratio=0.72),
-        # Android 12 masks the splash icon into a circle; keep the artwork
-        # inside the inner ~2/3 of the canvas
-        "splash-icon-android12.png": render_splash(1152, corner_ratio=14 / 64, fill_ratio=0.55),
+        "splash-icon.png": fitted_plate(rounded, 1152, 0.72),
+        # Android 12 applies its own circular mask. Full-bleed artwork keeps the
+        # central sparkle legible instead of shrinking the complete icon twice.
+        "splash-icon-android12.png": full.resize((1152, 1152), Image.LANCZOS),
     }
-    for name, img in outputs.items():
-        path = os.path.join(OUT_DIR, name)
-        img.save(path)
-        print(f"wrote {os.path.relpath(path)} ({img.width}x{img.height})")
+    for name, image in outputs.items():
+        path = os.path.join(BRAND_DIR, name)
+        image.save(path)
+        print(f"wrote {os.path.relpath(path, ROOT)} ({image.width}x{image.height})")
+
+    write_round_densities(full)
 
 
 if __name__ == "__main__":

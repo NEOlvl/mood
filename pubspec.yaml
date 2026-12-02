@@ -1,5 +1,5 @@
 name: mood
-description: Offline-first reader for EPUB, FB2 and PDF books.
+description: Offline-first reader for EPUB, FB2, PDF and TXT books.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -51,6 +51,7 @@ flutter:
   generate: true
   assets:
     - assets/books/
+    - assets/brand/splash-screen-portrait.webp
     - assets/fonts/
     - assets/reader/
     - assets/reader/foliate/
