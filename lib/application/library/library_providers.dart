@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mood/application/database/database_provider.dart';
-import 'package:mood/data/repositories/demo_book_library.dart';
 import 'package:mood/data/repositories/demo_data_seeder.dart';
 import 'package:mood/data/repositories/drift_best_quote_repository.dart';
 import 'package:mood/data/repositories/drift_bookmark_repository.dart';
@@ -36,22 +35,20 @@ final bestQuotesForBookProvider =
     });
 
 final libraryBootstrapProvider = FutureProvider<void>((ref) async {
-  // Copy the bundled demo books into the sandbox first so the seeded rows
-  // point at real files that open in the reader. If the copy is impossible
-  // (e.g. in unit tests without path_provider) seeding falls back to the
-  // inert demo:// paths rather than failing the whole bootstrap.
-  var demoFiles = <String, String>{};
+  // Development builds used to seed a demo library. Never seed it now; just
+  // remove rows/files left behind in upgraded installs. path_provider is not
+  // available in some unit tests, so file cleanup is best-effort while the
+  // database cleanup always runs.
+  Directory? demoDirectory;
   try {
     final supportDirectory = await getApplicationSupportDirectory();
-    demoFiles = await DemoBookLibrary(
-      Directory(p.join(supportDirectory.path, 'demo')),
-    ).ensureDemoFiles();
+    demoDirectory = Directory(p.join(supportDirectory.path, 'demo'));
   } catch (_) {
-    // Asset copying is best-effort; seeding must never block first run.
+    demoDirectory = null;
   }
-  return DemoDataSeeder.seedIfEmpty(
+  return DemoDataSeeder.cleanupDemoData(
     ref.watch(appDatabaseProvider),
-    demoFiles: demoFiles,
+    demoDirectory: demoDirectory,
   );
 });
 
@@ -60,14 +57,29 @@ final booksProvider = StreamProvider<List<Book>>((ref) {
   return ref.watch(libraryRepositoryProvider).watchBooks();
 });
 
-final favoriteBooksProvider = StreamProvider<List<Book>>((ref) {
-  ref.watch(libraryBootstrapProvider);
-  return ref.watch(libraryRepositoryProvider).watchFavoriteBooks();
+// Favourites and recents are projections of the single library stream rather
+// than independent Drift watches. This avoids two extra SQLite result-set
+// rebuilds for every book row write (progress persistence already writes the
+// books table often enough) while preserving the repository ordering rules.
+final favoriteBooksProvider = Provider<AsyncValue<List<Book>>>((ref) {
+  return ref.watch(booksProvider).whenData((books) {
+    final favorites = books.where((book) => book.isFavorite).toList();
+    favorites.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return favorites;
+  });
 });
 
-final recentBooksProvider = StreamProvider<List<Book>>((ref) {
+final recentBooksProvider = Provider<AsyncValue<List<Book>>>((ref) {
+  return ref.watch(booksProvider).whenData((books) {
+    final recents = books.where((book) => book.lastOpenedAt != null).toList();
+    recents.sort((a, b) => b.lastOpenedAt!.compareTo(a.lastOpenedAt!));
+    return recents.take(8).toList();
+  });
+});
+
+final trashedBooksProvider = StreamProvider<List<Book>>((ref) {
   ref.watch(libraryBootstrapProvider);
-  return ref.watch(libraryRepositoryProvider).watchRecentBooks();
+  return ref.watch(libraryRepositoryProvider).watchTrashedBooks();
 });
 
 final bookProvider = StreamProvider.family<Book?, String>((ref, bookId) {
@@ -115,8 +127,7 @@ final filteredBooksProvider = Provider<AsyncValue<List<Book>>>((ref) {
     }
     return books.where((book) {
       return book.title.toLowerCase().contains(query) ||
-          book.author.toLowerCase().contains(query) ||
-          book.format.name.toLowerCase().contains(query);
+          book.author.toLowerCase().contains(query);
     }).toList();
   });
 });

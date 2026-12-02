@@ -18,7 +18,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -32,6 +32,24 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 3) {
           await migrator.addColumn(bookmarks, bookmarks.chapterTitle);
+        }
+        if (from < 4) {
+          await migrator.addColumn(books, books.deletedAt);
+          // SQLite cannot relax a NOT NULL constraint in place. Recreate the
+          // bookmarks table so color becomes nullable while preserving all
+          // existing rows and foreign keys.
+          await migrator.alterTable(TableMigration(bookmarks));
+        }
+        if (from < 5) {
+          // Older versions stored EPUB spine items, FB2 sections or detected
+          // TXT chapters in total_locations. Those are structural counts, not
+          // pages, and produced absurd values such as «1 страница». Reflowable
+          // books start unknown again; the reader persists the real current
+          // pagination estimate after opening them. PDF values are genuine
+          // page counts and are preserved.
+          await customStatement(
+            "UPDATE books SET total_locations = 0 WHERE format IN ('epub', 'fb2', 'txt')",
+          );
         }
       },
       beforeOpen: (details) async {

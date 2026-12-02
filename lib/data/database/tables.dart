@@ -10,6 +10,7 @@ class Books extends Table {
   TextColumn get coverPath => text().nullable()();
   DateTimeColumn get addedAt => dateTime()();
   DateTimeColumn get lastOpenedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
   BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   IntColumn get rating => integer().withDefault(const Constant(0))();
   IntColumn get totalLocations => integer().withDefault(const Constant(0))();
@@ -40,7 +41,9 @@ class Bookmarks extends Table {
   TextColumn get quoteText => text().nullable()();
   TextColumn get note => text().nullable()();
   TextColumn get title => text().nullable()();
-  TextColumn get color => text()();
+
+  /// Null means the classic unified bookmark color (#A24F5E).
+  TextColumn get color => text().nullable()();
   IntColumn get page => integer().nullable()();
   TextColumn get chapterTitle => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
