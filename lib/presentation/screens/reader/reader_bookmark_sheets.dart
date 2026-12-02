@@ -2,10 +2,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
+import 'package:mood/presentation/components/bookmark_card.dart';
+import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
+import 'package:mood/presentation/theme/bookmark_color_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
-import 'package:mood/presentation/utils/color_utils.dart';
 
 class BookmarkEditorSheet extends StatefulWidget {
   const BookmarkEditorSheet({
@@ -15,11 +17,16 @@ class BookmarkEditorSheet extends StatefulWidget {
     required this.initialTitle,
     required this.initialNote,
     required this.isEditing,
-    required this.onSave,
     required this.onCancel,
+    this.onSave,
+    this.onSaveWithColor,
+    this.initialColorOrNull,
     this.onDelete,
     super.key,
-  });
+  }) : assert(
+         onSave != null || onSaveWithColor != null,
+         'A bookmark save callback is required',
+       );
 
   final ReaderThemeTokens tokens;
   final String? quoteText;
@@ -27,7 +34,16 @@ class BookmarkEditorSheet extends StatefulWidget {
   final String initialTitle;
   final String initialNote;
   final bool isEditing;
-  final void Function(String title, String note) onSave;
+
+  /// Legacy two-argument save path kept for reader implementations that do
+  /// not persist highlight colors yet.
+  final void Function(String title, String note)? onSave;
+
+  /// Full save path. The nullable color follows bookmark storage semantics:
+  /// null is the classic highlight color.
+  final void Function(String title, String note, String? colorOrNull)?
+  onSaveWithColor;
+  final String? initialColorOrNull;
   final VoidCallback onCancel;
   final VoidCallback? onDelete;
 
@@ -38,6 +54,7 @@ class BookmarkEditorSheet extends StatefulWidget {
 class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _noteController;
+  late String? _selectedColorOrNull;
   bool _deleteArmed = false;
 
   @override
@@ -45,6 +62,9 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
     super.initState();
     _titleController = TextEditingController(text: widget.initialTitle);
     _noteController = TextEditingController(text: widget.initialNote);
+    _selectedColorOrNull = MoodBookmarkPalette.canonicalStoredColor(
+      widget.initialColorOrNull,
+    );
   }
 
   @override
@@ -156,6 +176,36 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
           cursorColor: tokens.primary,
           decoration: _fieldDecoration(tokens, l10n.bookmarkNoteFieldHint),
         ),
+        if (_showsColorPicker) ...[
+          const SizedBox(height: 14),
+          Text(
+            l10n.bookmarkColorFieldLabel,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: tokens.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (final option in MoodBookmarkPalette.options)
+                _BookmarkColorSwatch(
+                  key: Key('bookmark-color-${option.id}'),
+                  option: option,
+                  label: _colorLabel(l10n, option),
+                  selected: _isSelected(option),
+                  darkTheme: _usesDarkSwatches,
+                  tokens: tokens,
+                  onTap: () {
+                    setState(() {
+                      _selectedColorOrNull =
+                          MoodBookmarkPalette.canonicalStoredColor(option.hex);
+                    });
+                  },
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 18),
         Row(
           children: [
@@ -178,10 +228,16 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
             Expanded(
               child: FilledButton(
                 key: const Key('bookmark-editor-save'),
-                onPressed: () => widget.onSave(
-                  _titleController.text.trim(),
-                  _noteController.text.trim(),
-                ),
+                onPressed: () {
+                  final title = _titleController.text.trim();
+                  final note = _noteController.text.trim();
+                  final saveWithColor = widget.onSaveWithColor;
+                  if (saveWithColor != null) {
+                    saveWithColor(title, note, _selectedColorOrNull);
+                  } else {
+                    widget.onSave!(title, note);
+                  }
+                },
                 style: FilledButton.styleFrom(
                   backgroundColor: tokens.primary,
                   foregroundColor: tokens.onPrimary,
@@ -234,6 +290,30 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
     );
   }
 
+  bool get _showsColorPicker => widget.onSaveWithColor != null;
+
+  bool get _usesDarkSwatches =>
+      widget.tokens.background == ReaderThemeTokens.dark.background;
+
+  bool _isSelected(BookmarkColorOption option) {
+    final selected = _selectedColorOrNull;
+    if (selected == null) {
+      return option.id == MoodBookmarkPalette.classic.id;
+    }
+    return option.hex == selected;
+  }
+
+  String _colorLabel(AppLocalizations l10n, BookmarkColorOption option) {
+    return switch (option.id) {
+      'amber' => l10n.bookmarkColorAmber,
+      'green' => l10n.bookmarkColorGreen,
+      'blue' => l10n.bookmarkColorBlue,
+      'teal' => l10n.bookmarkColorTeal,
+      'violet' => l10n.bookmarkColorViolet,
+      _ => l10n.bookmarkColorClassic,
+    };
+  }
+
   InputDecoration _fieldDecoration(ReaderThemeTokens tokens, String hint) {
     return InputDecoration(
       hintText: hint,
@@ -253,6 +333,60 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: tokens.primary),
+      ),
+    );
+  }
+}
+
+class _BookmarkColorSwatch extends StatelessWidget {
+  const _BookmarkColorSwatch({
+    required this.option,
+    required this.label,
+    required this.selected,
+    required this.darkTheme,
+    required this.tokens,
+    required this.onTap,
+    super.key,
+  });
+
+  final BookmarkColorOption option;
+  final String label;
+  final bool selected;
+  final bool darkTheme;
+  final ReaderThemeTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = option.displayColor(darkTheme: darkTheme);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: MoodLayoutTokens.minTapTarget,
+          height: MoodLayoutTokens.minTapTarget,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? tokens.primary : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: tokens.textPrimary.withValues(alpha: 0.14),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -285,18 +419,19 @@ class ReaderBookmarksSheet extends StatelessWidget {
         ReaderSheetTitle(title, tokens: tokens),
         const SizedBox(height: 18),
         if (bookmarks.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-            decoration: BoxDecoration(
-              border: Border.all(color: tokens.border),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              emptyText,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: tokens.textSecondary),
+          MoodDashedBorder(
+            color: tokens.border,
+            radius: 14,
+            width: 1,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+              child: Text(
+                emptyText,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: tokens.textSecondary),
+              ),
             ),
           )
         else
@@ -308,100 +443,14 @@ class ReaderBookmarksSheet extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 9),
               itemBuilder: (context, index) {
                 final bookmark = bookmarks[index];
-                final color = parseMoodColor(bookmark.color) ?? tokens.primary;
-                final bookmarkTitle = bookmark.title?.trim().isNotEmpty == true
-                    ? bookmark.title!
-                    : (bookmark.quoteText ?? '').trim().isNotEmpty
-                    ? bookmark.quoteText!
-                    : '—';
-                return Semantics(
-                  button: true,
-                  label: bookmarkTitle,
-                  child: Material(
-                    color: tokens.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      key: Key('reader-bookmark-row-${bookmark.id}'),
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => onJump(bookmark),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 58),
-                        padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: tokens.border),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 5,
-                              height: 38,
-                              margin: const EdgeInsets.only(right: 11, top: 2),
-                              decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    bookmark.title?.trim().isNotEmpty == true
-                                        ? bookmark.title!
-                                        : (bookmark.quoteText ?? '')
-                                              .trim()
-                                              .isNotEmpty
-                                        ? bookmark.quoteText!
-                                        : '—',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelLarge
-                                        ?.copyWith(
-                                          color: tokens.primary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                  if (bookmark.quoteText?.trim().isNotEmpty ==
-                                      true)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 3),
-                                      child: Text(
-                                        bookmark.quoteText!,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: 'Literata',
-                                          fontSize: 13,
-                                          height: 1.4,
-                                          color: tokens.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: IconButton(
-                                key: Key('reader-bookmark-edit-${bookmark.id}'),
-                                icon: const Icon(LucideIcons.pencil, size: 17),
-                                color: tokens.textSecondary,
-                                tooltip: AppLocalizations.of(context)
-                                    .editBookmark,
-                                onPressed: () => onEdit(bookmark),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                return BookmarkCard(
+                  key: Key('reader-bookmark-row-${bookmark.id}'),
+                  bookmark: bookmark,
+                  compactMeta: true,
+                  showRibbon: false,
+                  onTap: () => onJump(bookmark),
+                  onEdit: () => onEdit(bookmark),
+                  editKeyPrefix: 'reader-bookmark-edit',
                 );
               },
             ),

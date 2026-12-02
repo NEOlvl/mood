@@ -68,15 +68,13 @@ class PdfSelectionInfo {
 }
 
 class PdfHighlight {
-  const PdfHighlight({
-    required this.id,
-    required this.location,
-    required this.color,
-  });
+  const PdfHighlight({required this.id, required this.location, this.color});
 
   final String id;
   final PdfLocation location;
-  final String color;
+
+  /// Nullable persisted bookmark color. Null means the classic highlight.
+  final String? color;
 }
 
 class PdfEngineException implements Exception {

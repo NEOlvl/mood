@@ -86,10 +86,14 @@ final readerBookSourceProvider =
       }
       final file = File(book.filePath);
       if (!await file.exists()) {
-        throw const ReaderBookSourceFailure('missing-file');
+        throw ReaderBookSourceFailure('missing-file: ${book.filePath}');
       }
       switch (book.format) {
         case BookFormat.epub:
+        // TXT files are converted to EPUB during import; the stored file is
+        // already a ZIP/EPUB even though BookFormat.txt remains the library
+        // metadata used for display and format badges.
+        case BookFormat.txt:
           return ReaderBookSource(filePath: book.filePath);
         case BookFormat.fb2:
           final supportDirectory = await getApplicationSupportDirectory();

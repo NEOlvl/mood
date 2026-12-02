@@ -42,6 +42,160 @@ foliate-view {
 </head>
 <body>
 <foliate-view id="view"></foliate-view>
+<script>
+if (typeof Object.groupBy !== 'function') {
+    Object.groupBy = function(items, callbackfn) {
+        if (items == null || typeof callbackfn !== 'function') {
+            throw new TypeError('Object.groupBy requires an iterable and a callback');
+        }
+        var result = Object.create(null);
+        var index = 0;
+        for (var item of items) {
+            var key = callbackfn(item, index++);
+            var propertyKey = typeof key === 'symbol' ? key : String(key);
+            if (!Object.prototype.hasOwnProperty.call(result, propertyKey)) {
+                result[propertyKey] = [];
+            }
+            result[propertyKey].push(item);
+        }
+        return result;
+    };
+}
+if (typeof Map.groupBy !== 'function') {
+    Map.groupBy = function(items, callbackfn) {
+        if (items == null || typeof callbackfn !== 'function') {
+            throw new TypeError('Map.groupBy requires an iterable and a callback');
+        }
+        var result = new Map();
+        var index = 0;
+        for (var item of items) {
+            var key = callbackfn(item, index++);
+            if (!result.has(key)) {
+                result.set(key, []);
+            }
+            result.get(key).push(item);
+        }
+        return result;
+    };
+}
+if (!Array.prototype.findLastIndex) {
+    Object.defineProperty(Array.prototype, 'findLastIndex', {
+        value: function(predicate) {
+            if (this == null || typeof predicate !== 'function') {
+                throw new TypeError('Array.prototype.findLastIndex requires an array and a callback');
+            }
+            var list = Object(this);
+            var length = list.length >>> 0;
+            for (var index = length - 1; index >= 0; index--) {
+                if (predicate(list[index], index, list)) {
+                    return index;
+                }
+            }
+            return -1;
+        },
+        writable: true,
+        configurable: true
+    });
+}
+if (!Array.prototype.findLast) {
+    Object.defineProperty(Array.prototype, 'findLast', {
+        value: function(predicate) {
+            if (this == null || typeof predicate !== 'function') {
+                throw new TypeError('Array.prototype.findLast requires an array and a callback');
+            }
+            var list = Object(this);
+            var length = list.length >>> 0;
+            for (var index = length - 1; index >= 0; index--) {
+                var value = list[index];
+                if (predicate(value, index, list)) {
+                    return value;
+                }
+            }
+            return undefined;
+        },
+        writable: true,
+        configurable: true
+    });
+}
+if (!Array.prototype.at) {
+    Object.defineProperty(Array.prototype, 'at', {
+        value: function(index) {
+            var list = Object(this);
+            var length = list.length >>> 0;
+            var relativeIndex = Math.trunc(index) || 0;
+            var actualIndex = relativeIndex >= 0 ? relativeIndex : length + relativeIndex;
+            return actualIndex >= 0 && actualIndex < length ? list[actualIndex] : undefined;
+        },
+        writable: true,
+        configurable: true
+    });
+}
+if (!String.prototype.replaceAll) {
+    Object.defineProperty(String.prototype, 'replaceAll', {
+        value: function(searchValue, replaceValue) {
+            var string = String(this);
+            if (searchValue instanceof RegExp) {
+                if (!searchValue.global) {
+                    throw new TypeError('replaceAll requires a global RegExp');
+                }
+                return string.replace(searchValue, replaceValue);
+            }
+            var search = String(searchValue);
+            if (typeof replaceValue === 'function') {
+                var result = '';
+                var position = 0;
+                var index = string.indexOf(search);
+                while (index !== -1) {
+                    result += string.slice(position, index) + replaceValue(search, index, string);
+                    position = index + search.length;
+                    index = search.length === 0 ? -1 : string.indexOf(search, position);
+                }
+                return result + string.slice(position);
+            }
+            return string.split(search).join(String(replaceValue));
+        },
+        writable: true,
+        configurable: true
+    });
+}
+if (typeof Promise.withResolvers !== 'function') {
+    Promise.withResolvers = function() {
+        var resolve;
+        var reject;
+        var promise = new Promise(function(promiseResolve, promiseReject) {
+            resolve = promiseResolve;
+            reject = promiseReject;
+        });
+        return { promise: promise, resolve: resolve, reject: reject };
+    };
+}
+if (typeof Array.fromAsync !== 'function') {
+    Array.fromAsync = function(items, mapfn, thisArg) {
+        if (items == null) {
+            throw new TypeError('Array.fromAsync requires an iterable or array-like value');
+        }
+        var mapping = typeof mapfn === 'function';
+        return (async function() {
+            var result = [];
+            var index = 0;
+            if (items[Symbol.asyncIterator] || items[Symbol.iterator]) {
+                for await (var item of items) {
+                    var awaitedItem = await item;
+                    result.push(mapping ? await mapfn.call(thisArg, awaitedItem, index) : awaitedItem);
+                    index++;
+                }
+            } else {
+                var length = Math.max(0, Math.min(Math.floor(Number(items.length) || 0), Number.MAX_SAFE_INTEGER));
+                for (; index < length; index++) {
+                    var value = await items[index];
+                    result.push(mapping ? await mapfn.call(thisArg, value, index) : value);
+                }
+            }
+            return result;
+        })();
+    };
+}
+</script>
 <script type="module" src="/reader_bridge.js"></script>
 </body>
 </html>

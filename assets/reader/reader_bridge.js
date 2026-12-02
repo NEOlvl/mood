@@ -11,7 +11,7 @@ const post = (name, payload) => {
 const FONT_FAMILIES = {
     literata: `'Literata', Georgia, serif`,
     inter: `'Inter', system-ui, sans-serif`,
-    system: `system-ui, sans-serif`,
+    system: `Georgia, 'Times New Roman', serif`,
 }
 
 // sections render inside separate blob: iframe documents, which do not
@@ -47,6 +47,7 @@ let styleConfig = {
     fontSize: 18,
     fontFamily: 'literata',
     lineHeight: 1.7,
+    themeKind: 'light',
     background: '#F7ECE8',
     text: '#2E2023',
 }
@@ -54,6 +55,10 @@ let styleConfig = {
 const buildCSS = cfg => `
     ${FONT_FACE_CSS}
     @namespace epub "http://www.idpf.org/2007/ops";
+    ::selection {
+        background: ${cfg.themeKind === 'dark' ? 'rgba(201,119,132,.34)' : 'rgba(162,79,94,.28)'} !important;
+        color: inherit !important;
+    }
     html {
         font-size: ${cfg.fontSize}px !important;
         background: ${cfg.background} !important;
@@ -92,7 +97,11 @@ const applyStyle = () => {
     document.documentElement.style.setProperty('--mood-bg', styleConfig.background)
     const renderer = view.renderer
     if (renderer) {
-        renderer.setAttribute('margin', '24px')
+        // The transparent top/progress chrome is overlayed rather than
+        // flowing around the text as in the static prototype. This margin
+        // covers those translucent regions; Flutter additionally clips the
+        // WebView above the opaque action bar (see reader_screen.dart).
+        renderer.setAttribute('margin', '64px')
         if (renderer.setStyles) renderer.setStyles(buildCSS(styleConfig))
         if (renderer.render) renderer.render()
     }
@@ -131,6 +140,24 @@ const setupTapZones = doc => {
 
 const selectionText = sel => (sel?.toString() ?? '').trim()
 
+// Range rects are measured inside the section iframe. The paginator scrolls
+// the iframe element itself, so adding the frame's host rect converts them
+// into the same host viewport coordinate space used by the Flutter overlay.
+const hostSelectionRect = (doc, range) => {
+    const rect = range.getBoundingClientRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null
+    const frame = doc.defaultView?.frameElement
+    const frameRect = frame?.getBoundingClientRect()
+    const dx = frameRect?.left ?? 0
+    const dy = frameRect?.top ?? 0
+    return {
+        left: dx + rect.left,
+        top: dy + rect.top,
+        right: dx + rect.right,
+        bottom: dy + rect.bottom,
+    }
+}
+
 const setupSelection = (doc, index) => {
     let timer = null
     doc.addEventListener('selectionchange', () => {
@@ -148,10 +175,15 @@ const setupSelection = (doc, index) => {
             selectionActive = true
             try {
                 const range = sel.getRangeAt(0)
+                const progress = view.getProgressOf(index, range)
+                const tocItem = progress?.tocItem
                 post('selection', {
                     cfi: view.getCFI(index, range) ?? '',
                     text,
                     chapterIndex: index,
+                    chapterTitle: (tocItem?.label ?? '').trim(),
+                    tocItemId: typeof tocItem?.id === 'number' ? tocItem.id : null,
+                    rect: hostSelectionRect(doc, range),
                 })
             } catch (error) {
                 post('selectionCleared')
@@ -191,7 +223,12 @@ const estimatePages = index => {
         total += count
     }
     const page = before + Math.min(pageInSection, counts[index] ?? 1)
-    return { page, totalPages: total }
+    return {
+        page,
+        totalPages: total,
+        chapterPage: pageInSection,
+        chapterTotalPages: contentPages,
+    }
 }
 
 view.addEventListener('relocate', e => {
@@ -204,16 +241,27 @@ view.addEventListener('relocate', e => {
         chapterIndex: index,
         chapterCount: d.section?.total ?? 0,
         chapterTitle: d.tocItem?.label ?? '',
+        tocItemId: typeof d.tocItem?.id === 'number' ? d.tocItem.id : null,
         page: estimate?.page ?? (d.location?.current ?? 0) + 1,
         totalPages: estimate?.totalPages ?? d.location?.total ?? 0,
+        chapterPage: estimate?.chapterPage,
+        chapterTotalPages: estimate?.chapterTotalPages,
     })
+    // A goTo() into another section can leave the freshly attached SVG without
+    // bookmark annotations. Repaint after the navigation task has settled;
+    // entries for other sections simply no-op inside foliate.
+    scheduleHighlightRedraw()
 })
 
 const flattenToc = items => {
     const out = []
     const walk = (list, depth) => {
         for (const item of list ?? []) {
-            out.push({ label: (item.label ?? '').trim(), href: item.href ?? '', depth })
+            // TOCProgress assigns pre-order ids in-place while foliate opens
+            // the book. The out.length fallback is the same pre-order sequence
+            // for engines/books where that mutation is absent.
+            const id = typeof item.id === 'number' ? item.id : out.length
+            out.push({ id, label: (item.label ?? '').trim(), href: item.href ?? '', depth })
             if (item.subitems) walk(item.subitems, depth + 1)
         }
     }
@@ -221,31 +269,82 @@ const flattenToc = items => {
     return out
 }
 
-const highlightColors = new Map()
+// cfi -> { id, color }. `color` is the nullable persisted bookmark value;
+// null/undefined means the classic rose highlight.
 let highlightValues = new Map()
 
-const SEARCH_ANNOTATION_PREFIX = 'foliate-search:'
+const CLASSIC_BOOKMARK_COLOR = '#A24F5E'
+const DARK_BOOKMARK_COLORS = new Map([
+    ['#A24F5E', '#C97784'],
+    ['#C98F4E', '#DCA76C'],
+    ['#6E8B67', '#8FA987'],
+    ['#5B7A99', '#7F9CB8'],
+    ['#8A6E99', '#AA8DB8'],
+])
+
+const normalizeHexColor = value => {
+    if (typeof value !== 'string') return null
+    const hex = value.trim().replace(/^#/, '')
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) return null
+    return '#' + hex.toUpperCase()
+}
+
+// The color stored on the bookmark is canonical for the light theme. Dark
+// reader mode uses the slightly lighter paired swatch, then the same highlight
+// alpha for every palette color. Unknown legacy values still render rather
+// than disappearing; absent/null values fall back to classic.
+const bookmarkHighlightColor = color => {
+    const canonical = normalizeHexColor(color) ?? CLASSIC_BOOKMARK_COLOR
+    const dark = styleConfig.themeKind === 'dark'
+    const effective = dark ? (DARK_BOOKMARK_COLORS.get(canonical) ?? canonical) : canonical
+    const hex = effective.slice(1)
+    const r = parseInt(hex.slice(0, 2), 16)
+    const g = parseInt(hex.slice(2, 4), 16)
+    const b = parseInt(hex.slice(4, 6), 16)
+    return `rgba(${r},${g},${b},${dark ? '.35' : '.3'})`
+}
+
+const searchHighlightColors = () => styleConfig.themeKind === 'dark'
+    ? { fill: 'rgba(240,203,160,.20)', line: 'rgba(226,160,172,.9)' }
+    : { fill: 'rgba(213,154,74,.24)', line: 'rgba(162,79,94,.72)' }
+
+// Search marks are intentionally unlike bookmark highlights: a light warm
+// fill plus a thin underline instead of the heavier wine bookmark wash.
+const drawSearchHighlight = rects => {
+    const svg = 'http://www.w3.org/2000/svg'
+    const group = document.createElementNS(svg, 'g')
+    const colors = searchHighlightColors()
+    const fill = Overlayer.highlight(rects, { color: colors.fill })
+    fill.style.opacity = '1'
+    const line = Overlayer.underline(rects, { color: colors.line, width: 1.6 })
+    group.append(fill, line)
+    return group
+}
+
+// foliate's stock highlight multiplies the fill by an additional opacity
+// variable, so draw through it and then neutralize that extra opacity to make
+// the requested rgba() value the final visible color. The draw closure captures
+// the annotation color; overlayer.redraw() therefore preserves it after
+// pagination/layout changes.
+const drawBookmarkHighlight = (rects, options = {}, color) => {
+    const element = Overlayer.highlight(rects, {
+        ...options,
+        color: bookmarkHighlightColor(color),
+    })
+    element.style.opacity = '1'
+    return element
+}
 
 view.addEventListener('draw-annotation', e => {
     const { draw, annotation } = e.detail
-    const value = annotation.value ?? ''
-    if (value.startsWith(SEARCH_ANNOTATION_PREFIX)) {
-        draw(Overlayer.highlight, { color: '#8F4E55' })
-        return
-    }
-    if (value.startsWith('foliate-search:')) {
-        draw(Overlayer.outline, { color: '#8F4E55' })
-        return
-    }
-    const color = highlightColors.get(annotation.value) ?? '#F0CBA0'
-    draw(Overlayer.highlight, { color })
+    draw((rects, options) => drawBookmarkHighlight(rects, options, annotation?.color))
 })
 
 let lastHighlightTapAt = 0
 
 view.addEventListener('show-annotation', e => {
     const value = e.detail.value ?? ''
-    const id = highlightValues.get(value)
+    const id = highlightValues.get(value)?.id
     if (id) {
         lastHighlightTapAt = Date.now()
         post('highlightTap', { id })
@@ -262,7 +361,33 @@ const clearSelectionInFrames = () => {
 }
 
 let searchToken = null
-let lastSearchAnnotation = null
+
+const redrawHighlights = async () => {
+    for (const [cfi, item] of highlightValues.entries()) {
+        try {
+            await view.addAnnotation({ value: cfi, color: item.color })
+        } catch (error) {}
+    }
+}
+
+let highlightRedrawTimer = null
+
+// create-overlay is emitted while foliate is still in the middle of attaching
+// that overlay to the renderer. Deferring one task guarantees the attachment
+// is visible to addAnnotation, and coalesces the relocation/create-overlay
+// pair produced by a chapter jump into one repaint pass.
+const scheduleHighlightRedraw = () => {
+    if (highlightRedrawTimer !== null) return
+    highlightRedrawTimer = setTimeout(() => {
+        highlightRedrawTimer = null
+        redrawHighlights()
+    }, 0)
+}
+
+// foliate creates a fresh SVG overlayer whenever a section is re-rendered.
+// Reapply the current bookmark annotations to that overlay; annotations for
+// sections that are not currently rendered simply no-op inside foliate.
+view.addEventListener('create-overlay', scheduleHighlightRedraw)
 
 window.moodReader = {
     async open(options) {
@@ -279,6 +404,10 @@ window.moodReader = {
             applyStyle()
             const cfi = options?.cfi
             await view.init({ lastLocation: cfi || null, showTextStart: !cfi })
+            // Highlights can be pushed by Flutter before the book has finished
+            // opening; the map is already current, so paint it now regardless
+            // of that race.
+            await redrawHighlights()
             const metadata = view.book?.metadata ?? {}
             const formatName = x => {
                 if (!x) return ''
@@ -318,32 +447,30 @@ window.moodReader = {
     goToHref(href) { return view.goTo(href) },
     goToFraction(fraction) { return view.goToFraction(fraction) },
     setStyle(config) {
+        const previousThemeKind = styleConfig.themeKind
         styleConfig = { ...styleConfig, ...(config ?? {}) }
         applyStyle()
+        if (previousThemeKind !== styleConfig.themeKind) redrawHighlights()
     },
     async setHighlights(list) {
         const next = new Map()
         for (const item of list ?? []) {
             if (!item?.cfi || !item?.id) continue
-            next.set(item.cfi, item.id)
-            if (item.color) highlightColors.set(item.cfi, item.color)
+            next.set(item.cfi, { id: item.id, color: item.color ?? null })
         }
         for (const cfi of highlightValues.keys()) {
             if (!next.has(cfi)) {
-                highlightValues.delete(cfi)
-                highlightColors.delete(cfi)
                 try { await view.deleteAnnotation({ value: cfi }) } catch (error) {}
             }
         }
         highlightValues = next
-        for (const cfi of next.keys()) {
-            try { await view.addAnnotation({ value: cfi }) } catch (error) {}
-        }
+        // addAnnotation removes an existing value before drawing it, so this
+        // is also the update path when only the color changed.
+        await redrawHighlights()
     },
     async removeHighlight(cfi) {
         if (!cfi) return
         highlightValues.delete(cfi)
-        highlightColors.delete(cfi)
         try { await view.deleteAnnotation({ value: cfi }) } catch (error) {}
     },
     clearSelection() {
@@ -357,7 +484,10 @@ window.moodReader = {
         try {
             let count = 0
             let capped = false
-            for await (const result of view.search({ query })) {
+            for await (const result of view.search({
+                query,
+                draw: drawSearchHighlight,
+            })) {
                 if (token.cancelled) break
                 if (!result.subitems) continue
                 const items = []
@@ -395,22 +525,15 @@ window.moodReader = {
         try { view.clearSearch() } catch (error) {}
     },
     async goToSearchResult(cfi) {
+        // foliate already annotates every search hit and re-applies those
+        // annotations when a section is rendered; jumping only navigates.
         await view.goTo(cfi)
-        try {
-            await view.deleteAnnotation({ value: SEARCH_ANNOTATION_PREFIX + cfi })
-        } catch (error) {}
-        try {
-            await view.addAnnotation({ value: SEARCH_ANNOTATION_PREFIX + cfi })
-            lastSearchAnnotation = SEARCH_ANNOTATION_PREFIX + cfi
-        } catch (error) {}
     },
     async clearSearchHighlight() {
-        try {
-            if (lastSearchAnnotation) {
-                await view.deleteAnnotation({ value: lastSearchAnnotation })
-                lastSearchAnnotation = null
-            }
-        } catch (error) {}
+        // Search annotations live in foliate's search registry, not in the
+        // bookmark annotation map. Deleting only the last jumped CFI leaves
+        // every other hit painted, so close the whole search overlay set.
+        try { view.clearSearch() } catch (error) {}
     },
 }
 

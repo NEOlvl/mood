@@ -4,6 +4,16 @@ import 'package:mood/domain/entities/reader_settings.dart';
 export 'package:mood/domain/entities/reader_settings.dart' show ReaderThemeKind;
 
 class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
+  /// Fixed prototype colors for the floating selection action.
+  static const selectionPill = Color(0xFFA24F5E);
+  static const selectionPillIcon = Color(0xFFF0CBA0);
+  static const selectionPillText = Color(0xFFFFFFFF);
+  static const selectionPillShadow = Color(0x472E2023);
+
+  /// rgba(46,32,35,.08), the intentionally light sheet scrim shared by all
+  /// reader themes in the prototype.
+  static const sheetScrim = Color(0x142E2023);
+
   const ReaderThemeTokens({
     required this.background,
     required this.surface,
@@ -13,6 +23,8 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     required this.textSecondary,
     required this.focus,
     required this.onPrimary,
+    required this.accent,
+    required this.onAccent,
   });
 
   static const light = ReaderThemeTokens(
@@ -24,6 +36,8 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     textSecondary: Color(0xFF7A6465),
     focus: Color(0xFFA24F5E),
     onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFFA24F5E),
+    onAccent: Color(0xFFFFFFFF),
   );
 
   static const sepia = ReaderThemeTokens(
@@ -35,17 +49,21 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     textSecondary: Color(0xFF705B4E),
     focus: Color(0xFFA24F5E),
     onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFFA24F5E),
+    onAccent: Color(0xFFFFFFFF),
   );
 
   static const dark = ReaderThemeTokens(
     background: Color(0xFF241A1D),
     surface: Color(0xFF31242A),
     border: Color(0xFF4A3A40),
-    primary: Color(0xFFE2A0AC),
+    primary: Color(0xFFA24F5E),
     textPrimary: Color(0xFFEBDDD9),
     textSecondary: Color(0xFFB5A2A2),
     focus: Color(0xFFE2A0AC),
-    onPrimary: Color(0xFF241A1D),
+    onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFFE2A0AC),
+    onAccent: Color(0xFF241A1D),
   );
 
   static ReaderThemeTokens forKind(ReaderThemeKind kind) {
@@ -65,6 +83,12 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
   final Color focus;
   final Color onPrimary;
 
+  /// Accent used in dark themes for progress fills, slider thumbs, TOC
+  /// numbers and bookmark highlights (`#E2A0AC`); equal to [primary] in
+  /// light themes.
+  final Color accent;
+  final Color onAccent;
+
   @override
   ReaderThemeTokens copyWith({
     Color? background,
@@ -75,6 +99,8 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     Color? textSecondary,
     Color? focus,
     Color? onPrimary,
+    Color? accent,
+    Color? onAccent,
   }) {
     return ReaderThemeTokens(
       background: background ?? this.background,
@@ -85,6 +111,8 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
       textSecondary: textSecondary ?? this.textSecondary,
       focus: focus ?? this.focus,
       onPrimary: onPrimary ?? this.onPrimary,
+      accent: accent ?? this.accent,
+      onAccent: onAccent ?? this.onAccent,
     );
   }
 
@@ -102,6 +130,8 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       focus: Color.lerp(focus, other.focus, t)!,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
     );
   }
 }

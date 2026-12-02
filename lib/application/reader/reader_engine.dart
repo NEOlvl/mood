@@ -17,6 +17,9 @@ class ReaderRelocateEvent {
     required this.chapterTitle,
     required this.page,
     required this.totalPages,
+    this.tocItemId,
+    this.chapterPage,
+    this.chapterTotalPages,
   });
 
   final String cfi;
@@ -24,8 +27,19 @@ class ReaderRelocateEvent {
   final int chapterIndex;
   final int chapterCount;
   final String chapterTitle;
+
+  /// Stable pre-order identifier of the single TOC item resolved by foliate
+  /// for this location. This is intentionally separate from [chapterIndex],
+  /// which is the spine section index and cannot be used as a TOC row index.
+  final int? tocItemId;
   final int page;
   final int totalPages;
+
+  /// Best-effort 1-based page coordinates inside the current chapter.
+  /// EPUB pagination is synthesized by the renderer, so these can be absent
+  /// when the engine cannot estimate them.
+  final int? chapterPage;
+  final int? chapterTotalPages;
 }
 
 class ReaderTocItem {
@@ -33,11 +47,16 @@ class ReaderTocItem {
     required this.label,
     required this.href,
     required this.depth,
+    this.id,
   });
 
   final String label;
   final String href;
   final int depth;
+
+  /// Pre-order identifier assigned by foliate while preparing TOC progress.
+  /// Ids are stable for one opened book and match the flattened row order.
+  final int? id;
 }
 
 class ReaderReadyEvent {
@@ -54,28 +73,58 @@ class ReaderReadyEvent {
   final List<ReaderTocItem> toc;
 }
 
+class ReaderSelectionRect {
+  const ReaderSelectionRect({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  double get width => right - left;
+  double get height => bottom - top;
+}
+
 class ReaderSelection {
   const ReaderSelection({
     required this.cfi,
     required this.text,
     required this.chapterIndex,
+    this.chapterTitle,
+    this.tocItemId,
+    this.rect,
   });
 
   final String cfi;
   final String text;
   final int chapterIndex;
+
+  /// Chapter label resolved from the selection range itself. The currently
+  /// visible page can belong to a parent or neighbouring TOC entry, so the
+  /// bookmark editor must prefer this range-accurate label when present.
+  final String? chapterTitle;
+
+  /// Pre-order identifier of the TOC item resolved for the selection range.
+  final int? tocItemId;
+
+  /// Host-coordinate bounding box of the selected range inside the reader
+  /// WebView, when the bridge was able to measure it.
+  final ReaderSelectionRect? rect;
 }
 
 class ReaderHighlight {
-  const ReaderHighlight({
-    required this.id,
-    required this.cfi,
-    required this.color,
-  });
+  const ReaderHighlight({required this.id, required this.cfi, this.color});
 
   final String id;
   final String cfi;
-  final String color;
+
+  /// Nullable persisted bookmark color. Null means the classic highlight.
+  final String? color;
 }
 
 class ReaderSearchItem {
