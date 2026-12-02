@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:charset/charset.dart' as charset;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mood/data/import/book_import_worker.dart';
 import 'package:mood/domain/entities/book.dart';
@@ -22,23 +23,30 @@ void main() {
     }
   });
 
-  test('EPUB parser reads metadata, cover and spine count', () async {
-    final file = await writeFixture(tempDirectory, 'book.epub', _minimalEpub());
+  test(
+    'EPUB parser reads metadata and cover but leaves page count unknown',
+    () async {
+      final file = await writeFixture(
+        tempDirectory,
+        'book.epub',
+        _minimalEpub(),
+      );
 
-    final metadata = await inspectBookFile(
-      BookInspectionRequest(
-        path: file.path,
-        format: BookFormat.epub,
-        fallbackTitle: 'book',
-      ),
-    );
+      final metadata = await inspectBookFile(
+        BookInspectionRequest(
+          path: file.path,
+          format: BookFormat.epub,
+          fallbackTitle: 'book',
+        ),
+      );
 
-    expect(metadata.title, 'Тестовая книга');
-    expect(metadata.author, 'Мария Лебедева');
-    expect(metadata.totalLocations, 2);
-    expect(metadata.coverExtension, 'png');
-    expect(metadata.coverBytes, isNotEmpty);
-  });
+      expect(metadata.title, 'Тестовая книга');
+      expect(metadata.author, 'Мария Лебедева');
+      expect(metadata.totalLocations, 0);
+      expect(metadata.coverExtension, 'png');
+      expect(metadata.coverBytes, isNotEmpty);
+    },
+  );
 
   test('FB2 parser reads metadata and coverpage', () async {
     const coverBase64 =
@@ -68,7 +76,7 @@ void main() {
 
     expect(metadata.title, 'Тихая механика');
     expect(metadata.author, 'Мария И. Лебедева');
-    expect(metadata.totalLocations, 2);
+    expect(metadata.totalLocations, 0);
     expect(metadata.coverBytes, isNotEmpty);
   });
 
@@ -95,6 +103,100 @@ trailer << /Info << /Title (PDF Notes) /Author (A. Writer) >> >>
     expect(metadata.title, 'PDF Notes');
     expect(metadata.author, 'A. Writer');
     expect(metadata.totalLocations, 1);
+  });
+
+  test(
+    'PDF parser rejects office junk metadata and uses humanized file name',
+    () async {
+      final file = await writeFixture(
+        tempDirectory,
+        'quiet_novel.pdf',
+        latin1.encode('''%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Count 1 >> endobj
+trailer << /Info << /Title (Microsoft Word - cv_final.docx) /Author (A. Writer) >> >>
+%%EOF'''),
+      );
+
+      final metadata = await inspectBookFile(
+        BookInspectionRequest(
+          path: file.path,
+          format: BookFormat.pdf,
+          fallbackTitle: 'quiet_novel.pdf',
+        ),
+      );
+
+      expect(metadata.title, 'Quiet novel');
+      expect(metadata.author, 'A. Writer');
+    },
+  );
+
+  test('PDF parser rejects an author copied into the title field', () async {
+    final file = await writeFixture(
+      tempDirectory,
+      'Преступление и наказание(1).pdf',
+      latin1.encode('''%PDF-1.4
+trailer << /Info << /Title (A. Writer) /Author (A. Writer) >>
+/Count 1 >>
+%%EOF'''),
+    );
+
+    final metadata = await inspectBookFile(
+      BookInspectionRequest(
+        path: file.path,
+        format: BookFormat.pdf,
+        fallbackTitle: 'Преступление и наказание(1).pdf',
+      ),
+    );
+
+    expect(metadata.title, 'Преступление и наказание');
+    expect(metadata.author, 'A. Writer');
+  });
+
+  test('PDF parser decodes hexadecimal UTF-16BE titles', () async {
+    final file = await writeFixture(
+      tempDirectory,
+      'book.pdf',
+      latin1.encode('''%PDF-1.4
+trailer << /Info << /Title <FEFF0422043804450430044F0020043C043504450430043D0438043A0430> /Author <FEFF041B0435043200200413043004400438043D> >>
+/Count 1 >>
+%%EOF'''),
+    );
+
+    final metadata = await inspectBookFile(
+      BookInspectionRequest(
+        path: file.path,
+        format: BookFormat.pdf,
+        fallbackTitle: 'book.pdf',
+      ),
+    );
+
+    expect(metadata.title, 'Тихая механика');
+    expect(metadata.author, 'Лев Гарин');
+  });
+
+  test('PDF parser decodes Windows-1251 Cyrillic metadata', () async {
+    final title = charset.windows1251.encode('Преступление и наказание');
+    final author = charset.windows1251.encode('Фёдор Достоевский');
+    final bytes = <int>[
+      ...latin1.encode('%PDF-1.4\ntrailer << /Info << /Title ('),
+      ...title,
+      ...latin1.encode(') /Author ('),
+      ...author,
+      ...latin1.encode(') >>\n/Count 1 >>\n%%EOF'),
+    ];
+    final file = await writeFixture(tempDirectory, 'book.pdf', bytes);
+
+    final metadata = await inspectBookFile(
+      BookInspectionRequest(
+        path: file.path,
+        format: BookFormat.pdf,
+        fallbackTitle: 'book.pdf',
+      ),
+    );
+
+    expect(metadata.title, 'Преступление и наказание');
+    expect(metadata.author, 'Фёдор Достоевский');
   });
 
   test('encrypted PDF is reported as DRM protected', () async {

@@ -8,6 +8,7 @@ import base64
 import os
 import random
 import zipfile
+from datetime import datetime, timezone
 
 WORDS = (
     'степь дорога ветер дом окно свет утро вечер город река сад небо страница '
@@ -313,40 +314,98 @@ def main():
     print('written demo_night_sky.fb2', os.path.getsize(os.path.join(DEMO, 'demo_night_sky.fb2')))
 
     # --- 14. Demo PDF ------------------------------------------------------------
-    write_minimal_pdf(os.path.join(DEMO, 'demo_water_lines.pdf'),
-                      'Линии воды — Павел Реутов')
+    write_water_lines_pdf(os.path.join(DEMO, 'demo_water_lines.pdf'))
 
 
-def write_minimal_pdf(path, text):
-    """Writes a minimal but valid single-page PDF with correct xref offsets."""
-    # PDF text strings are latin-1/WinAnsi; Cyrillic text is drawn as ASCII-safe translit-free dots.
-    safe_text = ''.join(ch if ord(ch) < 128 else '?' for ch in text)
-    objects = []
+def write_water_lines_pdf(path):
+    """Writes the two-page Cyrillic demo PDF with an embedded Lora subset.
 
-    objects.append('<< /Type /Catalog /Pages 2 0 R >>')
-    objects.append('<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
-    objects.append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
-                   '/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>')
-    objects.append('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
-    stream = f'BT /F1 24 Tf 72 770 Td ({safe_text}) Tj ET'
-    objects.append(f'<< /Length {len(stream)} >>\nstream\n{stream}\nendstream')
+    fpdf2 is already available in the development Python environment. It handles
+    the font subsetting, ToUnicode map, compressed streams, and byte-accurate xref
+    table required for both searchable text extraction and pdfium rendering.
+    """
+    try:
+        from fpdf import FPDF
+    except ImportError as exc:
+        raise RuntimeError(
+            'fpdf2 is required to generate the searchable Cyrillic demo PDF'
+        ) from exc
 
-    out = bytearray(b'%PDF-1.4\n')
-    offsets = []
-    for i, body in enumerate(objects, start=1):
-        offsets.append(len(out))
-        out += f'{i} 0 obj\n{body}\nendobj\n'.encode('latin-1')
-    xref_pos = len(out)
-    count = len(objects) + 1
-    out += f'xref\n0 {count}\n'.encode('latin-1')
-    out += b'0000000000 65535 f \n'
-    for off in offsets:
-        out += f'{off:010d} 00000 n \n'.encode('latin-1')
-    out += (f'trailer\n<< /Size {count} /Root 1 0 R >>\n'
-            f'startxref\n{xref_pos}\n%%EOF\n').encode('latin-1')
-    with open(path, 'wb') as fh:
-        fh.write(bytes(out))
-    print('written', os.path.basename(path), len(out), 'bytes')
+    font_path = os.path.join(ROOT, 'assets', 'fonts', 'Lora-Variable.ttf')
+    if not os.path.exists(font_path):
+        raise FileNotFoundError(font_path)
+
+    title = 'Линии воды'
+    author = 'Павел Реутов'
+    pages = [
+        [
+            'Над чёрной рекою туман не спешит.\n'
+            'Рассвет серебрит на воде\n'
+            'тончайшие линии — знаки пути,\n'
+            'заметные только в тишине.',
+
+            'И кажется: если подольше смотреть,\n'
+            'волна отступит от глаз,\n'
+            'останется свет, и в нём — наизусть\n'
+            'вся наша короткая жизнь.',
+
+            'Плывут между ив желтоватые листья,\n'
+            'и каждый лист — как слово,\n'
+            'что река доносит без шума\n'
+            'до самого города снова.',
+        ],
+        [
+            'У берега лодка качается плавно,\n'
+            'и вёсла не тревожат покой.\n'
+            'Вода повторяет движенье облаков,\n'
+            'храня их движенье под собой.',
+
+            'А вечером город зажжёт фонари,\n'
+            'и река раздвоит их жёлтый огонь.\n'
+            'Меж линий воды, как меж строчек судьбы,\n'
+            'мы видим дорогу вперёд.',
+
+            'Тогда на последнем холодном разводе\n'
+            'мы больше не спросим, зачем\n'
+            'идут за течением линии воды\n'
+            'и свет уносится за ним.',
+        ],
+    ]
+
+    pdf = FPDF(format='A4', unit='mm')
+    pdf.set_margins(28, 24, 28)
+    pdf.set_auto_page_break(False)
+    pdf.set_creation_date(datetime(2024, 1, 1, tzinfo=timezone.utc))
+    pdf.set_creator('Mood corpus generator')
+    pdf.set_title(title)
+    pdf.set_author(author)
+    pdf.set_lang('ru')
+    pdf.add_font('Lora', '', font_path)
+
+    for page_index, stanzas in enumerate(pages):
+        pdf.add_page()
+        if page_index == 0:
+            pdf.set_y(36)
+            pdf.set_font('Lora', '', 25)
+            pdf.multi_cell(0, 12, title, align='C')
+            pdf.ln(3)
+            pdf.set_font('Lora', '', 13)
+            pdf.multi_cell(0, 8, author, align='C')
+            pdf.ln(13)
+        else:
+            pdf.set_y(36)
+
+        pdf.set_font('Lora', '', 15)
+        for stanza in stanzas:
+            pdf.multi_cell(0, 8.5, stanza, align='L')
+            pdf.ln(7)
+
+        pdf.set_y(-19)
+        pdf.set_font('Lora', '', 10)
+        pdf.cell(0, 6, str(page_index + 1), align='C')
+
+    pdf.output(path)
+    print('written', os.path.basename(path), os.path.getsize(path), 'bytes')
 
 
 if __name__ == '__main__':

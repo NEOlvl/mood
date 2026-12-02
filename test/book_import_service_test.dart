@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:charset/charset.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mood/data/database/app_database.dart';
 import 'package:mood/data/import/book_import_service.dart';
 import 'package:mood/data/repositories/drift_library_repository.dart';
+import 'package:mood/domain/entities/book.dart';
 import 'package:mood/domain/entities/book_import.dart';
 import 'package:path/path.dart' as p;
 
@@ -88,14 +90,58 @@ void main() {
     );
   });
 
+  test('imports windows-1251 TXT as a converted EPUB', () async {
+    final file = await writeFixture(
+      sourceDirectory,
+      'ТИХАЯ_МЕХАНИКА-copy.txt',
+      windows1251.encode('Первый абзац русского текста.\n\nВторой абзац.'),
+    );
+
+    final updates = await service
+        .importFile(
+          BookFileSource(path: file.path, displayName: p.basename(file.path)),
+        )
+        .toList();
+    final last = updates.last;
+
+    expect(last.stage, BookImportStage.done);
+    expect(last.book?.format, BookFormat.txt);
+    expect(last.book?.title, 'Тихая Механика');
+    expect(last.book?.author, isEmpty);
+    expect(last.book?.totalLocations, 0);
+    expect(last.book?.filePath, endsWith('.epub'));
+    final stored = File(last.book!.filePath);
+    expect(stored.existsSync(), isTrue);
+    final header = stored.readAsBytesSync().take(2).toList();
+    expect(header, [0x50, 0x4B]);
+    expect(await database.select(database.books).get(), hasLength(1));
+  });
+
+  test('humanizes PDF filename when embedded title is absent', () async {
+    final file = await writeFixture(
+      sourceDirectory,
+      'MY_QUIET_BOOK-copy.pdf',
+      latin1.encode('%PDF-1.4\n%%EOF'),
+    );
+
+    final updates = await service
+        .importFile(
+          BookFileSource(path: file.path, displayName: p.basename(file.path)),
+        )
+        .toList();
+
+    expect(updates.last.stage, BookImportStage.done);
+    expect(updates.last.book?.title, 'My Quiet Book');
+  });
+
   test('reports unsupported extension', () async {
     final file = await writeFixture(
       sourceDirectory,
-      'book.txt',
+      'book.docx',
       utf8.encode('text'),
     );
     final updates = await service
-        .importFile(BookFileSource(path: file.path, displayName: 'book.txt'))
+        .importFile(BookFileSource(path: file.path, displayName: 'book.docx'))
         .toList();
 
     expect(updates.last.stage, BookImportStage.failed);

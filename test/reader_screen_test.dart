@@ -14,6 +14,7 @@ import 'package:mood/domain/entities/reader_settings.dart';
 import 'package:mood/domain/repositories/library_repository.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/screens/reader/reader_screen.dart';
+import 'package:mood/presentation/screens/reader/reader_sheets.dart';
 import 'package:mood/presentation/theme/mood_theme_factory.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,18 +79,20 @@ void main() {
         chapterTitle: 'Глава вторая',
         page: 5,
         totalPages: 100,
+        chapterPage: 2,
+        chapterTotalPages: 8,
       ),
     );
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Глава вторая'), findsOneWidget);
-    expect(find.text('Стр. 5 из 100'), findsOneWidget);
+    expect(find.text('Глава 2 · Глава вторая'), findsOneWidget);
+    expect(find.text('Стр. 5 из 100 · 2/8 в главе'), findsOneWidget);
 
     AnimatedOpacity topBarOpacity() {
-      return tester
-          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
-          .first;
+      return tester.widget<AnimatedOpacity>(
+        find.byKey(const Key('reader-top-opacity')),
+      );
     }
 
     expect(topBarOpacity().opacity, 1);
@@ -109,6 +112,8 @@ void main() {
     expect(repository.savedProgress, isNotEmpty);
     expect(repository.savedProgress.last.location, 'epubcfi(/6/4!/2)');
     expect(repository.savedProgress.last.chapterIndex, 1);
+    expect(repository.upsertedBooks, hasLength(1));
+    expect(repository.upsertedBooks.single.totalLocations, 100);
 
     // newer relocation updates the page counter and keeps a single debounce
     engine.emitRelocate(
@@ -221,9 +226,24 @@ void main() {
         author: 'Мария Лебедева',
         sectionCount: 3,
         toc: [
-          ReaderTocItem(label: 'Глава первая', href: 'ch1.xhtml', depth: 0),
-          ReaderTocItem(label: 'Глава вторая', href: 'ch2.xhtml', depth: 0),
-          ReaderTocItem(label: 'Глава третья', href: 'ch3.xhtml', depth: 1),
+          ReaderTocItem(
+            id: 0,
+            label: 'Глава первая',
+            href: 'ch1.xhtml',
+            depth: 0,
+          ),
+          ReaderTocItem(
+            id: 1,
+            label: 'Глава вторая',
+            href: 'ch2.xhtml',
+            depth: 0,
+          ),
+          ReaderTocItem(
+            id: 2,
+            label: 'Глава третья',
+            href: 'ch3.xhtml',
+            depth: 1,
+          ),
         ],
       ),
     );
@@ -234,6 +254,7 @@ void main() {
         chapterIndex: 1,
         chapterCount: 3,
         chapterTitle: 'Глава вторая',
+        tocItemId: 1,
         page: 30,
         totalPages: 100,
       ),
@@ -285,6 +306,70 @@ void main() {
 
     expect(engine.requestedHrefs, ['ch3.xhtml']);
     expect(find.byKey(const Key('reader-toc-row-0')), findsNothing);
+  });
+
+  testWidgets('toc sheet resolves duplicate nested labels to exactly one row', (
+    tester,
+  ) async {
+    const items = [
+      ReaderTocItem(
+        id: 0,
+        label: 'Повторяющаяся глава',
+        href: 'ch1.xhtml',
+        depth: 0,
+      ),
+      ReaderTocItem(
+        id: 1,
+        label: 'Повторяющаяся глава',
+        href: 'ch1.xhtml#section-2',
+        depth: 1,
+      ),
+      ReaderTocItem(id: 2, label: 'Другая глава', href: 'ch2.xhtml', depth: 0),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MoodThemeFactory.resolve(
+          themeId: 'powder-rose',
+          brightness: Brightness.light,
+        ),
+        localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TocSheetContent(
+            items: items,
+            currentChapterIndex: 0,
+            currentChapterTitle: 'Повторяющаяся глава',
+            currentTocItemId: 1,
+            tokens: ReaderThemeTokens.light,
+            onItemTap: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    Color? rowColor(int index) {
+      return tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.byKey(Key('reader-toc-row-$index')),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+    }
+
+    final selectedColor = ReaderThemeTokens.light.accent.withValues(
+      alpha: 0.08,
+    );
+    expect(rowColor(0), ReaderThemeTokens.light.surface);
+    expect(rowColor(1), selectedColor);
+    expect(rowColor(2), ReaderThemeTokens.light.surface);
   });
 
   testWidgets('view sheet updates settings live and closes on scrim tap', (
@@ -432,6 +517,7 @@ void main() {
     int chapterIndex = 1,
     String? title = 'Закладка одна',
     int? page = 30,
+    String? color = '#D9A9A6',
   }) {
     final now = DateTime.utc(2026, 1, 1);
     return Bookmark(
@@ -439,7 +525,7 @@ void main() {
       bookId: 'book-1',
       chapterIndex: chapterIndex,
       location: location,
-      color: '#D9A9A6',
+      color: color,
       createdAt: now,
       updatedAt: now,
       quoteText: quoteText,
@@ -462,6 +548,8 @@ void main() {
         cfi: 'epubcfi(/6/4!/4/2,/1:0,/1:20)',
         text: 'Выделенный фрагмент',
         chapterIndex: 1,
+        chapterTitle: 'Глава вторая — точный подраздел',
+        tocItemId: 1,
       ),
     );
     await tester.pump();
@@ -476,6 +564,17 @@ void main() {
     expect(find.text('Новая закладка'), findsOneWidget);
     expect(find.text('Выделенный фрагмент'), findsWidgets);
 
+    // Opening the sheet commonly collapses the browser selection. The editor
+    // must keep the snapshot captured by the pill instead of dropping quote,
+    // CFI and chapter metadata on the floor.
+    engine.emitSelection(null);
+    await tester.pump();
+    expect(find.text('Выделенный фрагмент'), findsWidgets);
+
+    expect(find.text('Цвет выделения'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bookmark-color-amber')));
+    await tester.pump();
+
     await tester.tap(find.byKey(const Key('bookmark-editor-save')));
     await tester.pump();
     await tester.pump();
@@ -485,16 +584,22 @@ void main() {
     expect(bookmark.location, 'epubcfi(/6/4!/4/2,/1:0,/1:20)');
     expect(bookmark.quoteText, 'Выделенный фрагмент');
     expect(bookmark.chapterIndex, 1);
+    expect(bookmark.chapterTitle, 'Глава вторая — точный подраздел');
     expect(bookmark.title, isNotEmpty);
+    expect(bookmark.colorOrNull, '#C98F4E');
+    expect(bookmark.usesClassicColor, isFalse);
     expect(engine.selectionClearedByDart, isTrue);
     expect(find.text('Закладка сохранена'), findsOneWidget);
 
     await tester.pump();
     expect(engine.lastHighlights, hasLength(1));
     expect(engine.lastHighlights.first.cfi, bookmark.location);
+    expect(engine.lastHighlights.first.color, '#C98F4E');
   });
 
-  testWidgets('pill tap without selection shows toast', (tester) async {
+  testWidgets('pill uses the latched selection after the DOM selection drops', (
+    tester,
+  ) async {
     final repository = FakeBookmarkRepository();
     final engine = await pumpReader(tester, bookmarkRepository: repository);
     emitBook(engine);
@@ -512,14 +617,28 @@ void main() {
     engine.emitSelection(null);
     await tester.pump();
 
-    // the pill stays latched even after the selection collapses
+    // The pill is deliberately latched: Android/WebView can collapse the DOM
+    // selection as part of the same tap that activates the pill. That collapse
+    // must not destroy the only copy of the quote the user asked to save.
     expect(find.byKey(const Key('selection-pill')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('selection-pill')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Сначала выделите фрагмент текста'), findsOneWidget);
-    expect(repository.bookmarks, isEmpty);
+    expect(find.text('Новая закладка'), findsOneWidget);
+    expect(find.text('Фрагмент'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('bookmark-editor-save')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.bookmarks, hasLength(1));
+    expect(repository.bookmarks.single.quoteText, 'Фрагмент');
+    expect(
+      repository.bookmarks.single.location,
+      'epubcfi(/6/4!/4/2,/1:0,/1:20)',
+    );
   });
 
   testWidgets('quick page bookmark toggles create and delete', (tester) async {
@@ -538,6 +657,7 @@ void main() {
     expect(created.quoteText, isNull);
     expect(created.location, 'epubcfi(/6/4!/2)');
     expect(created.page, 30);
+    expect(created.colorOrNull, isNull);
     expect(find.text('Страница добавлена в закладки'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('reader-quick-bookmark')));
@@ -546,6 +666,31 @@ void main() {
 
     expect(repository.bookmarks, isEmpty);
     expect(find.text('Закладка страницы удалена'), findsOneWidget);
+  });
+
+  testWidgets('ready event replays current bookmark highlights', (
+    tester,
+  ) async {
+    final repository = FakeBookmarkRepository();
+    repository.bookmarks.add(makeBookmark());
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    await tester.pump();
+    await tester.pump();
+    final callsBeforeReady = engine.setHighlightsCallCount;
+
+    engine.emitReady(
+      const ReaderReadyEvent(
+        title: 'Шёпот бумажных домов',
+        author: 'Мария Лебедева',
+        sectionCount: 3,
+        toc: [],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(engine.setHighlightsCallCount, greaterThan(callsBeforeReady));
+    expect(engine.lastHighlights.single.id, 'bm-1');
   });
 
   testWidgets('bookmarks sheet lists, jumps, edits and deletes', (
@@ -591,6 +736,37 @@ void main() {
     await tester.pump();
     expect(repository.bookmarks.first.title, 'Новое название');
     expect(find.text('Закладка обновлена'), findsOneWidget);
+  });
+
+  testWidgets('editing bookmark color propagates to repository and engine', (
+    tester,
+  ) async {
+    final repository = FakeBookmarkRepository();
+    repository.bookmarks.add(makeBookmark(color: null));
+    final engine = await pumpReader(tester, bookmarkRepository: repository);
+    emitBook(engine);
+    await tester.pump();
+    await tester.pump();
+
+    engine.emitHighlightTap('bm-1');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Цвет выделения'), findsOneWidget);
+    expect(find.byKey(const Key('bookmark-color-classic')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('bookmark-color-amber')));
+    await tester.tap(find.byKey(const Key('bookmark-color-amber')));
+    await tester.pump();
+
+    await tester.ensureVisible(find.byKey(const Key('bookmark-editor-save')));
+    await tester.tap(find.byKey(const Key('bookmark-editor-save')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.bookmarks.first.colorOrNull, '#C98F4E');
+    expect(engine.lastHighlights, hasLength(1));
+    expect(engine.lastHighlights.first.id, 'bm-1');
+    expect(engine.lastHighlights.first.color, '#C98F4E');
   });
 
   testWidgets('highlight tap opens the bookmark editor', (tester) async {
@@ -650,6 +826,7 @@ class FakeReaderEngineController implements ReaderEngineController {
   final _highlightTaps = StreamController<String>.broadcast();
 
   List<ReaderHighlight> lastHighlights = const [];
+  int setHighlightsCallCount = 0;
   bool selectionClearedByDart = false;
   final goToCfiCalls = <String>[];
 
@@ -665,6 +842,7 @@ class FakeReaderEngineController implements ReaderEngineController {
 
   @override
   Future<void> setHighlights(List<ReaderHighlight> highlights) async {
+    setHighlightsCallCount++;
     lastHighlights = highlights;
   }
 
@@ -791,6 +969,7 @@ class FakeReaderEngineController implements ReaderEngineController {
 class _FakeLibraryRepository implements LibraryRepository {
   final openedBooks = <String>[];
   final savedProgress = <ReadingProgress>[];
+  final upsertedBooks = <Book>[];
 
   static final book = Book(
     id: 'book-1',
@@ -817,6 +996,9 @@ class _FakeLibraryRepository implements LibraryRepository {
   Stream<List<Book>> watchRecentBooks({int limit = 8}) => Stream.value([book]);
 
   @override
+  Stream<List<Book>> watchTrashedBooks() => Stream.value(const []);
+
+  @override
   Stream<Book?> watchBook(String bookId) => Stream.value(book);
 
   @override
@@ -830,7 +1012,18 @@ class _FakeLibraryRepository implements LibraryRepository {
   Future<ReadingProgress?> getReadingProgress(String bookId) async => null;
 
   @override
-  Future<void> upsertBook(Book book) async {}
+  Future<void> upsertBook(Book book) async {
+    upsertedBooks.add(book);
+  }
+
+  @override
+  Future<void> updateBookDetails({
+    required String bookId,
+    required String title,
+    required String author,
+    String? coverImagePath,
+    bool removeCover = false,
+  }) async {}
 
   @override
   Future<void> setFavorite(String bookId, bool isFavorite) async {}
@@ -842,6 +1035,15 @@ class _FakeLibraryRepository implements LibraryRepository {
   Future<void> markOpened(String bookId, DateTime openedAt) async {
     openedBooks.add(bookId);
   }
+
+  @override
+  Future<void> softDeleteBook(String bookId) async {}
+
+  @override
+  Future<void> restoreBook(String bookId) async {}
+
+  @override
+  Future<void> deleteBookForever(String bookId) async {}
 
   @override
   Future<void> upsertProgress(ReadingProgress progress) async {

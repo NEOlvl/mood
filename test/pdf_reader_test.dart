@@ -136,7 +136,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Введение'), findsOneWidget);
+    expect(find.text('Глава 1 · Введение'), findsOneWidget);
     expect(find.text('Стр. 5 из 40'), findsOneWidget);
     expect(find.byKey(const Key('reader-toc-button')), findsOneWidget);
     expect(find.byKey(const Key('reader-search-button')), findsOneWidget);
@@ -164,9 +164,9 @@ void main() {
     engine.emitCenterTap();
     await tester.pump();
     await tester.pump();
-    final opacity = tester
-        .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
-        .first;
+    final opacity = tester.widget<AnimatedOpacity>(
+      find.byKey(const Key('reader-top-opacity')),
+    );
     expect(opacity.opacity, 0);
 
     await tester.pumpWidget(const SizedBox());
@@ -313,7 +313,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // editor is open — save
+    // Creation exposes the same color picker as editing; choose green before save.
+    expect(find.text('Цвет выделения'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('bookmark-color-green')));
+    await tester.pump();
+
     await tester.tap(find.text('Сохранить'));
     await tester.pump();
     await tester.pump();
@@ -324,6 +328,7 @@ void main() {
     expect(saved.quoteText, 'тихая вода у камня');
     expect(saved.page, 3);
     expect(saved.title, 'тихая вода у камня');
+    expect(saved.colorOrNull, '#6E8B67');
     expect(engine.clearSelectionCalls, greaterThan(0));
     // highlight pushed back to the engine
     expect(engine.highlights.any((h) => h.id == saved.id), isTrue);
@@ -683,6 +688,9 @@ class _FakeLibraryRepository implements LibraryRepository {
   Stream<List<Book>> watchRecentBooks({int limit = 8}) => Stream.value([book]);
 
   @override
+  Stream<List<Book>> watchTrashedBooks() => Stream.value(const []);
+
+  @override
   Stream<Book?> watchBook(String bookId) => Stream.value(book);
 
   @override
@@ -701,6 +709,15 @@ class _FakeLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<void> updateBookDetails({
+    required String bookId,
+    required String title,
+    required String author,
+    String? coverImagePath,
+    bool removeCover = false,
+  }) async {}
+
+  @override
   Future<void> setFavorite(String bookId, bool isFavorite) async {}
 
   @override
@@ -710,6 +727,15 @@ class _FakeLibraryRepository implements LibraryRepository {
   Future<void> markOpened(String bookId, DateTime openedAt) async {
     openedBooks.add(bookId);
   }
+
+  @override
+  Future<void> softDeleteBook(String bookId) async {}
+
+  @override
+  Future<void> restoreBook(String bookId) async {}
+
+  @override
+  Future<void> deleteBookForever(String bookId) async {}
 
   @override
   Future<void> upsertProgress(ReadingProgress progress) async {

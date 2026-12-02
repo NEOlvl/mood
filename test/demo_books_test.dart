@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mood/data/database/app_database.dart';
@@ -8,9 +9,13 @@ import 'package:mood/data/import/book_import_worker.dart';
 import 'package:mood/data/repositories/demo_book_library.dart';
 import 'package:mood/data/repositories/demo_data_seeder.dart';
 import 'package:mood/domain/entities/book.dart';
+import 'package:path/path.dart' as p;
 
-/// Stage 7 demo-books fix: the seeded first-run library must point at real
-/// files copied from the bundled assets so demo books actually open.
+import 'test_library_fixture.dart';
+
+/// Demo books remain in `assets/books/` as development fixtures, but the
+/// production library must never seed or copy them into the user's visible
+/// collection. These tests cover the one-time cleanup for upgraded installs.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -32,7 +37,7 @@ void main() {
     return File(asset).readAsBytes();
   }
 
-  test('bundled demo assets exist on disk', () {
+  test('bundled demo assets exist on disk as dev fixtures', () {
     for (final asset in DemoBookLibrary.assets.values) {
       expect(File(asset).existsSync(), isTrue, reason: 'missing $asset');
     }
@@ -59,7 +64,7 @@ void main() {
       );
       expect(metadata.title, entry.value.$1, reason: entry.key);
       expect(metadata.author, entry.value.$2, reason: entry.key);
-      expect(metadata.totalLocations, greaterThanOrEqualTo(4));
+      expect(metadata.totalLocations, 0, reason: entry.key);
     }
   });
 
@@ -80,7 +85,7 @@ void main() {
     expect(String.fromCharCodes(bytes.take(8)), '%PDF-1.4');
   });
 
-  test('DemoBookLibrary copies assets and is idempotent', () async {
+  test('DemoBookLibrary fixture copier remains idempotent', () async {
     final library = DemoBookLibrary(tempDirectory, assetLoader: loadFromRepo);
 
     final first = await library.ensureDemoFiles();
@@ -90,68 +95,118 @@ void main() {
     }
     final epubModified = File(first['epub-a']!).lastModifiedSync();
 
-    // Second run must not rewrite identical files.
     final second = await library.ensureDemoFiles();
     expect(File(second['epub-a']!).lastModifiedSync(), epubModified);
-
-    // A truncated file is repaired on the next run.
-    final target = File(first['pdf']!);
-    await target.writeAsBytes(const [0x25], flush: true);
-    await library.ensureDemoFiles();
-    expect(await target.length(), greaterThan(100));
   });
 
-  test('seeder writes real file paths when demo files are provided', () async {
+  test('fresh install stays an empty library after demo cleanup', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
-    final demoFiles = {
-      'epub-a': '/storage/demo/demo_paper_houses.epub',
-      'epub-b': '/storage/demo/demo_northern_garden.epub',
-      'fb2': '/storage/demo/demo_night_sky.fb2',
-      'pdf': '/storage/demo/demo_water_lines.pdf',
-    };
-    await DemoDataSeeder.seedIfEmpty(database, demoFiles: demoFiles);
+    await DemoDataSeeder.cleanupDemoData(database);
+    await DemoDataSeeder.cleanupDemoData(database);
 
-    final books = await database.select(database.books).get();
-    expect(books, hasLength(8));
-    for (final book in books) {
-      expect(book.filePath, isNot(startsWith('demo://')), reason: book.id);
-    }
-
-    final byId = {for (final book in books) book.id: book};
-    expect(byId['demo-book-1']?.filePath, demoFiles['epub-a']);
-    expect(byId['demo-book-2']?.filePath, demoFiles['epub-b']);
-    expect(byId['demo-book-5']?.filePath, demoFiles['fb2']);
-    expect(byId['demo-book-7']?.filePath, demoFiles['pdf']);
-
-    // Idempotent: a second seeding run is a no-op.
-    await DemoDataSeeder.seedIfEmpty(database, demoFiles: const {});
-    expect(await database.select(database.books).get(), hasLength(8));
-  });
-
-  test('seeder falls back to demo:// paths without copied files', () async {
-    final database = AppDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
-
-    await DemoDataSeeder.seedIfEmpty(database);
-    final books = await database.select(database.books).get();
-    expect(books, hasLength(8));
-    expect(books.first.filePath, startsWith('demo://'));
-  });
-
-  test('copied demo EPUB passes full reader-style inspection', () async {
-    final library = DemoBookLibrary(tempDirectory, assetLoader: loadFromRepo);
-    final files = await library.ensureDemoFiles();
-
-    final metadata = await inspectBookFile(
-      BookInspectionRequest(
-        path: files['epub-a']!,
-        format: BookFormat.epub,
-        fallbackTitle: 'demo',
-      ),
+    expect(await database.select(database.books).get(), isEmpty);
+    expect(
+      await database.select(database.readingProgressEntries).get(),
+      isEmpty,
     );
-    expect(metadata.title, 'Шёпот бумажных домов');
-    expect(File(files['epub-a']!).lengthSync(), greaterThan(10 * 1024));
+    expect(await database.select(database.bookmarks).get(), isEmpty);
+    expect(await database.select(database.bestQuotes).get(), isEmpty);
+  });
+
+  test(
+    'cleanup removes legacy demo rows in every table and copied files',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await seedTestLibrary(database);
+
+      final demoDirectory = Directory(p.join(tempDirectory.path, 'demo'));
+      await demoDirectory.create(recursive: true);
+      await File(p.join(demoDirectory.path, 'demo_paper_houses.epub'))
+          .writeAsBytes(const [1, 2, 3]);
+
+      expect(await database.select(database.books).get(), hasLength(8));
+      expect(
+        await database.select(database.readingProgressEntries).get(),
+        hasLength(7),
+      );
+      expect(await database.select(database.bookmarks).get(), hasLength(5));
+      expect(await database.select(database.bestQuotes).get(), hasLength(2));
+
+      await DemoDataSeeder.cleanupDemoData(
+        database,
+        demoDirectory: demoDirectory,
+      );
+
+      expect(await database.select(database.books).get(), isEmpty);
+      expect(
+        await database.select(database.readingProgressEntries).get(),
+        isEmpty,
+      );
+      expect(await database.select(database.bookmarks).get(), isEmpty);
+      expect(await database.select(database.bestQuotes).get(), isEmpty);
+      expect(await demoDirectory.exists(), isFalse);
+    },
+  );
+
+  test('cleanup preserves non-demo books and their reading data', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await seedTestLibrary(database);
+
+    final now = DateTime.utc(2026, 3, 1);
+    await database
+        .into(database.books)
+        .insert(
+          BooksCompanion.insert(
+            id: 'user-book',
+            contentHash: 'user-hash',
+            title: 'Пользовательская книга',
+            author: 'Читатель',
+            format: 'epub',
+            filePath: '/books/user.epub',
+            addedAt: now,
+            updatedAt: now,
+          ),
+        );
+    await database
+        .into(database.readingProgressEntries)
+        .insert(
+          ReadingProgressEntriesCompanion.insert(
+            bookId: 'user-book',
+            location: 'epubcfi(/6/2!/4/2/1:0)',
+            percent: const Value(0.2),
+            updatedAt: now,
+          ),
+        );
+    await database
+        .into(database.bookmarks)
+        .insert(
+          BookmarksCompanion.insert(
+            id: 'user-bookmark',
+            bookId: 'user-book',
+            chapterIndex: 0,
+            location: 'epubcfi(/6/2!/4/2/1:0)',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await DemoDataSeeder.cleanupDemoData(database);
+
+    final books = await database.select(database.books).get();
+    expect(books.map((book) => book.id), ['user-book']);
+    expect(
+      (await database.select(database.readingProgressEntries).get())
+          .single
+          .bookId,
+      'user-book',
+    );
+    expect(
+      (await database.select(database.bookmarks).get()).single.id,
+      'user-bookmark',
+    );
   });
 }

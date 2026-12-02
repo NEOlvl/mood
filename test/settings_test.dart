@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/settings/settings_providers.dart';
 import 'package:mood/data/backup/backup_service.dart';
 import 'package:mood/data/settings/storage_service.dart';
+import 'package:mood/presentation/components/mood_page_header.dart';
+import 'package:mood/presentation/screens/settings/licenses_screen.dart';
 import 'package:mood/presentation/screens/settings/privacy_policy_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/screens/settings/settings_screens.dart';
 import 'package:mood/presentation/theme/mood_theme_factory.dart';
+import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -232,6 +235,56 @@ void main() {
     await tester.pump();
     expect(find.textContaining('полностью автономное'), findsOneWidget);
     expect(find.textContaining('support@mood.app'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('licenses and privacy policy share scrolling header structure', (
+    tester,
+  ) async {
+    const expectedPadding = EdgeInsets.fromLTRB(
+      MoodLayoutTokens.screenPadding,
+      MoodLayoutTokens.screenHeaderTopPadding,
+      MoodLayoutTokens.screenPadding,
+      32,
+    );
+
+    Future<EdgeInsetsGeometry?> pumpAndReadPadding(Widget screen) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: MoodThemeFactory.resolve(
+              themeId: 'powder-rose',
+              brightness: Brightness.light,
+            ),
+            localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: screen,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(MoodPageHeader),
+        ),
+        findsOneWidget,
+      );
+      return tester.widget<ListView>(find.byType(ListView)).padding;
+    }
+
+    final policyPadding = await pumpAndReadPadding(const PrivacyPolicyScreen());
+    final licensesPadding = await pumpAndReadPadding(const LicensesScreen());
+
+    expect(policyPadding, expectedPadding);
+    expect(licensesPadding, expectedPadding);
+    expect(licensesPadding, policyPadding);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

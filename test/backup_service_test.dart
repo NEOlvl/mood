@@ -2,7 +2,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mood/data/backup/backup_service.dart';
 import 'package:mood/data/database/app_database.dart';
-import 'package:mood/data/repositories/demo_data_seeder.dart';
+
+import 'test_library_fixture.dart';
+
 import 'package:mood/data/repositories/drift_best_quote_repository.dart';
 import 'package:mood/data/repositories/drift_bookmark_repository.dart';
 import 'package:mood/data/repositories/drift_library_repository.dart';
@@ -20,7 +22,7 @@ void main() {
   test('export → wipe → import round-trips user data', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await DemoDataSeeder.seedIfEmpty(database);
+    await seedTestLibrary(database);
     final service = _service(database);
 
     final json = await service.exportToJson();
@@ -67,7 +69,7 @@ void main() {
   test('books missing from the library are skipped and counted', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await DemoDataSeeder.seedIfEmpty(database);
+    await seedTestLibrary(database);
     final service = _service(database);
     final json = await service.exportToJson();
     // corrupt the hash so no book matches
@@ -82,7 +84,7 @@ void main() {
   test('newer backup bookmark wins over older local one', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await DemoDataSeeder.seedIfEmpty(database);
+    await seedTestLibrary(database);
     final service = _service(database);
     final bookmarksRepo = DriftBookmarkRepository(database);
 
@@ -151,7 +153,7 @@ extension BookmarkDsl on domain.Bookmark {
       bookId: base.bookId,
       chapterIndex: base.chapterIndex,
       location: base.location,
-      color: base.color,
+      color: base.colorOrNull,
       createdAt: base.createdAt,
       updatedAt: updatedAt ?? base.updatedAt,
       quoteText: base.quoteText,

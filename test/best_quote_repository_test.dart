@@ -1,7 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mood/data/database/app_database.dart';
-import 'package:mood/data/repositories/demo_data_seeder.dart';
+
+import 'test_library_fixture.dart';
+
 import 'package:mood/data/repositories/drift_best_quote_repository.dart';
 import 'package:mood/data/repositories/drift_bookmark_repository.dart';
 
@@ -11,7 +13,7 @@ void main() {
     () async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      await DemoDataSeeder.seedIfEmpty(database);
+      await seedTestLibrary(database);
       final repository = DriftBestQuoteRepository(database);
 
       await repository.replaceForBook('demo-book-2', ['demo-bookmark-3']);
@@ -31,7 +33,7 @@ void main() {
   test('replaceForBook enforces the maximum of three quotes', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await DemoDataSeeder.seedIfEmpty(database);
+    await seedTestLibrary(database);
     final repository = DriftBestQuoteRepository(database);
 
     await repository.replaceForBook('demo-book-1', [
@@ -52,7 +54,7 @@ void main() {
   test('removeByBookmarkId deletes only the quote row', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await DemoDataSeeder.seedIfEmpty(database);
+    await seedTestLibrary(database);
     final repository = DriftBestQuoteRepository(database);
     final bookmarks = DriftBookmarkRepository(database);
 
@@ -68,7 +70,7 @@ void main() {
   test('deleting a bookmark cascades its best quote away', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await DemoDataSeeder.seedIfEmpty(database);
+    await seedTestLibrary(database);
     final repository = DriftBestQuoteRepository(database);
     final bookmarks = DriftBookmarkRepository(database);
 
@@ -82,7 +84,7 @@ void main() {
     () async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      await DemoDataSeeder.seedIfEmpty(database);
+      await seedTestLibrary(database);
       final repository = DriftBestQuoteRepository(database);
 
       await repository.replaceForBook('demo-book-1', ['demo-bookmark-2']);
