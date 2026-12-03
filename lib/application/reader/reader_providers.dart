@@ -58,6 +58,10 @@ class ReaderSettingsController extends Notifier<ReaderSettings> {
   Future<void> setLineHeight(ReaderLineHeight lineHeight) {
     return update(state.copyWith(lineHeight: lineHeight));
   }
+
+  Future<void> setReadingMode(ReaderReadingMode readingMode) {
+    return update(state.copyWith(readingMode: readingMode));
+  }
 }
 
 final readerEngineFactoryProvider = Provider<ReaderEngineController Function()>(

@@ -164,10 +164,7 @@ class TocSheetContent extends StatelessWidget {
             width: 1,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 18,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
               child: Text(
                 l10n.readerTocEmpty,
                 textAlign: TextAlign.center,
@@ -268,6 +265,7 @@ class ViewSheetContent extends StatelessWidget {
     required this.onFontFamily,
     required this.onThemeKind,
     required this.onLineHeight,
+    required this.onReadingMode,
     super.key,
   });
 
@@ -277,6 +275,7 @@ class ViewSheetContent extends StatelessWidget {
   final ValueChanged<ReaderFontFamily> onFontFamily;
   final ValueChanged<ReaderThemeKind> onThemeKind;
   final ValueChanged<ReaderLineHeight> onLineHeight;
+  final ValueChanged<ReaderReadingMode> onReadingMode;
 
   @override
   Widget build(BuildContext context) {
@@ -412,6 +411,30 @@ class ViewSheetContent extends StatelessWidget {
                   ),
                 ),
                 if (height != ReaderLineHeight.values.last)
+                  const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Semantics(
+          label: l10n.readerReadingModeLabel,
+          child: Row(
+            children: [
+              for (final mode in ReaderReadingMode.values) ...[
+                Expanded(
+                  child: _SheetChip(
+                    key: Key('reader-reading-mode-${mode.name}'),
+                    label: switch (mode) {
+                      ReaderReadingMode.pages => l10n.readerReadingModePages,
+                      ReaderReadingMode.scroll => l10n.readerReadingModeScroll,
+                    },
+                    selected: settings.readingMode == mode,
+                    tokens: tokens,
+                    onTap: () => onReadingMode(mode),
+                  ),
+                ),
+                if (mode != ReaderReadingMode.values.last)
                   const SizedBox(width: 8),
               ],
             ],

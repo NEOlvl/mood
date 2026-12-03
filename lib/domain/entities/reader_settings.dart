@@ -19,6 +19,18 @@ enum ReaderLineHeight {
   }
 }
 
+enum ReaderReadingMode {
+  pages,
+  scroll;
+
+  static ReaderReadingMode fromStorageValue(String value) {
+    return ReaderReadingMode.values.firstWhere(
+      (mode) => mode.name == value,
+      orElse: () => ReaderReadingMode.pages,
+    );
+  }
+}
+
 extension ReaderThemeKindMapper on ReaderThemeKind {
   static ReaderThemeKind fromStorageValue(String value) {
     return ReaderThemeKind.values.firstWhere(
@@ -43,6 +55,7 @@ class ReaderSettings {
     required this.fontFamily,
     required this.themeKind,
     required this.lineHeight,
+    required this.readingMode,
   });
 
   static const minFontSize = 14.0;
@@ -53,24 +66,28 @@ class ReaderSettings {
     fontFamily: ReaderFontFamily.literata,
     themeKind: ReaderThemeKind.light,
     lineHeight: ReaderLineHeight.normal,
+    readingMode: ReaderReadingMode.pages,
   );
 
   final double fontSize;
   final ReaderFontFamily fontFamily;
   final ReaderThemeKind themeKind;
   final ReaderLineHeight lineHeight;
+  final ReaderReadingMode readingMode;
 
   ReaderSettings copyWith({
     double? fontSize,
     ReaderFontFamily? fontFamily,
     ReaderThemeKind? themeKind,
     ReaderLineHeight? lineHeight,
+    ReaderReadingMode? readingMode,
   }) {
     return ReaderSettings(
       fontSize: fontSize ?? this.fontSize,
       fontFamily: fontFamily ?? this.fontFamily,
       themeKind: themeKind ?? this.themeKind,
       lineHeight: lineHeight ?? this.lineHeight,
+      readingMode: readingMode ?? this.readingMode,
     );
   }
 
@@ -81,9 +98,11 @@ class ReaderSettings {
             other.fontSize == fontSize &&
             other.fontFamily == fontFamily &&
             other.themeKind == themeKind &&
-            other.lineHeight == lineHeight;
+            other.lineHeight == lineHeight &&
+            other.readingMode == readingMode;
   }
 
   @override
-  int get hashCode => Object.hash(fontSize, fontFamily, themeKind, lineHeight);
+  int get hashCode =>
+      Object.hash(fontSize, fontFamily, themeKind, lineHeight, readingMode);
 }

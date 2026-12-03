@@ -306,6 +306,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get readingProgressSliderLabel => 'Прогресс чтения';
 
   @override
+  String readerProgressPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
   String get readerPreviousPageLabel => 'Предыдущая страница';
 
   @override
@@ -364,6 +369,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get readerLineHeightLoose => 'Свободно';
+
+  @override
+  String get readerReadingModeLabel => 'Режим чтения';
+
+  @override
+  String get readerReadingModePages => 'Страницы';
+
+  @override
+  String get readerReadingModeScroll => 'Прокрутка';
 
   @override
   String get readerSelectionBookmarkButton => 'В закладки';
