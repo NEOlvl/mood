@@ -57,6 +57,9 @@ flutter:
     - assets/reader/foliate/
     - assets/reader/foliate/vendor/
   fonts:
+    - family: Cormorant Garamond
+      fonts:
+        - asset: assets/fonts/CormorantGaramond-Variable.ttf
     - family: Lora
       fonts:
         - asset: assets/fonts/Lora-Variable.ttf
