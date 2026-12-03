@@ -25,9 +25,19 @@ Future<String?> showCoverCropperPage(
 }
 
 class CoverCropperPage extends StatefulWidget {
-  const CoverCropperPage({required this.sourcePath, super.key});
+  const CoverCropperPage({
+    required this.sourcePath,
+    this.initialImage,
+    super.key,
+  });
 
   final String sourcePath;
+
+  /// Test hook for widget tests. Image decoding uses real engine work that
+  /// cannot be reliably completed inside Flutter's fake-async test zone when
+  /// it is started by `initState`; tests can decode the fixture in `runAsync`
+  /// first and pass the resulting image here.
+  final ui.Image? initialImage;
 
   @override
   State<CoverCropperPage> createState() => _CoverCropperPageState();
@@ -39,6 +49,7 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
   static const _maximumZoomFactor = 6.0;
 
   ui.Image? _sourceImage;
+  var _ownsSourceImage = false;
   var _loadFailed = false;
 
   Size? _cropSize;
@@ -59,12 +70,17 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
   @override
   void initState() {
     super.initState();
-    _loadImage();
+    _sourceImage = widget.initialImage;
+    if (_sourceImage == null) {
+      _loadImage();
+    }
   }
 
   @override
   void dispose() {
-    _sourceImage?.dispose();
+    if (_ownsSourceImage) {
+      _sourceImage?.dispose();
+    }
     super.dispose();
   }
 
@@ -79,6 +95,7 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
       }
       setState(() {
         _sourceImage = frame.image;
+        _ownsSourceImage = true;
         _loadFailed = false;
       });
       final cropSize = _cropSize;
@@ -145,9 +162,8 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
               Text(
                 l10n.cropCoverHint,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: tokens.textSecondary,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: tokens.textSecondary),
               ),
               const SizedBox(height: 14),
               Expanded(
@@ -169,11 +185,7 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
-                            child: _buildCropSurface(
-                              context,
-                              tokens,
-                              cropSize,
-                            ),
+                            child: _buildCropSurface(context, tokens, cropSize),
                           ),
                         ),
                       ),
@@ -253,7 +265,11 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
     final image = _sourceImage;
     if (_loadFailed) {
       return Center(
-        child: Icon(LucideIcons.imageOff, color: tokens.textSecondary, size: 32),
+        child: Icon(
+          LucideIcons.imageOff,
+          color: tokens.textSecondary,
+          size: 32,
+        ),
       );
     }
     if (image == null) {
@@ -414,8 +430,7 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
         .toDouble();
     final zoomRatio = nextScale / _startScale;
     final scaledAroundFocal =
-        _startFocalPoint -
-        (_startFocalPoint - _startOffset) * zoomRatio;
+        _startFocalPoint - (_startFocalPoint - _startOffset) * zoomRatio;
     final panDelta = focalPoint - _startFocalPoint;
     final nextOffset = _constrainOffset(
       scaledAroundFocal + panDelta,
@@ -457,14 +472,8 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
     final top = (-_offset.dy / _scale)
         .clamp(0.0, image.height.toDouble())
         .toDouble();
-    final width = math.min(
-      cropSize.width / _scale,
-      image.width - left,
-    );
-    final height = math.min(
-      cropSize.height / _scale,
-      image.height - top,
-    );
+    final width = math.min(cropSize.width / _scale, image.width - left);
+    final height = math.min(cropSize.height / _scale, image.height - top);
     return Rect.fromLTWH(left, top, width, height);
   }
 
@@ -515,9 +524,7 @@ class _CoverCropperPageState extends State<CoverCropperPage> {
     try {
       final cropped = await picture.toImage(_outputWidth, _outputHeight);
       try {
-        final data = await cropped.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
+        final data = await cropped.toByteData(format: ui.ImageByteFormat.png);
         if (data == null) {
           throw StateError('Unable to encode cropped cover');
         }

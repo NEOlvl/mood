@@ -17,6 +17,7 @@ void main() {
     expect(settings.fontFamily, ReaderFontFamily.literata);
     expect(settings.themeKind, ReaderThemeKind.light);
     expect(settings.lineHeight, ReaderLineHeight.normal);
+    expect(settings.readingMode, ReaderReadingMode.pages);
   });
 
   test('persists and restores all settings', () async {
@@ -28,6 +29,7 @@ void main() {
       fontFamily: ReaderFontFamily.inter,
       themeKind: ReaderThemeKind.sepia,
       lineHeight: ReaderLineHeight.loose,
+      readingMode: ReaderReadingMode.scroll,
     );
     await repository.save(stored);
 
@@ -52,6 +54,7 @@ void main() {
       'reader.fontFamily': 'handwritten',
       'reader.themeKind': 'neon',
       'reader.lineHeight': 'huge',
+      'reader.readingMode': 'diagonal',
     });
     final repository = SharedPreferencesReaderSettingsRepository();
 
@@ -60,5 +63,6 @@ void main() {
     expect(settings.fontFamily, ReaderFontFamily.literata);
     expect(settings.themeKind, ReaderThemeKind.light);
     expect(settings.lineHeight, ReaderLineHeight.normal);
+    expect(settings.readingMode, ReaderReadingMode.pages);
   });
 }

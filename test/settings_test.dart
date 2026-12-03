@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/settings/settings_providers.dart';
 import 'package:mood/data/backup/backup_service.dart';
 import 'package:mood/data/settings/storage_service.dart';
 import 'package:mood/presentation/components/mood_page_header.dart';
+import 'package:mood/presentation/components/mood_settings_tile.dart';
 import 'package:mood/presentation/screens/settings/licenses_screen.dart';
 import 'package:mood/presentation/screens/settings/privacy_policy_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -210,6 +212,48 @@ void main() {
     expect(find.text('Версия 1.2.3 (45)'), findsOneWidget);
     expect(find.text('Политика конфиденциальности'), findsOneWidget);
     expect(find.text('Лицензии открытого ПО'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('settings tile wraps long legal labels at large text scale', (
+    tester,
+  ) async {
+    const title = 'Политика конфиденциальности';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MoodThemeFactory.resolve(
+          themeId: 'powder-rose',
+          brightness: Brightness.light,
+        ),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                child: MoodSettingsTile(
+                  icon: LucideIcons.shieldCheck,
+                  title: title,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final text = tester.widget<Text>(find.text(title));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+    expect(
+      tester.getSize(find.byType(MoodSettingsTile)).height,
+      greaterThan(56),
+    );
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
