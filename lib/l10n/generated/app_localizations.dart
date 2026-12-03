@@ -598,6 +598,12 @@ abstract class AppLocalizations {
   /// **'Прогресс чтения'**
   String get readingProgressSliderLabel;
 
+  /// No description provided for @readerProgressPercent.
+  ///
+  /// In ru, this message translates to:
+  /// **'{percent}%'**
+  String readerProgressPercent(int percent);
+
   /// No description provided for @readerPreviousPageLabel.
   ///
   /// In ru, this message translates to:
@@ -717,6 +723,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Свободно'**
   String get readerLineHeightLoose;
+
+  /// No description provided for @readerReadingModeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим чтения'**
+  String get readerReadingModeLabel;
+
+  /// No description provided for @readerReadingModePages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Страницы'**
+  String get readerReadingModePages;
+
+  /// No description provided for @readerReadingModeScroll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прокрутка'**
+  String get readerReadingModeScroll;
 
   /// No description provided for @readerSelectionBookmarkButton.
   ///

@@ -8,6 +8,7 @@ class SharedPreferencesReaderSettingsRepository
   static const _fontFamilyKey = 'reader.fontFamily';
   static const _themeKindKey = 'reader.themeKind';
   static const _lineHeightKey = 'reader.lineHeight';
+  static const _readingModeKey = 'reader.readingMode';
 
   @override
   Future<ReaderSettings> load() async {
@@ -16,6 +17,7 @@ class SharedPreferencesReaderSettingsRepository
     final fontFamilyValue = preferences.getString(_fontFamilyKey);
     final themeKindValue = preferences.getString(_themeKindKey);
     final lineHeightValue = preferences.getString(_lineHeightKey);
+    final readingModeValue = preferences.getString(_readingModeKey);
 
     return ReaderSettings(
       fontSize: (fontSize ?? ReaderSettings.initial.fontSize).clamp(
@@ -31,6 +33,9 @@ class SharedPreferencesReaderSettingsRepository
       lineHeight: lineHeightValue == null
           ? ReaderSettings.initial.lineHeight
           : ReaderLineHeight.fromStorageValue(lineHeightValue),
+      readingMode: readingModeValue == null
+          ? ReaderSettings.initial.readingMode
+          : ReaderReadingMode.fromStorageValue(readingModeValue),
     );
   }
 
@@ -41,5 +46,6 @@ class SharedPreferencesReaderSettingsRepository
     await preferences.setString(_fontFamilyKey, settings.fontFamily.name);
     await preferences.setString(_themeKindKey, settings.themeKind.name);
     await preferences.setString(_lineHeightKey, settings.lineHeight.name);
+    await preferences.setString(_readingModeKey, settings.readingMode.name);
   }
 }

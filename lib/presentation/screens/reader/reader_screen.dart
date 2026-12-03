@@ -11,6 +11,7 @@ import 'package:mood/application/reader/reader_engine.dart';
 import 'package:mood/application/reader/reader_providers.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/domain/entities/bookmark.dart';
+import 'package:mood/domain/entities/reader_settings.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
@@ -635,6 +636,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           .read(readerSettingsControllerProvider.notifier)
                           .setLineHeight(height),
                     ),
+                    onReadingMode: (mode) => unawaited(
+                      ref
+                          .read(readerSettingsControllerProvider.notifier)
+                          .setReadingMode(mode),
+                    ),
                   ),
                   _ReaderSheetMode.bookmarks => ReaderBookmarksSheet(
                     title: l10n.readerBookmarksPanelTitle(_chapterIndex + 1),
@@ -816,17 +822,27 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             chapterTotalPages,
           )
         : l10n.pageOf(page, totalPages);
+    final isScrollMode =
+        ref.watch(readerSettingsControllerProvider).readingMode ==
+        ReaderReadingMode.scroll;
+    final progressLabel = isScrollMode
+        ? l10n.readerProgressPercent((_fraction.clamp(0.0, 1.0) * 100).round())
+        : pageLabel;
     return ReaderBottomChrome(
       visible: _barsVisible,
       tokens: tokens,
       animationDuration: animationDuration,
       fraction: _fraction,
-      pageLabel: pageLabel,
+      pageLabel: progressLabel,
       sliderLabel: l10n.readingProgressSliderLabel,
       previousLabel: l10n.readerPreviousPageLabel,
       nextLabel: l10n.readerNextPageLabel,
-      previousEnabled: page > 1,
-      nextEnabled: page < totalPages,
+      // Scroll mode intentionally exposes percent progress rather than the
+      // paginator's synthetic column-page estimate. Its arrows step through
+      // the scrollport and chain into adjacent sections, so their enabled
+      // state must follow global document progress instead of that estimate.
+      previousEnabled: isScrollMode ? _fraction > 0.0001 : page > 1,
+      nextEnabled: isScrollMode ? _fraction < 0.9999 : page < totalPages,
       onPrevious: () => unawaited(_engine.prev()),
       onNext: () => unawaited(_engine.next()),
       onFractionChangeStart: (_) => _sliderActive = true,

@@ -5,6 +5,19 @@ import { textWalker } from './text-walker.js'
 
 const SEARCH_PREFIX = 'foliate-search:'
 
+const crc32Table = new Uint32Array(256).map((_, index) => {
+    let value = index
+    for (let bit = 0; bit < 8; bit++)
+        value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1
+    return value >>> 0
+})
+const crc32 = bytes => {
+    let crc = -1
+    for (let index = 0; index < bytes.length; index++)
+        crc = (crc >>> 8) ^ crc32Table[(crc ^ bytes[index]) & 0xff]
+    return (crc ^ -1) >>> 0
+}
+
 const isZip = async file => {
     const arr = new Uint8Array(await file.slice(0, 4).arrayBuffer())
     return arr[0] === 0x50 && arr[1] === 0x4b && arr[2] === 0x03 && arr[3] === 0x04
@@ -28,16 +41,58 @@ const isFBZ = ({ name, type }) =>
     || name.endsWith('.fb2.zip') || name.endsWith('.fbz')
 
 const makeZipLoader = async file => {
-    const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
-        await import('./vendor/zip.js')
+    const [zip, fflate] = await Promise.all([
+        import('./vendor/zip.js'),
+        import('./vendor/fflate.js'),
+    ])
+    const { configure, ZipReader, BlobReader, BlobWriter } = zip
     configure({ useWebWorkers: false })
     const reader = new ZipReader(new BlobReader(file))
     const entries = await reader.getEntries()
     const map = new Map(entries.map(entry => [entry.filename, entry]))
+
+    // zip.js uses one DecompressionStream per entry. In Android WebView that
+    // stream has a large fixed cost (tens of milliseconds even for the tiny
+    // container/OPF files), which dominates opening converted TXT EPUBs.
+    // Entries are small enough here that fflate's synchronous raw-DEFLATE
+    // inflater is several times faster. Keep zip.js for central-directory
+    // parsing and as the fully general fallback.
+    const readEntryData = async entry => {
+        const canInflate = !entry.encrypted
+            && (entry.compressionMethod === 0 || entry.compressionMethod === 8)
+        if (canInflate) try {
+            const header = new DataView(await file
+                .slice(entry.offset, entry.offset + 30).arrayBuffer())
+            if (header.getUint32(0, true) !== 0x04034b50)
+                throw new Error('Invalid ZIP local header')
+            const nameLength = header.getUint16(26, true)
+            const extraLength = header.getUint16(28, true)
+            const dataStart = entry.offset + 30 + nameLength + extraLength
+            const compressed = new Uint8Array(await file
+                .slice(dataStart, dataStart + entry.compressedSize).arrayBuffer())
+            const data = entry.compressionMethod === 0 ? compressed
+                : fflate.inflateSync(compressed, {
+                    out: new Uint8Array(entry.uncompressedSize),
+                })
+            // zip.js exposes the central-directory CRC in the unfortunately
+            // named `signature` property. Preserve its integrity validation.
+            if (crc32(data) !== entry.signature)
+                throw new Error('ZIP entry CRC mismatch')
+            return data
+        } catch (error) {
+            console.warn('Fast ZIP decode failed; using zip.js fallback', error)
+        }
+        const blob = await entry.getData(new BlobWriter())
+        return new Uint8Array(await blob.arrayBuffer())
+    }
+
+    const decoder = new TextDecoder()
     const load = f => (name, ...args) =>
         map.has(name) ? f(map.get(name), ...args) : null
-    const loadText = load(entry => entry.getData(new TextWriter()))
-    const loadBlob = load((entry, type) => entry.getData(new BlobWriter(type)))
+    const loadText = load(entry => readEntryData(entry)
+        .then(data => decoder.decode(data)))
+    const loadBlob = load((entry, type) => readEntryData(entry)
+        .then(data => new Blob([data], { type })))
     const getSize = name => map.get(name)?.uncompressedSize ?? 0
     return { entries, loadText, loadBlob, getSize }
 }
@@ -227,7 +282,9 @@ export class View extends HTMLElement {
         super()
         this.history.addEventListener('popstate', ({ detail }) => {
             const resolved = this.resolveNavigation(detail.state)
-            this.renderer.goTo(resolved)
+            if (!this.#isValidNavigation(resolved)) return
+            Promise.resolve(this.renderer.goTo(resolved))
+                .catch(e => console.error(e))
         })
     }
     async open(book) {
@@ -273,16 +330,23 @@ export class View extends HTMLElement {
             let lastActive
             this.mediaOverlay.addEventListener('highlight', e => {
                 const resolved = this.resolveNavigation(e.detail.text)
+                if (!this.#isValidNavigation(resolved)) return
                 this.renderer.goTo(resolved)
                     .then(() => {
-                        const { doc } = this.renderer.getContents()
-                            .find(x => x.index = resolved.index)
-                        const el = resolved.anchor(doc)
-                        el.classList.add(activeClass)
-                        if (playbackActiveClass) el.ownerDocument
-                            .documentElement.classList.add(playbackActiveClass)
-                        lastActive = new WeakRef(el)
+                        try {
+                            const content = this.renderer.getContents()
+                                .find(x => x.index === resolved.index)
+                            const el = content?.doc ? resolved.anchor(content.doc) : null
+                            if (!el) return
+                            el.classList.add(activeClass)
+                            if (playbackActiveClass) el.ownerDocument
+                                .documentElement.classList.add(playbackActiveClass)
+                            lastActive = new WeakRef(el)
+                        } catch (error) {
+                            console.error(error)
+                        }
                     })
+                    .catch(error => console.error(error))
             })
             this.mediaOverlay.addEventListener('unhighlight', () => {
                 const el = lastActive?.deref()
@@ -306,16 +370,27 @@ export class View extends HTMLElement {
         this.tts = null
         this.mediaOverlay = null
     }
-    goToTextStart() {
-        return this.goTo(this.book.landmarks
+    #isValidNavigation(resolved) {
+        const index = resolved?.index
+        return Number.isInteger(index) && index >= 0
+            && index < (this.book?.sections?.length ?? 0)
+    }
+    async goToTextStart() {
+        const index = this.book.sections.findIndex(s => s.linear !== 'no')
+        const href = this.book.landmarks
             ?.find(m => m.type.includes('bodymatter') || m.type.includes('text'))
-            ?.href ?? this.book.sections.findIndex(s => s.linear !== 'no'))
+            ?.href
+        const resolved = await this.goTo(href ?? index)
+        if (resolved || href == null) return resolved
+        return this.goTo(index)
     }
     async init({ lastLocation, showTextStart }) {
-        const resolved = lastLocation ? this.resolveNavigation(lastLocation) : null
-        if (resolved) {
-            await this.renderer.goTo(resolved)
-            this.history.pushState(lastLocation)
+        if (lastLocation) {
+            const restored = await this.goTo(lastLocation)
+            if (!restored) {
+                console.warn(`Could not restore location ${lastLocation}; opening text start`)
+                await this.goToTextStart()
+            }
         }
         else if (showTextStart) await this.goToTextStart()
         else {
@@ -462,11 +537,15 @@ export class View extends HTMLElement {
     async showAnnotation(annotation) {
         const { value } = annotation
         const resolved = await this.goTo(value)
-        if (resolved) {
-            const { index, anchor } = resolved
-            const { doc } =  this.#getOverlayer(index)
-            const range = anchor(doc)
-            this.#emit('show-annotation', { value, index, range })
+        if (!resolved) return
+        const { index, anchor } = resolved
+        const obj = this.#getOverlayer(index)
+        if (!obj) return
+        try {
+            const range = anchor(obj.doc)
+            if (range) this.#emit('show-annotation', { value, index, range })
+        } catch (e) {
+            console.error(e)
         }
     }
     getCFI(index, range) {
@@ -500,6 +579,10 @@ export class View extends HTMLElement {
     }
     async goTo(target) {
         const resolved = this.resolveNavigation(target)
+        if (!this.#isValidNavigation(resolved)) {
+            console.error(`Could not resolve target ${target}`)
+            return null
+        }
         try {
             await this.renderer.goTo(resolved)
             this.history.pushState(target)
@@ -507,6 +590,7 @@ export class View extends HTMLElement {
         } catch(e) {
             console.error(e)
             console.error(`Could not go to ${target}`)
+            return null
         }
     }
     async goToFraction(frac) {

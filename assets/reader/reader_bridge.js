@@ -48,6 +48,7 @@ let styleConfig = {
     fontFamily: 'literata',
     lineHeight: 1.7,
     themeKind: 'light',
+    readingMode: 'pages',
     background: '#F7ECE8',
     text: '#2E2023',
 }
@@ -102,6 +103,8 @@ const applyStyle = () => {
         // covers those translucent regions; Flutter additionally clips the
         // WebView above the opaque action bar (see reader_screen.dart).
         renderer.setAttribute('margin', '64px')
+        renderer.setAttribute('flow',
+            styleConfig.readingMode === 'scroll' ? 'scrolled' : 'paginated')
         if (renderer.setStyles) renderer.setStyles(buildCSS(styleConfig))
         if (renderer.render) renderer.render()
     }
@@ -389,21 +392,59 @@ const scheduleHighlightRedraw = () => {
 // sections that are not currently rendered simply no-op inside foliate.
 view.addEventListener('create-overlay', scheduleHighlightRedraw)
 
+const validSectionIndex = index => Number.isInteger(index)
+    && index >= 0 && index < (view.book?.sections?.length ?? 0)
+
+// CFIs persisted in bookmarks, search-origin state and reading progress can
+// become stale after a book is re-imported or otherwise changed. foliate now
+// falls back to the start of a resolved section for stale range endpoints;
+// this wrapper covers CFIs whose spine item cannot be resolved at all.
+const goToCfiSafely = async cfi => {
+    try {
+        const resolved = await view.goTo(cfi)
+        if (validSectionIndex(resolved?.index)) return true
+    } catch (error) {
+        console.warn('CFI navigation failed', error)
+    }
+    console.warn('Unresolvable CFI; opening text start', cfi)
+    try {
+        await view.goToTextStart()
+    } catch (error) {
+        console.warn('CFI fallback navigation failed', error)
+    }
+    return false
+}
+
 window.moodReader = {
     async open(options) {
         try {
+            const openedAt = performance.now()
+            // The ZIP/EPUB/parser modules are needed for every book supported
+            // by this bridge. Start fetching and compiling them while the
+            // bytes cross the WebView IPC boundary instead of serializing
+            // module loading after the fetch has already finished.
+            const modulePreload = Promise.all([
+                import('./foliate/vendor/zip.js'),
+                import('./foliate/vendor/fflate.js'),
+                import('./foliate/epub.js'),
+                import('./foliate/paginator.js'),
+            ])
+            modulePreload.catch(() => {})
             const response = await fetch('book')
             if (!response.ok) throw new Error('book fetch failed: ' + response.status)
             const buffer = await response.arrayBuffer()
+            const fetchedAt = performance.now()
             if (!buffer.byteLength) throw new Error('book is empty')
             const magic = new Uint8Array(buffer.slice(0, 4))
             if (!(magic[0] === 0x50 && magic[1] === 0x4b))
                 throw new Error('not an EPUB zip archive')
             const file = new File([buffer], 'book.epub')
             await view.open(file)
+            const bookOpenedAt = performance.now()
             applyStyle()
             const cfi = options?.cfi
             await view.init({ lastLocation: cfi || null, showTextStart: !cfi })
+            const firstRenderedAt = performance.now()
             // Highlights can be pushed by Flutter before the book has finished
             // opening; the map is already current, so paint it now regardless
             // of that race.
@@ -436,6 +477,13 @@ window.moodReader = {
                 author: authorList,
                 sectionCount: view.book?.sections?.length ?? 0,
                 toc: flattenToc(view.book?.toc),
+                timing: {
+                    bytes: buffer.byteLength,
+                    fetchMs: Math.round(fetchedAt - openedAt),
+                    bookOpenMs: Math.round(bookOpenedAt - fetchedAt),
+                    firstRenderMs: Math.round(firstRenderedAt - bookOpenedAt),
+                    totalMs: Math.round(firstRenderedAt - openedAt),
+                },
             })
         } catch (error) {
             post('error', { message: String(error?.message ?? error) })
@@ -443,7 +491,7 @@ window.moodReader = {
     },
     next() { return view.next() },
     prev() { return view.prev() },
-    goToCfi(cfi) { return view.goTo(cfi) },
+    goToCfi(cfi) { return goToCfiSafely(cfi) },
     goToHref(href) { return view.goTo(href) },
     goToFraction(fraction) { return view.goToFraction(fraction) },
     setStyle(config) {
@@ -527,7 +575,7 @@ window.moodReader = {
     async goToSearchResult(cfi) {
         // foliate already annotates every search hit and re-applies those
         // annotations when a section is rendered; jumping only navigates.
-        await view.goTo(cfi)
+        await goToCfiSafely(cfi)
     },
     async clearSearchHighlight() {
         // Search annotations live in foliate's search registry, not in the

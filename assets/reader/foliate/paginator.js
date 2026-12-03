@@ -307,6 +307,13 @@ class View {
             'box-sizing': 'border-box',
             'padding': vertical ? `${gap}px 0` : `0 ${gap}px`,
             'column-width': 'auto',
+            // `flow` is observable and the same section document can be
+            // repaginated after it was columnized. Undo the multi-column
+            // properties that `columnize()` installs; in particular a stale
+            // `overflow: hidden` otherwise survives the switch to scrolling.
+            'column-gap': 'normal',
+            'column-fill': 'auto',
+            'overflow': 'visible',
             'height': 'auto',
             'width': 'auto',
         })
@@ -402,8 +409,11 @@ class View {
             const otherSide = this.#vertical ? 'height' : 'width'
             const contentSize = documentElement.getBoundingClientRect()[side]
             const expandedSize = contentSize
-            const { margin } = this.#layout
-            const padding = this.#vertical ? `0 ${margin}px` : `${margin}px 0`
+            // The host grid already reserves fixed vertical chrome space in
+            // scrolled mode. Do not also make that inset part of the scrollable
+            // document: it would scroll away and expose the text underneath
+            // the reader chrome after the first screenful.
+            const padding = '0'
             this.#element.style.padding = padding
             this.#iframe.style[side] = `${expandedSize}px`
             this.#element.style[side] = `${expandedSize}px`
@@ -460,6 +470,10 @@ export class Paginator extends HTMLElement {
     #touchState
     #touchScrolled
     #lastVisibleRange
+    #selectionActive = false
+    #selectionLock
+    #lastPointerType = ''
+    #selectionLockRequired = true
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -521,7 +535,12 @@ export class Paginator extends HTMLElement {
         }
         :host([flow="scrolled"]) #container {
             grid-column: 1 / -1;
-            grid-row: 1 / -1;
+            /* Keep the same fixed vertical reading inset as paginated mode.
+               foliate's stock scrolled layout uses the full height and instead
+               makes the margin part of the scrollable content; after a few
+               lines of scrolling that lets text run underneath the reader's
+               translucent top and progress chrome. */
+            grid-row: 2;
             overflow: auto;
         }
         #header {
@@ -567,7 +586,16 @@ export class Paginator extends HTMLElement {
         this.#footer = this.#root.getElementById('footer')
 
         this.#observer.observe(this.#container)
-        this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
+        this.#container.addEventListener('scroll', () => {
+            // Chromium's touch-selection edge autoscroll writes directly to
+            // the container. Reversing only on touchend is too late: the
+            // columns can remain visibly half-translated while the selection
+            // is still open. Keep the aligned offset pinned for every scroll
+            // notification caused by that native gesture.
+            if (!this.scrolled && this.#selectionActive && this.#selectionLockRequired)
+                this.#enforceSelectionLock()
+            this.dispatchEvent(new Event('scroll'))
+        })
         this.#container.addEventListener('scroll', debounce(() => {
             if (this.scrolled) {
                 if (this.#justAnchored) this.#justAnchored = false
@@ -611,17 +639,40 @@ export class Paginator extends HTMLElement {
             // those adjustments as an edge drag makes foliate turn pages by
             // itself. The range then spans whole columns/pages and WebView
             // paints the enormous pink blocks seen on phones.
-            doc.addEventListener('pointerdown', e =>
-                isPointerSelecting = e.pointerType === 'mouse')
+            doc.addEventListener('pointerdown', e => {
+                this.#lastPointerType = e.pointerType ?? ''
+                isPointerSelecting = e.pointerType === 'mouse'
+            })
             doc.addEventListener('pointerup', () => isPointerSelecting = false)
             let isKeyboardSelecting = false
             doc.addEventListener('keydown', () => isKeyboardSelecting = true)
             doc.addEventListener('keyup', () => isKeyboardSelecting = false)
             doc.addEventListener('selectionchange', () => {
+                const sel = doc.getSelection()
+                const selectionActive = !!sel && !sel.isCollapsed
+                    && sel.toString().trim().length > 0
+                if (selectionActive) {
+                    if (!this.#selectionActive
+                        || this.#selectionLock?.index !== this.#index) {
+                        this.#selectionLock = {
+                            index: this.#index,
+                            offset: this.#container[this.scrollProp],
+                        }
+                        // Mouse selection has a deliberate paginate-by-drag
+                        // path below. Touch selection does not; on Android the
+                        // same edge gesture is Chromium's autoscroll and must
+                        // be pinned instead.
+                        this.#selectionLockRequired = this.#lastPointerType !== 'mouse'
+                    }
+                    this.#selectionActive = true
+                } else {
+                    const wasActive = this.#selectionActive
+                    this.#selectionActive = false
+                    if (wasActive) this.#restoreSelectionLock()
+                }
                 if (this.scrolled) return
                 const range = this.#lastVisibleRange
                 if (!range) return
-                const sel = doc.getSelection()
                 if (!sel.rangeCount) return
                 if (isPointerSelecting && sel.type === 'Range')
                     checkPointerSelection(range, sel)
@@ -796,6 +847,9 @@ export class Paginator extends HTMLElement {
     get viewSize() {
         return this.#view.element.getBoundingClientRect()[this.sideProp]
     }
+    get scrollableSize() {
+        return Math.max(1, this.viewSize - this.size)
+    }
     get start() {
         return Math.abs(this.#container[this.scrollProp])
     }
@@ -847,6 +901,7 @@ export class Paginator extends HTMLElement {
         }
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
+            startY: touch?.screenY,
             t: e.timeStamp,
             vx: 0, xy: 0,
         }
@@ -856,12 +911,41 @@ export class Paginator extends HTMLElement {
         if (!state) return
         if (state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
-        if (this.scrolled || state.pinched) return
+        if (this.scrolled) {
+            if (!state.pinched) {
+                const touch = e.changedTouches[0]
+                const y = touch.screenY
+                // Native scrolling cannot move beyond the top of a section, so
+                // no scroll event is generated there. An intentional downward
+                // pull at the top is the backward continuation gesture: load
+                // the previous linear section at its end. The one-shot flag
+                // prevents a long finger drag from queueing multiple sections.
+                if (!this.#locked && !state.boundaryNavigated
+                    && state.startY != null && state.startY - y < -56
+                    && this.start === 0 && this.#adjacentIndex(-1) != null) {
+                    state.boundaryNavigated = true
+                    this.prev()
+                }
+                state.x = touch.screenX
+                state.y = y
+                state.t = e.timeStamp
+            }
+            return
+        }
+        if (state.pinched) return
         if (e.touches.length > 1) {
             if (this.#touchScrolled) e.preventDefault()
             return
         }
         e.preventDefault()
+        // Chromium expands touch selections while the same finger moves near
+        // the viewport edge. That gesture must never be interpreted as a
+        // horizontal page pan; otherwise the touchend snap either leaves the
+        // columns between pages or turns a page the user never asked for.
+        if (this.#selectionActive) {
+            this.#enforceSelectionLock()
+            return
+        }
         const touch = e.changedTouches[0]
         const x = touch.screenX, y = touch.screenY
         const dx = state.x - x, dy = state.y - y
@@ -874,10 +958,38 @@ export class Paginator extends HTMLElement {
         this.#touchScrolled = true
         this.scrollBy(dx, dy)
     }
+    #enforceSelectionLock() {
+        const lock = this.#selectionLock
+        if (!lock || lock.index !== this.#index) return
+        const element = this.#container
+        const { scrollProp } = this
+        if (Math.abs(element[scrollProp] - lock.offset) > 0.5)
+            element[scrollProp] = lock.offset
+    }
+    #restoreSelectionLock() {
+        const lock = this.#selectionLock
+        this.#selectionLock = null
+        if (!lock || this.scrolled) return
+        // Let the browser finish collapsing/updating the selection first;
+        // then undo any scroll-into-view offset it may have applied while the
+        // finger approached the edge. The lock is the exact aligned page
+        // offset from selection start, not a nearest-page guess.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (lock.index !== this.#index) return
+            const element = this.#container
+            const { scrollProp } = this
+            if (Math.abs(element[scrollProp] - lock.offset) > 0.5)
+                element[scrollProp] = lock.offset
+        }))
+    }
     #onTouchEnd() {
         const state = this.#touchState
         this.#touchScrolled = false
         if (!state || this.scrolled) return
+        if (this.#selectionActive) {
+            this.#enforceSelectionLock()
+            return
+        }
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at
@@ -891,11 +1003,10 @@ export class Paginator extends HTMLElement {
     #getRectMapper() {
         if (this.scrolled) {
             const size = this.viewSize
-            const margin = this.#margin
             return this.#vertical
                 ? ({ left, right }) =>
-                    ({ left: size - right - margin, right: size - left - margin })
-                : ({ top, bottom }) => ({ left: top + margin, right: bottom + margin })
+                    ({ left: size - right, right: size - left })
+                : ({ top, bottom }) => ({ left: top, right: bottom })
         }
         const pxSize = this.pages * this.size
         return this.#rtl
@@ -907,7 +1018,7 @@ export class Paginator extends HTMLElement {
     }
     async #scrollToRect(rect, reason) {
         if (this.scrolled) {
-            const offset = this.#getRectMapper()(rect).left - this.#margin
+            const offset = this.#getRectMapper()(rect).left
             return this.#scrollTo(offset, reason)
         }
         const offset = this.#getRectMapper()(rect).left
@@ -958,7 +1069,7 @@ export class Paginator extends HTMLElement {
         }
         // if anchor is a fraction
         if (this.scrolled) {
-            await this.#scrollTo(anchor * this.viewSize, reason)
+            await this.#scrollTo(anchor * this.scrollableSize, reason)
             return
         }
         const { pages } = this
@@ -969,7 +1080,7 @@ export class Paginator extends HTMLElement {
     }
     #getVisibleRange() {
         if (this.scrolled) return getVisibleRange(this.#view.document,
-            this.start + this.#margin, this.end - this.#margin, this.#getRectMapper())
+            this.start, this.end, this.#getRectMapper())
         const size = this.#rtl ? -this.size : this.size
         return getVisibleRange(this.#view.document,
             this.start - size, this.end - size, this.#getRectMapper())
@@ -984,7 +1095,7 @@ export class Paginator extends HTMLElement {
 
         const index = this.#index
         const detail = { reason, range, index }
-        if (this.scrolled) detail.fraction = this.start / this.viewSize
+        if (this.scrolled) detail.fraction = this.start / this.scrollableSize
         else if (this.pages > 0) {
             const { page, pages } = this
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'
@@ -992,6 +1103,20 @@ export class Paginator extends HTMLElement {
             detail.size = 1 / (pages - 2)
         }
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
+        // Deliberate page turns made by checkPointerSelection are aligned
+        // positions and become the new selection lock. Native scroll-into-view
+        // events (`reason === 'scroll'`) must not overwrite it.
+        if (this.#selectionActive && reason !== 'scroll') this.#selectionLock = {
+            index,
+            offset: this.#container[this.scrollProp],
+        }
+        // Scrolled mode is chapter-by-chapter in foliate's single-iframe
+        // renderer. Chain the next linear section when the user's scroll
+        // settles at the bottom so the mode behaves like continuous reading
+        // rather than requiring a page-turn tap at every chapter boundary.
+        if (this.scrolled && reason === 'scroll' && !this.#locked
+            && this.viewSize - this.end <= 2
+            && this.#adjacentIndex(1) != null) this.next()
     }
     async #display(promise) {
         const { index, src, anchor, onLoad, select } = await promise
@@ -1019,8 +1144,18 @@ export class Paginator extends HTMLElement {
             }))
             this.#view = view
         }
-        await this.scrollToAnchor((typeof anchor === 'function'
-            ? anchor(this.#view.document) : anchor) ?? 0, select)
+        try {
+            const resolvedAnchor = (typeof anchor === 'function'
+                ? anchor(this.#view.document) : anchor) ?? 0
+            await this.scrollToAnchor(resolvedAnchor, select)
+        } catch (e) {
+            // Persisted CFIs can outlive the exact text they point at. A
+            // range-resolution failure must not abort navigation (or the
+            // initial book open); the nearest safe position is the start of
+            // the section that the CFI did resolve to.
+            console.warn('Could not resolve navigation anchor; using section start', e)
+            await this.scrollToAnchor(0, select)
+        }
         if (hasFocus) this.focusView()
     }
     #canGoToIndex(index) {

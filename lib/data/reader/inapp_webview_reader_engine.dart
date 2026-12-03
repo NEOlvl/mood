@@ -49,6 +49,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   List<ReaderHighlight> _highlights = const [];
   bool _openRequested = false;
   bool _disposed = false;
+  DateTime? _openStartedAt;
 
   @override
   Stream<ReaderRelocateEvent> get relocations => _relocations.stream;
@@ -105,11 +106,13 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     _openRequested = false;
     final settings = _settings ?? ReaderSettings.initial;
     final theme = _theme ?? ReaderThemeTokens.light;
+    await _applyWebViewScrollSettings(settings);
     await _evaluate(
       'window.moodReader && window.moodReader.setStyle'
       '(${jsonEncode(_styleConfig(settings, theme))})',
     );
     final cfi = _pendingOpenCfi;
+    _openStartedAt = DateTime.now();
     await _evaluate(
       'window.moodReader && window.moodReader.open('
       '${jsonEncode(<String, Object?>{'cfi': cfi})})',
@@ -129,6 +132,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       'fontFamily': settings.fontFamily.name,
       'lineHeight': settings.lineHeight.value,
       'themeKind': settings.themeKind.name,
+      'readingMode': settings.readingMode.name,
       'background': _hexColor(theme.background),
       'text': _hexColor(theme.textPrimary),
     };
@@ -139,6 +143,55 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
     final g = (color.g * 255).round().toRadixString(16).padLeft(2, '0');
     final b = (color.b * 255).round().toRadixString(16).padLeft(2, '0');
     return '#$r$g$b'.toUpperCase();
+  }
+
+  InAppWebViewSettings _webViewSettings(ReaderReadingMode readingMode) {
+    // The plugin implements disabled scrolling by rewriting or consuming the
+    // native move events before they reach the DOM. That is harmless in the
+    // paginated mode (where foliate owns horizontal paging), but it would make
+    // foliate's inner scrolled container impossible to move. Keep the outer
+    // WebView locked only for page mode; the document itself is viewport-sized
+    // in both modes, so enabling these flags for scroll mode does not make the
+    // outer page scroll instead of the reader container.
+    final lockOuterScroll = readingMode == ReaderReadingMode.pages;
+    return InAppWebViewSettings(
+      resourceCustomSchemes: const ['moodreader'],
+      useShouldInterceptRequest: Platform.isAndroid,
+      transparentBackground: true,
+      disableVerticalScroll: lockOuterScroll,
+      disableHorizontalScroll: lockOuterScroll,
+      supportZoom: false,
+      javaScriptEnabled: true,
+      domStorageEnabled: false,
+      // All reader resources are local and are served through
+      // shouldInterceptRequest. Blocking network loads also keeps the
+      // release WebView independent of the INTERNET permission: Android
+      // otherwise throws while applying the plugin default
+      // blockNetworkLoads=false, leaving the EPUB surface blank.
+      blockNetworkLoads: true,
+      // The reader draws its own selection pill in Flutter. Android's
+      // native floating action mode would otherwise cover that pill;
+      // disabling the WebView context menu keeps the DOM selection itself
+      // (and therefore selectionchange/CFI reporting) intact while
+      // suppressing the system Copy/Share toolbar.
+      disableContextMenu: true,
+      disabledActionModeMenuItems:
+          ActionModeMenuItem.MENU_ITEM_SHARE |
+          ActionModeMenuItem.MENU_ITEM_WEB_SEARCH |
+          ActionModeMenuItem.MENU_ITEM_PROCESS_TEXT,
+    );
+  }
+
+  Future<void> _applyWebViewScrollSettings(ReaderSettings settings) async {
+    try {
+      await _controller?.setSettings(
+        settings: _webViewSettings(settings.readingMode),
+      );
+    } catch (_) {
+      // Older platform implementations may not support updating every setting
+      // dynamically. The JS flow attribute is still applied; Android release
+      // builds use the current implementation where this is supported.
+    }
   }
 
   Future<void> _evaluate(String source) async {
@@ -156,6 +209,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   ) async {
     _settings = settings;
     _theme = theme;
+    await _applyWebViewScrollSettings(settings);
     if (_bridgeReady) {
       await _evaluate(
         'window.moodReader && window.moodReader.setStyle'
@@ -239,6 +293,23 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
               );
             }
           }
+        }
+        final openStartedAt = _openStartedAt;
+        if (openStartedAt != null) {
+          final timing = payload['timing'];
+          final timingSuffix = timing is Map
+              ? ' fetchMs=${_intValue(timing['fetchMs'])}'
+                    ' bookOpenMs=${_intValue(timing['bookOpenMs'])}'
+                    ' firstRenderMs=${_intValue(timing['firstRenderMs'])}'
+                    ' jsTotalMs=${_intValue(timing['totalMs'])}'
+                    ' bytes=${_intValue(timing['bytes'])}'
+              : '';
+          debugPrint(
+            'MoodReaderTiming readyMs='
+            '${DateTime.now().difference(openStartedAt).inMilliseconds} '
+            'sections=${_intValue(payload['sectionCount'])}$timingSuffix',
+          );
+          _openStartedAt = null;
         }
         _readyEvents.add(
           ReaderReadyEvent(
@@ -563,7 +634,12 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       return null;
     }
     try {
+      final watch = Stopwatch()..start();
       final bytes = await File(path).readAsBytes();
+      debugPrint(
+        'MoodReaderTiming readBookBytesMs=${watch.elapsedMilliseconds} '
+        'bytes=${bytes.length}',
+      );
       _bookBytes = bytes;
       return bytes;
     } catch (error) {
@@ -610,32 +686,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
   Widget buildView(BuildContext context) {
     return InAppWebView(
       initialUrlRequest: URLRequest(url: WebUri('$origin/reader.html')),
-      initialSettings: InAppWebViewSettings(
-        resourceCustomSchemes: const ['moodreader'],
-        useShouldInterceptRequest: Platform.isAndroid,
-        transparentBackground: true,
-        disableVerticalScroll: true,
-        disableHorizontalScroll: true,
-        supportZoom: false,
-        javaScriptEnabled: true,
-        domStorageEnabled: false,
-        // All reader resources are local and are served through
-        // shouldInterceptRequest. Blocking network loads also keeps the
-        // release WebView independent of the INTERNET permission: Android
-        // otherwise throws while applying the plugin default
-        // blockNetworkLoads=false, leaving the EPUB surface blank.
-        blockNetworkLoads: true,
-        // The reader draws its own selection pill in Flutter. Android's
-        // native floating action mode would otherwise cover that pill;
-        // disabling the WebView context menu keeps the DOM selection itself
-        // (and therefore selectionchange/CFI reporting) intact while
-        // suppressing the system Copy/Share toolbar.
-        disableContextMenu: true,
-        disabledActionModeMenuItems:
-            ActionModeMenuItem.MENU_ITEM_SHARE |
-            ActionModeMenuItem.MENU_ITEM_WEB_SEARCH |
-            ActionModeMenuItem.MENU_ITEM_PROCESS_TEXT,
-      ),
+      initialSettings: _webViewSettings(ReaderReadingMode.pages),
       onWebViewCreated: _onWebViewCreated,
       onLoadResourceWithCustomScheme: (controller, request) =>
           _onCustomScheme(request),

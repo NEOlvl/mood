@@ -801,6 +801,23 @@ class Loader {
         }
         if (!str) return null
 
+        // Plain-text chapters (especially the ones generated from TXT imports)
+        // normally contain no resources, stylesheets or inline CSS. The generic
+        // path below parses the complete XHTML document, serializes it again,
+        // and then makes the iframe parse the serialized copy a second time.
+        // For a large TXT chapter that triple-pass dominated reader startup.
+        // A conservative lexical scan lets resource-free documents go straight
+        // to the iframe; documents with any reference-like construct keep the
+        // full rewriting path. Internal links (`<a href>`) intentionally do not
+        // force the slow path because they are navigation targets, not loads.
+        const mayLoadResources =
+            /<\s*(?:[a-z][\w.-]*:)?(?:script|img|input|iframe|video|audio|source|track|embed|object|link|image|use)\b[^>]*(?:\s(?:src|href|xlink:href|data|poster|srcset)\s*=)/i.test(str)
+            || /<\s*style\b|\sstyle\s*=|\sbackground\s*=|<\?xml-stylesheet/i.test(str)
+        if ([MIME.XHTML, MIME.HTML].includes(mediaType)
+            && !mayLoadResources) {
+            return this.createURL(href, str, item.mediaType, parent)
+        }
+
         // note that one can also just use `replaceString` for everything:
         // ```
         // const replaced = await this.replaceString(str, href, parents)
