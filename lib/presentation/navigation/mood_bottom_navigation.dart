@@ -38,6 +38,28 @@ int nearestNavigationIndex(double position, int maxIndex) {
 }
 
 @visibleForTesting
+double clampedNavigationPillCenter({
+  required double position,
+  required double tabWidth,
+  required double width,
+  required double pillWidth,
+  required double scale,
+  double edgeInset = 2,
+}) {
+  if (tabWidth <= 0 || width <= 0 || pillWidth <= 0 || scale <= 0) {
+    return 0;
+  }
+  final rawCenter = (position + 0.5) * tabWidth;
+  final halfWidth = pillWidth * scale / 2;
+  final minCenter = halfWidth + edgeInset;
+  final maxCenter = width - halfWidth - edgeInset;
+  if (maxCenter < minCenter) {
+    return width / 2;
+  }
+  return rawCenter.clamp(minCenter, maxCenter).toDouble();
+}
+
+@visibleForTesting
 bool navigationPillHitTest({
   required Offset localPosition,
   required double pillPosition,
@@ -49,9 +71,7 @@ bool navigationPillHitTest({
   if (tabWidth <= 0 || pillWidth <= 0 || height <= 0) {
     return false;
   }
-  final clampedPosition = pillPosition
-      .clamp(-0.22, maxIndex + 0.22)
-      .toDouble();
+  final clampedPosition = pillPosition.clamp(-0.22, maxIndex + 0.22).toDouble();
   final centerX = (clampedPosition + 0.5) * tabWidth;
   final insideX =
       localPosition.dx >= centerX - pillWidth / 2 &&
@@ -86,8 +106,9 @@ class MoodBottomNavigation extends StatefulWidget {
 }
 
 class _MoodBottomNavigationState extends State<MoodBottomNavigation>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _pillPosition;
+  late final AnimationController _pillScale;
   var _dragging = false;
   var _dragStartPosition = 0.0;
   var _lastDragTarget = 0;
@@ -101,6 +122,7 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
       vsync: this,
       value: widget.currentIndex.toDouble(),
     );
+    _pillScale = AnimationController.unbounded(vsync: this, value: 1);
   }
 
   @override
@@ -113,6 +135,7 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
 
   @override
   void dispose() {
+    _pillScale.dispose();
     _pillPosition.dispose();
     super.dispose();
   }
@@ -132,6 +155,25 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
         _pillPosition.value,
         target.toDouble(),
         velocity,
+      ),
+    );
+  }
+
+  void _animatePillScale(double target) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _pillScale.value = target;
+      return;
+    }
+    // Slightly underdamped, but not loose: the pill feels physically picked
+    // up while the overshoot remains small enough for a navigation control.
+    _pillScale.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 0.75, stiffness: 320, damping: 21),
+        _pillScale.value,
+        target,
+        0,
       ),
     );
   }
@@ -161,6 +203,7 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
     _dragging = true;
     _lastDragTarget = widget.currentIndex;
     _pillPosition.stop();
+    _animatePillScale(1.15);
     _dragStartPosition = _pillPosition.value
         .clamp(0.0, _maxIndex.toDouble())
         .toDouble();
@@ -198,6 +241,7 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
       widget.onSelect(target);
     }
     _dragging = false;
+    _animatePillScale(1);
     final velocity = tabWidth == 0
         ? 0.0
         : details.velocity.pixelsPerSecond.dx / tabWidth;
@@ -209,6 +253,7 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
       return;
     }
     _dragging = false;
+    _animatePillScale(1);
     _settlePill(widget.currentIndex);
   }
 
@@ -267,9 +312,13 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
                             _endDrag(details, tabWidth),
                         onHorizontalDragCancel: _cancelDrag,
                         child: Stack(
+                          clipBehavior: Clip.none,
                           children: [
                             AnimatedBuilder(
-                              animation: _pillPosition,
+                              animation: Listenable.merge([
+                                _pillPosition,
+                                _pillScale,
+                              ]),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: tokens.surface.withValues(alpha: 0.60),
@@ -295,13 +344,26 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
                                 final position = _pillPosition.value
                                     .clamp(-0.22, _maxIndex + 0.22)
                                     .toDouble();
-                                final centerX = (position + 0.5) * tabWidth;
+                                final scale = _pillScale.value;
+                                final centerX = clampedNavigationPillCenter(
+                                  position: position,
+                                  tabWidth: tabWidth,
+                                  width: constraints.maxWidth,
+                                  pillWidth: pillWidth,
+                                  scale: scale,
+                                );
                                 return Positioned(
                                   left: centerX - pillWidth / 2,
                                   top: 0,
                                   bottom: 0,
                                   width: pillWidth,
-                                  child: IgnorePointer(child: pill),
+                                  child: IgnorePointer(
+                                    child: Transform.scale(
+                                      key: const Key('navigation-pill-scale'),
+                                      scale: scale,
+                                      child: pill,
+                                    ),
+                                  ),
                                 );
                               },
                             ),
