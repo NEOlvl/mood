@@ -76,7 +76,7 @@ class _HomeContent extends ConsumerWidget {
     final books = ref.watch(filteredBooksProvider);
     final recentBooks = ref.watch(recentBooksProvider);
     final continueReading = ref.watch(continueReadingProvider);
-    final gridAspectRatio = _libraryGridAspectRatio(context);
+    final gridAspectRatio = bookGridChildAspectRatio(context);
 
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -287,8 +287,8 @@ class _HomeContent extends ConsumerWidget {
                   );
                 }, childCount: items.length),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 18,
+                  crossAxisCount: bookGridCrossAxisCount,
+                  mainAxisSpacing: bookGridMainAxisSpacing,
                   crossAxisSpacing: MoodLayoutTokens.gridSpacing,
                   childAspectRatio: gridAspectRatio,
                 ),
@@ -302,34 +302,6 @@ class _HomeContent extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// Computes the grid cell ratio from the real narrow-screen cell width rather
-/// than using one global constant. A fixed 0.5 ratio fits wide emulators but
-/// under-allocates the two-line title/author block on 320–360dp phones, which
-/// makes debug builds paint Flutter's black/yellow overflow ribbon.
-double _libraryGridAspectRatio(BuildContext context) {
-  const crossAxisCount = 3;
-  final screenWidth = MediaQuery.sizeOf(context).width;
-  final cellWidth =
-      (screenWidth -
-          MoodLayoutTokens.screenPadding * 2 -
-          MoodLayoutTokens.gridSpacing * (crossAxisCount - 1)) /
-      crossAxisCount;
-  if (!cellWidth.isFinite || cellWidth <= 0) {
-    return 0.46;
-  }
-
-  final textScaler = MediaQuery.textScalerOf(context);
-  // Cover (2:3) + 6dp gap + up to two lines of the 12/1.25 Lora title +
-  // 2dp gap + one 11dp author line + a small rounding allowance.
-  final titleHeight = textScaler.scale(12 * 1.25 * 2);
-  final authorHeight = textScaler.scale(11 * 1.3);
-  final cellHeight = cellWidth * 1.5 + 6 + titleHeight + 2 + authorHeight + 4;
-  if (!cellHeight.isFinite || cellHeight <= 0) {
-    return 0.46;
-  }
-  return (cellWidth / cellHeight).clamp(0.35, 0.58).toDouble();
 }
 
 class _AddBookButton extends StatelessWidget {
