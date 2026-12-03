@@ -3,6 +3,37 @@ import 'package:mood/domain/entities/book.dart';
 import 'package:mood/presentation/components/mood_book_cover.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
+const bookGridCrossAxisCount = 3;
+const bookGridMainAxisSpacing = 18.0;
+
+/// Computes the shared book-grid cell ratio from the real narrow-screen cell
+/// width rather than using one global constant. The calculation reserves room
+/// for the 2:3 cover plus the two-line title/author block at the active text
+/// scale, so the cover itself can always keep the same width and aspect in the
+/// library, favorites and bookmarks grids.
+double bookGridChildAspectRatio(BuildContext context) {
+  final screenWidth = MediaQuery.sizeOf(context).width;
+  final cellWidth =
+      (screenWidth -
+          MoodLayoutTokens.screenPadding * 2 -
+          MoodLayoutTokens.gridSpacing * (bookGridCrossAxisCount - 1)) /
+      bookGridCrossAxisCount;
+  if (!cellWidth.isFinite || cellWidth <= 0) {
+    return 0.46;
+  }
+
+  final textScaler = MediaQuery.textScalerOf(context);
+  // Cover (2:3) + 6dp gap + up to two lines of the 12/1.25 Lora title +
+  // 2dp gap + one 11dp author line + a small rounding allowance.
+  final titleHeight = textScaler.scale(12 * 1.25 * 2);
+  final authorHeight = textScaler.scale(11 * 1.3);
+  final cellHeight = cellWidth * 1.5 + 6 + titleHeight + 2 + authorHeight + 4;
+  if (!cellHeight.isFinite || cellHeight <= 0) {
+    return 0.46;
+  }
+  return (cellWidth / cellHeight).clamp(0.35, 0.58).toDouble();
+}
+
 class BookGridTile extends StatelessWidget {
   const BookGridTile({required this.book, required this.onTap, super.key});
 

@@ -28,11 +28,6 @@ class BookmarksScreen extends ConsumerWidget {
             ),
           ),
           data: (items) {
-            final scaleExtra = (MediaQuery.textScalerOf(context).scale(1) - 1)
-                .clamp(0.0, 0.6)
-                .toDouble();
-            final gridAspectRatio = 0.5 / (1 + scaleExtra * 0.22);
-
             return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
@@ -77,10 +72,10 @@ class BookmarksScreen extends ConsumerWidget {
                         );
                       }, childCount: items.length),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 18,
+                        crossAxisCount: bookGridCrossAxisCount,
+                        mainAxisSpacing: bookGridMainAxisSpacing,
                         crossAxisSpacing: MoodLayoutTokens.gridSpacing,
-                        childAspectRatio: gridAspectRatio,
+                        childAspectRatio: bookGridChildAspectRatio(context),
                       ),
                     ),
                   ),

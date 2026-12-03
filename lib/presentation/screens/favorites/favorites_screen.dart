@@ -76,13 +76,12 @@ class FavoritesScreen extends ConsumerWidget {
                         onTap: () => context.push('/books/${book.id}'),
                       );
                     }, childCount: books.length),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: MoodLayoutTokens.gridSpacing,
-                          crossAxisSpacing: MoodLayoutTokens.gridSpacing,
-                          childAspectRatio: 0.53,
-                        ),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: bookGridCrossAxisCount,
+                      mainAxisSpacing: bookGridMainAxisSpacing,
+                      crossAxisSpacing: MoodLayoutTokens.gridSpacing,
+                      childAspectRatio: bookGridChildAspectRatio(context),
+                    ),
                   ),
                 );
               },
