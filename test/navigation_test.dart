@@ -58,6 +58,27 @@ void main() {
     expect(selected, 2);
   });
 
+  test('clampedNavigationPillCenter keeps scaled pill inside both ends', () {
+    const width = 371.0;
+    const tabWidth = width / 4;
+    const pillWidth = 88.0;
+
+    for (final scale in [1.0, 1.15]) {
+      for (final position in [-0.22, 0.0, 3.0, 3.22]) {
+        final center = clampedNavigationPillCenter(
+          position: position,
+          tabWidth: tabWidth,
+          width: width,
+          pillWidth: pillWidth,
+          scale: scale,
+        );
+        final halfWidth = pillWidth * scale / 2;
+        expect(center - halfWidth, greaterThanOrEqualTo(2));
+        expect(center + halfWidth, lessThanOrEqualTo(width - 2));
+      }
+    }
+  });
+
   test('navigationPillHitTest accepts only the active pill bounds', () {
     const height = 48.0;
     bool hit(double x, [double y = 24]) => navigationPillHitTest(
@@ -88,14 +109,40 @@ void main() {
     await tester.pump();
 
     final rect = tester.getRect(find.byType(MoodBottomNavigation));
-    final activePillCenter = Offset(
-      rect.left + rect.width / 8,
-      rect.center.dy,
-    );
+    final activePillCenter = Offset(rect.left + rect.width / 8, rect.center.dy);
     await tester.dragFrom(activePillCenter, const Offset(180, 0));
     await tester.pump();
 
     expect(selected, greaterThanOrEqualTo(1));
+  });
+
+  testWidgets('active pill scales up during drag and returns on release', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_NavigationHarness(onSelect: (_) {}));
+    await tester.pump();
+
+    double pillScale() {
+      final transform = tester.widget<Transform>(
+        find.byKey(const Key('navigation-pill-scale')),
+      );
+      return transform.transform.getMaxScaleOnAxis();
+    }
+
+    final rect = tester.getRect(find.byType(MoodBottomNavigation));
+    final activePillCenter = Offset(rect.left + rect.width / 8, rect.center.dy);
+    final gesture = await tester.startGesture(activePillCenter);
+    await gesture.moveBy(const Offset(28, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    expect(pillScale(), greaterThan(1.05));
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(pillScale(), closeTo(1, 0.02));
   });
 
   testWidgets('horizontal drag outside the active pill does not move it', (
