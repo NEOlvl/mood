@@ -1,4 +1,4 @@
-# Mood development notes
+﻿# Mood development notes
 
 ## Toolchain
 
@@ -18,7 +18,7 @@ flutter build apk --debug
 flutter build ios --debug --no-codesign
 ```
 
-On this Windows machine the SDK was installed outside the repository at `C:\dev\flutter`.
+On this Windows machine the SDK was installed outside the repository at `C:\dev\mood-project\devkit\flutter`.
 
 ## Project conventions
 
