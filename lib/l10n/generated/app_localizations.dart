@@ -1369,7 +1369,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsIconLight.
   ///
   /// In ru, this message translates to:
-  /// **'Медная'**
+  /// **'Светлая'**
   String get settingsIconLight;
 
   /// No description provided for @settingsIconDark.

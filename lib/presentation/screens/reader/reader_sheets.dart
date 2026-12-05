@@ -211,7 +211,7 @@ class TocSheetContent extends StatelessWidget {
                   label: item.label,
                   child: Material(
                     color: current
-                        ? tokens.accent.withValues(alpha: 0.08)
+                        ? tokens.primary.withValues(alpha: 0.08)
                         : tokens.surface,
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
@@ -231,7 +231,7 @@ class TocSheetContent extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: current ? tokens.accent : tokens.border,
+                            color: current ? tokens.primary : tokens.border,
                             width: current ? 1.5 : 1,
                           ),
                         ),
@@ -250,7 +250,7 @@ class TocSheetContent extends StatelessWidget {
                                           child: Container(
                                             width: 1.5,
                                             color: current
-                                                ? tokens.accent
+                                                ? tokens.primary
                                                 : tokens.border,
                                           ),
                                         ),
@@ -262,7 +262,7 @@ class TocSheetContent extends StatelessWidget {
                                             height: 8,
                                             decoration: BoxDecoration(
                                               color: current
-                                                  ? tokens.accent
+                                                  ? tokens.primary
                                                   : tokens.textSecondary
                                                         .withValues(
                                                           alpha: 0.45,
@@ -276,7 +276,7 @@ class TocSheetContent extends StatelessWidget {
                                   : Container(
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
-                                        color: tokens.accent,
+                                        color: tokens.primary,
                                         borderRadius: BorderRadius.circular(9),
                                       ),
                                       child: Text(
