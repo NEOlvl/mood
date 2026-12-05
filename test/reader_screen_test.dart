@@ -387,7 +387,7 @@ void main() {
           .color;
     }
 
-    final selectedColor = ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').accent.withValues(
+    final selectedColor = ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').primary.withValues(
       alpha: 0.08,
     );
     expect(rowColor(0), ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').surface);
