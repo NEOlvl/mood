@@ -346,8 +346,21 @@ class DriftLibraryRepository implements LibraryRepository {
     // Imported books and extracted covers are copied into the application
     // support directory. Delete only paths inside that directory; external
     // picker/document locations must never be touched.
-    await _deleteOwnedFile(row.filePath);
-    await _deleteOwnedFile(row.coverPath);
+    if (!await _hasBookFileReference(row.filePath)) {
+      await _deleteOwnedFile(row.filePath);
+    }
+    final coverPath = row.coverPath;
+    if (coverPath != null && !await _hasBookFileReference(coverPath)) {
+      await _deleteOwnedFile(coverPath);
+    }
+  }
+
+  Future<bool> _hasBookFileReference(String path) {
+    final query = _database.select(_database.books)
+      ..where(
+        (table) => table.filePath.equals(path) | table.coverPath.equals(path),
+      );
+    return query.getSingleOrNull().then((row) => row != null);
   }
 
   Future<void> _deleteOwnedFile(String? path) async {

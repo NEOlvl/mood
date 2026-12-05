@@ -1,7 +1,7 @@
 name: mood
 description: Offline-first reader for EPUB, FB2, PDF and TXT books.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.14.0
@@ -31,6 +31,8 @@ dependencies:
   charset: 2.0.1
   flutter_inappwebview: 6.2.0-beta.3
   pdfrx: 3.1.0
+  tesseract_ocr: 0.6.0
+  ffi: 2.2.0
   package_info_plus: 10.2.2
 
 dev_dependencies:
@@ -52,10 +54,14 @@ flutter:
   assets:
     - assets/books/
     - assets/brand/splash-screen-portrait.webp
+    - assets/brand/slots/
     - assets/fonts/
     - assets/reader/
     - assets/reader/foliate/
     - assets/reader/foliate/vendor/
+    - assets/tessdata_config.json
+    - assets/tessdata/eng.traineddata
+    - assets/tessdata/rus.traineddata
   fonts:
     - family: Cormorant Garamond
       fonts:

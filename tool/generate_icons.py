@@ -1,103 +1,142 @@
 #!/usr/bin/env python3
 """Brand-asset generator for Mood.
 
-The canonical artwork is assets/brand/mood-icon-artwork.jpg, supplied as a
-rounded-square rendering on a black matte. This script removes that matte,
-reconstructs the corner pixels for full-bleed uses, and writes the icon family:
+The artwork is fully procedural: a four-point spark over a tonal wave,
+per the design spec in docs/design/theme-spec.md (variant 3: colored spark
+with wave). No source bitmap is required. The script writes the icon family
+for every launcher-icon slot:
 
-  assets/brand/icon-1024.png              full-bleed store/legacy source
-  assets/brand/icon-foreground.png        adaptive-icon foreground
-  assets/brand/icon-monochrome.png        sparkle silhouette for themed icons
-  assets/brand/splash-icon.png            rounded artwork on transparency
-  assets/brand/splash-icon-android12.png  full artwork for the Android 12 mask
+  assets/brand/icon-1024.png               master of the default slot (store/legacy)
+  assets/brand/icon-foreground.png         adaptive-icon foreground (default slot)
+  assets/brand/icon-monochrome.png         sparkle silhouette for themed icons
+  assets/brand/splash-icon.png             rounded plate on transparency
+  assets/brand/splash-icon-android12.png   full artwork for the Android 12 mask
+  assets/brand/slots/icon-<slot>-1024.png  master artwork of each icon slot
+  assets/brand/slots/icon-<slot>-foreground.png
   android/app/src/main/res/mipmap-*/ic_launcher_round.png
+
+Slot colors come from MoodAppIconCatalog (lib/presentation/theme/app_icon_catalog.dart);
+the wave is a subtle tonal shift of the slot background.
 
 After running this script, regenerate the standard Android launcher densities
 with: dart run flutter_launcher_icons
+Then re-remove the inset wrappers in mipmap-anydpi-v26/ic_launcher.xml (the
+foreground is already edge-to-edge adaptive artwork).
 """
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 import os
-
-import numpy as np
-
-try:
-    from scipy.ndimage import binary_dilation, distance_transform_edt
-except ImportError:  # pragma: no cover - this machine has scipy; fallback below.
-    binary_dilation = None
-    distance_transform_edt = None
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 BRAND_DIR = os.path.join(ROOT, "assets", "brand")
+SLOTS_DIR = os.path.join(BRAND_DIR, "slots")
 RES_DIR = os.path.join(ROOT, "android", "app", "src", "main", "res")
-ARTWORK = os.path.join(BRAND_DIR, "mood-icon-artwork.jpg")
 
-# Pixels outside the supplied rounded artwork are black. Everything in the
-# artwork itself is a pale pink/white, so this threshold only affects the matte
-# and its anti-aliased edge.
-MATTE_THRESHOLD = 24
+# Launcher icon slots: id -> (background, wave, spark)
+SLOTS = {
+    "default": ("#F0E4E1", "#E4C3C0", "#8F4E55"),
+    "powder-alt": ("#D9A9A6", "#C89694", "#7B2741"),
+    "light": ("#FFFFFF", "#F0E9E2", "#A75F37"),
+    "dark": ("#1B1D22", "#26292F", "#F4F4F5"),
+    # Not a launcher slot: powder-rose dark composition for the Android 12+
+    # dark-mode native splash (spec: splash follows the system brightness).
+    "splash-dark": ("#241A1D", "#3A2A30", "#E2A0AC"),
+}
 
 
-def load_artwork():
-    """Return (full_bleed_rgba, rounded_rgba) reconstructed from the JPEG."""
-    source = Image.open(ARTWORK).convert("RGB")
-    rgb = np.asarray(source).copy()
-    luminance = rgb.mean(axis=2)
-    core_matte = luminance < MATTE_THRESHOLD
+def hex2rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
-    # Include the dark JPEG transition rim in the reconstructed region. The
-    # nearest-neighbour fill is then heavily blurred inside that region, which
-    # continues the artwork's broad colour fields without radial streaks.
-    if binary_dilation is not None:
-        fill_region = binary_dilation(core_matte, iterations=10)
-    else:  # approximate ten one-pixel dilations with PIL
-        fill_mask = Image.fromarray(np.where(core_matte, 255, 0).astype(np.uint8), "L")
-        for _ in range(10):
-            fill_mask = fill_mask.filter(ImageFilter.MaxFilter(3))
-        fill_region = np.asarray(fill_mask) > 0
 
-    if distance_transform_edt is not None:
-        _, indices = distance_transform_edt(fill_region, return_indices=True)
-        nearest = rgb[indices[0], indices[1]]
-    else:
-        # Dependency-free fallback: iterative neighbour diffusion. Slower, but
-        # only used by this offline asset generator.
-        nearest = rgb.astype(np.float32)
-        known = ~fill_region
-        for _ in range(700):
-            if known.all():
-                break
-            padded = np.pad(nearest, ((1, 1), (1, 1), (0, 0)), mode="edge")
-            known_pad = np.pad(known, ((1, 1), (1, 1)), mode="edge")
-            total = np.zeros_like(nearest)
-            count = np.zeros(known.shape, dtype=np.float32)
-            for dy, dx in ((0, 1), (2, 1), (1, 0), (1, 2)):
-                total += padded[dy:dy + known.shape[0], dx:dx + known.shape[1]]
-                count += known_pad[dy:dy + known.shape[0], dx:dx + known.shape[1]].astype(np.float32)
-            unknown = ~known
-            fillable = unknown & (count > 0)
-            nearest[fillable] = total[fillable] / count[fillable, None]
-            known[fillable] = True
-        nearest = np.clip(nearest, 0, 255).astype(np.uint8)
+def quadratic(p0, p1, p2, steps=24):
+    for index in range(1, steps + 1):
+        t = index / steps
+        mt = 1 - t
+        yield (
+            mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
+            mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1],
+        )
 
-    blurred = np.asarray(Image.fromarray(nearest, "RGB").filter(ImageFilter.GaussianBlur(24)))
-    filled = nearest.copy()
-    filled[fill_region] = blurred[fill_region]
 
-    # Keep authentic pixels everywhere outside the reconstructed matte. Derive
-    # the rounded alpha from the core matte, eroding two pixels of JPEG fringe
-    # before feathering the edge.
-    authentic = ~fill_region
-    filled[authentic] = rgb[authentic]
+def cubic(p0, p1, p2, p3, steps=32):
+    for index in range(1, steps + 1):
+        t = index / steps
+        mt = 1 - t
+        yield (
+            mt**3 * p0[0] + 3 * mt**2 * t * p1[0] + 3 * mt * t**2 * p2[0] + t**3 * p3[0],
+            mt**3 * p0[1] + 3 * mt**2 * t * p1[1] + 3 * mt * t**2 * p2[1] + t**3 * p3[1],
+        )
 
-    valid = ~core_matte
-    mask = Image.fromarray(np.where(valid, 255, 0).astype(np.uint8), "L")
-    mask = mask.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1.1))
 
-    full = Image.fromarray(filled, "RGB").convert("RGBA")
-    rounded = full.copy()
-    rounded.putalpha(mask)
-    return full, rounded
+def spark_polygon(size):
+    """Four-point spark from the design spec, centred in the safe zone.
+
+    Canonical path (1024 canvas): M512 320Q540 484 704 512Q540 540 512 704
+    Q484 540 320 512Q484 484 512 320Z — the extremities sit at radius 192,
+    well inside the adaptive-icon safe circle (radius 338).
+    """
+    scale = size / 1024.0
+    pts = [(512 * scale, 320 * scale)]
+    segments = [
+        ((512, 320), (540, 484), (704, 512)),
+        ((704, 512), (540, 540), (512, 704)),
+        ((512, 704), (484, 540), (320, 512)),
+        ((320, 512), (484, 484), (512, 320)),
+    ]
+    for p0, p1, p2 in segments:
+        pts += [(x * scale, y * scale) for x, y in quadratic(p0, p1, p2)]
+    return pts
+
+
+def wave_polygon(size):
+    """Tonal wave sweeping the lower half of the canvas (spec path WV)."""
+    scale = size / 1024.0
+    pts = [(1024 * scale, 150 * scale)]
+    segments = [
+        ((1024, 150), (800, 170), (640, 300), (560, 440)),
+        ((560, 440), (500, 540), (460, 680), (300, 700)),
+        ((300, 700), (160, 716), (60, 760), (0, 820)),
+    ]
+    for p0, p1, p2, p3 in segments:
+        pts += [(x * scale, y * scale) for x, y in cubic(p0, p1, p2, p3)]
+    pts += [(0, size), (size, size)]
+    return pts
+
+
+def render_master(slot_id, size):
+    """Full-bleed opaque composition: background, wave, spark."""
+    bg, wave, spark = SLOTS[slot_id]
+    scale = 4  # supersampling for clean edges
+    big = Image.new("RGB", (size * scale, size * scale), hex2rgb(bg))
+    draw = ImageDraw.Draw(big)
+    draw.polygon(wave_polygon(size * scale), fill=hex2rgb(wave))
+    draw.polygon(spark_polygon(size * scale), fill=hex2rgb(spark))
+    return big.resize((size, size), Image.LANCZOS)
+
+
+def render_monochrome(size):
+    """Spark silhouette: single color, no background (themed icons)."""
+    scale = 4
+    big = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(big)
+    draw.polygon(spark_polygon(size * scale), fill=(255, 255, 255, 255))
+    return big.resize((size, size), Image.LANCZOS)
+
+
+def rounded_copy(image, radius_ratio=0.2237):
+    """iOS-style rounded-rect alpha copy of a square image."""
+    size = image.width
+    scale = 4
+    mask = Image.new("L", (size * scale, size * scale), 0)
+    draw = ImageDraw.Draw(mask)
+    radius = round(size * scale * radius_ratio)
+    draw.rounded_rectangle(
+        (0, 0, size * scale - 1, size * scale - 1), radius=radius, fill=255
+    )
+    mask = mask.resize((size, size), Image.LANCZOS)
+    out = image.convert("RGBA")
+    out.putalpha(mask)
+    return out
 
 
 def fitted_plate(rounded, canvas_size, fill_ratio):
@@ -110,45 +149,9 @@ def fitted_plate(rounded, canvas_size, fill_ratio):
     return canvas
 
 
-def quadratic(p0, p1, p2, steps=16):
-    for index in range(steps + 1):
-        t = index / steps
-        mt = 1 - t
-        yield (
-            mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
-            mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1],
-        )
-
-
-def sparkle_polygon(cx, cy, radius):
-    """Four-point curved sparkle from docs/design/mood-splash.html."""
-    controls = [
-        ((0, -1), (0.1, -0.1), (1, 0)),
-        ((1, 0), (0.1, 0.1), (0, 1)),
-        ((0, 1), (-0.1, 0.1), (-1, 0)),
-        ((-1, 0), (-0.1, -0.1), (0, -1)),
-    ]
-    points = []
-    for p0, p1, p2 in controls:
-        for x, y in quadratic(p0, p1, p2):
-            points.append((cx + x * radius, cy + y * radius))
-    return points
-
-
-def render_monochrome(size):
-    """White sparkle silhouette inside the adaptive-icon safe zone."""
-    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    draw.polygon(
-        sparkle_polygon(size / 2, size / 2, size * 0.19),
-        fill=(255, 255, 255, 255),
-    )
-    return image
-
-
-def render_round_icon(full, size):
+def render_round_icon(master, size):
     """Circular legacy launcher icon."""
-    icon = full.resize((size, size), Image.LANCZOS)
+    icon = master.resize((size, size), Image.LANCZOS)
     scale = 4
     mask = Image.new("L", (size * scale, size * scale), 0)
     draw = ImageDraw.Draw(mask)
@@ -159,7 +162,7 @@ def render_round_icon(full, size):
     return output
 
 
-def write_round_densities(full):
+def write_round_densities(master):
     densities = {
         "mdpi": 48,
         "hdpi": 72,
@@ -171,32 +174,109 @@ def write_round_densities(full):
         directory = os.path.join(RES_DIR, f"mipmap-{density}")
         os.makedirs(directory, exist_ok=True)
         path = os.path.join(directory, "ic_launcher_round.png")
-        render_round_icon(full, size).save(path)
+        render_round_icon(master, size).save(path)
         print(f"wrote {os.path.relpath(path, ROOT)} ({size}x{size})")
 
 
 def main():
     os.makedirs(BRAND_DIR, exist_ok=True)
-    full, rounded = load_artwork()
+    os.makedirs(SLOTS_DIR, exist_ok=True)
+
+    # Per-slot masters + foregrounds, for present and future icon switching.
+    for slot_id in ("default", "powder-alt", "light", "dark"):
+        master = render_master(slot_id, 1024)
+        master.save(os.path.join(SLOTS_DIR, f"icon-{slot_id}-1024.png"))
+        # The foreground deliberately reaches the canvas edges: the launcher
+        # applies the adaptive mask, while the spark stays inside the inner
+        # 66% zone. Corners are transparent so OEM squircle/circle masks never
+        # show the square edge.
+        foreground = rounded_copy(master).resize((1024, 1024), Image.LANCZOS)
+        foreground.save(os.path.join(SLOTS_DIR, f"icon-{slot_id}-foreground.png"))
+        print(f"wrote assets/brand/slots/icon-{slot_id}-*.png")
+
+    default_master = render_master("default", 1024)
+    default_rounded = rounded_copy(default_master)
 
     outputs = {
-        "icon-1024.png": full.resize((1024, 1024), Image.LANCZOS),
-        # The foreground deliberately reaches the canvas edges: the launcher
-        # applies the adaptive mask, while the central sparkle remains safely
-        # inside the inner 66% zone.
-        "icon-foreground.png": rounded.resize((1024, 1024), Image.LANCZOS),
+        "icon-1024.png": default_master,
+        "icon-foreground.png": default_rounded,
         "icon-monochrome.png": render_monochrome(1024),
-        "splash-icon.png": fitted_plate(rounded, 1152, 0.72),
-        # Android 12 applies its own circular mask. Full-bleed artwork keeps the
-        # central sparkle legible instead of shrinking the complete icon twice.
-        "splash-icon-android12.png": full.resize((1152, 1152), Image.LANCZOS),
+        "splash-icon.png": fitted_plate(default_rounded, 1152, 0.72),
+        # Android 12 applies its own circular mask. Full-bleed artwork keeps
+        # the central spark legible instead of shrinking the icon twice.
+        "splash-icon-android12.png": default_master.resize((1152, 1152), Image.LANCZOS),
+        "splash-icon-android12-dark.png": render_master("splash-dark", 1152),
     }
     for name, image in outputs.items():
         path = os.path.join(BRAND_DIR, name)
         image.save(path)
         print(f"wrote {os.path.relpath(path, ROOT)} ({image.width}x{image.height})")
 
-    write_round_densities(full)
+    write_round_densities(default_master)
+    write_slot_resources()
+
+
+# Non-default icon slots need their own adaptive/legacy resources so the
+# AndroidManifest activity-aliases can reference them. Slot ids are converted
+# to resource-safe names (powder-alt -> powder_alt).
+ALIAS_SLOTS = ("powder-alt", "light", "dark")
+FOREGROUND_DENSITIES = {
+    "mdpi": 108,
+    "hdpi": 162,
+    "xhdpi": 216,
+    "xxhdpi": 324,
+    "xxxhdpi": 432,
+}
+LEGACY_DENSITIES = {
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192,
+}
+
+
+def resource_name(slot_id):
+    return slot_id.replace("-", "_")
+
+
+def write_slot_resources():
+    anydpi = os.path.join(RES_DIR, "mipmap-anydpi-v26")
+    os.makedirs(anydpi, exist_ok=True)
+    for slot_id in ALIAS_SLOTS:
+        res = resource_name(slot_id)
+        master = render_master(slot_id, 1024)
+        foreground = rounded_copy(master)
+        # Adaptive foreground densities: edge-to-edge composition.
+        for density, size in FOREGROUND_DENSITIES.items():
+            directory = os.path.join(RES_DIR, f"drawable-{density}")
+            os.makedirs(directory, exist_ok=True)
+            path = os.path.join(directory, f"ic_launcher_{res}_foreground.png")
+            foreground.resize((size, size), Image.LANCZOS).save(path)
+        # Adaptive icon xml: flat slot background + full composition artwork;
+        # monochrome silhouette is shared with the default icon.
+        bg, _, _ = SLOTS[slot_id]
+        xml = (
+            "<?xml version='1.0' encoding='utf-8'?>" + chr(10) +
+            "<adaptive-icon xmlns:android='http://schemas.android.com/apk/res/android'>" + chr(10) +
+            "  <background android:drawable='@color/ic_launcher_" + res + "_background'/>" + chr(10) +
+            "  <foreground android:drawable='@drawable/ic_launcher_" + res + "_foreground'/>" + chr(10) +
+            "  <monochrome android:drawable='@drawable/ic_launcher_monochrome'/>" + chr(10) +
+            "</adaptive-icon>" + chr(10)
+        )
+        with open(os.path.join(anydpi, f"ic_launcher_{res}.xml"), "w", encoding="utf-8", newline=chr(10)) as handle:
+            handle.write(xml)
+        # Legacy square + round mipmaps.
+        for density, size in LEGACY_DENSITIES.items():
+            directory = os.path.join(RES_DIR, f"mipmap-{density}")
+            os.makedirs(directory, exist_ok=True)
+            master.resize((size, size), Image.LANCZOS).save(
+                os.path.join(directory, f"ic_launcher_{res}.png")
+            )
+            render_round_icon(master, size).save(
+                os.path.join(directory, f"ic_launcher_{res}_round.png")
+            )
+        print(f"wrote launcher resources for slot {slot_id}")
 
 
 if __name__ == "__main__":

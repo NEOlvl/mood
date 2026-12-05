@@ -53,6 +53,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           children: [
             MoodPageHeader(
               title: l10n.settingsPolicyTitle,
+              wrapTitle: true,
               onBack: context.pop,
             ),
             const SizedBox(height: 18),

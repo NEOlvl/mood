@@ -17,9 +17,18 @@ Future<String?> showCoverCropperPage(
   required String sourcePath,
 }) {
   return Navigator.of(context, rootNavigator: true).push<String>(
-    MaterialPageRoute<String>(
+    PageRouteBuilder<String>(
       fullscreenDialog: true,
-      builder: (_) => CoverCropperPage(sourcePath: sourcePath),
+      transitionDuration: const Duration(milliseconds: 120),
+      reverseTransitionDuration: const Duration(milliseconds: 100),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          CoverCropperPage(sourcePath: sourcePath),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(
+          opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+          child: child,
+        );
+      },
     ),
   );
 }

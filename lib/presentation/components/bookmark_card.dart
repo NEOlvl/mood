@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
+import 'package:mood/presentation/theme/bookmark_color_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/utils/color_utils.dart';
 import 'package:mood/presentation/utils/location_utils.dart';
@@ -33,7 +34,10 @@ class BookmarkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tokens = context.moodTokens;
-    final bookmarkColor = parseMoodColor(bookmark.color) ?? tokens.accent;
+    final bookmarkColor = parseMoodColor(
+      MoodBookmarkPalette.canonicalStoredColor(bookmark.colorOrNull) ??
+          Bookmark.classicColor,
+    )!;
     final page = bookmark.page ?? locationPageNumber(bookmark.location);
     final title = bookmark.title?.trim().isNotEmpty == true
         ? bookmark.title!

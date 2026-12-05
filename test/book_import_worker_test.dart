@@ -199,6 +199,61 @@ trailer << /Info << /Title <FEFF0422043804450430044F0020043C043504450430043D0438
     expect(metadata.author, 'Фёдор Достоевский');
   });
 
+  test('EPUB font obfuscation is not mistaken for DRM', () async {
+    const algorithms = [
+      'http://www.idpf.org/2008/embedding',
+      'http://ns.adobe.com/pdf/enc#RC',
+    ];
+
+    for (var index = 0; index < algorithms.length; index++) {
+      final file = await writeFixture(
+        tempDirectory,
+        'obfuscated-$index.epub',
+        _minimalEpub(encryptionAlgorithms: [algorithms[index]]),
+      );
+
+      final metadata = await inspectBookFile(
+        BookInspectionRequest(
+          path: file.path,
+          format: BookFormat.epub,
+          fallbackTitle: 'obfuscated-$index',
+        ),
+      );
+
+      expect(metadata.title, 'Тестовая книга');
+    }
+  });
+
+  test('real encryption remains DRM even beside font obfuscation', () async {
+    final file = await writeFixture(
+      tempDirectory,
+      'mixed-encryption.epub',
+      _minimalEpub(
+        encryptionAlgorithms: const [
+          'http://www.idpf.org/2008/embedding',
+          'http://www.w3.org/2001/04/xmlenc#aes128-cbc',
+        ],
+      ),
+    );
+
+    await expectLater(
+      inspectBookFile(
+        BookInspectionRequest(
+          path: file.path,
+          format: BookFormat.epub,
+          fallbackTitle: 'mixed-encryption',
+        ),
+      ),
+      throwsA(
+        isA<BookImportException>().having(
+          (error) => error.code,
+          'code',
+          BookImportErrorCode.drmProtected,
+        ),
+      ),
+    );
+  });
+
   test('encrypted PDF is reported as DRM protected', () async {
     final file = await writeFixture(
       tempDirectory,
@@ -225,7 +280,7 @@ trailer << /Info << /Title <FEFF0422043804450430044F0020043C043504450430043D0438
   });
 }
 
-List<int> _minimalEpub() {
+List<int> _minimalEpub({List<String> encryptionAlgorithms = const []}) {
   final archive = Archive();
   void add(String name, List<int> bytes) {
     archive.addFile(ArchiveFile(name, bytes.length, bytes));
@@ -248,6 +303,23 @@ List<int> _minimalEpub() {
   <spine><itemref idref="c1"/><itemref idref="c2"/></spine>
 </package>'''),
   );
+  if (encryptionAlgorithms.isNotEmpty) {
+    final entries = encryptionAlgorithms
+        .map(
+          (algorithm) =>
+              '<enc:EncryptedData><enc:EncryptionMethod Algorithm="$algorithm"/>'
+              '<enc:CipherData><enc:CipherReference URI="OEBPS/fonts/font.ttf"/></enc:CipherData>'
+              '</enc:EncryptedData>',
+        )
+        .join();
+    add(
+      'META-INF/encryption.xml',
+      utf8.encode(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<encryption xmlns:enc="http://www.w3.org/2001/04/xmlenc#">$entries</encryption>',
+      ),
+    );
+  }
   add(
     'OEBPS/cover.png',
     base64Decode(

@@ -6,6 +6,11 @@
 flutter_native_splash:
   color: "#F0E4E1"
   image: "assets/brand/splash-screen-portrait.png"
+  # Dark mode: the pre-Android-12 artwork is the same full-screen brand scene
+  # (it covers the whole window); Android 12+ gets the dark powder-rose icon
+  # composition per the design spec.
+  color_dark: "#241A1D"
+  image_dark: "assets/brand/splash-screen-portrait.png"
 
   android: true
   ios: true
@@ -15,6 +20,9 @@ flutter_native_splash:
     color: "#F0E4E1"
     image: "assets/brand/splash-icon-android12.png"
     icon_background_color: "#F4E8E6"
+    color_dark: "#241A1D"
+    image_dark: "assets/brand/splash-icon-android12-dark.png"
+    icon_background_color_dark: "#241A1D"
 
   android_gravity: fill
   ios_content_mode: scaleAspectFill

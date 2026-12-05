@@ -14,6 +14,7 @@ import 'package:mood/presentation/screens/settings/privacy_policy_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/screens/settings/settings_screens.dart';
+import 'package:mood/presentation/theme/mood_theme_catalog.dart';
 import 'package:mood/presentation/theme/mood_theme_factory.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,39 +68,50 @@ void main() {
     expect(incoming.existsSync(), isFalse);
   });
 
-  testWidgets(
-    'themes screen shows powder rose card and reader theme swatches',
-    (tester) async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: MoodThemeFactory.resolve(
-              themeId: 'powder-rose',
-              brightness: Brightness.light,
-            ),
-            localizationsDelegates: <LocalizationsDelegate<dynamic>>[
-              AppLocalizations.delegate,
-              ...GlobalMaterialLocalizations.delegates,
-            ],
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: const SettingsThemesScreen(),
+  testWidgets('themes screen selects app themes and reader theme swatches', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: MoodThemeFactory.resolve(
+            themeId: 'ice',
+            brightness: Brightness.light,
           ),
+          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SettingsThemesScreen(),
         ),
-      );
-      await tester.pump();
-      expect(find.text('Пудровая роза'), findsOneWidget);
-      expect(find.text('Скоро больше тем'), findsOneWidget);
-      expect(find.byKey(const Key('reader-theme-sepia')), findsOneWidget);
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Светлая'), findsWidgets);
+    expect(find.text('Тёмная'), findsWidgets);
+    expect(find.text('Скоро больше тем'), findsNothing);
+    expect(find.byKey(const Key('app-theme-blue-night')), findsOneWidget);
+    expect(find.byKey(const Key('app-icon-light')), findsOneWidget);
+    // Reader-theme swatches live exclusively in the reader now; the settings
+    // screen only offers the application themes.
+    expect(find.byKey(const Key('reader-theme-sepia')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('reader-theme-sepia')));
-      await tester.pump();
-      // persisted
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('reader.themeKind') ?? '', contains('sepia'));
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+    await tester.tap(find.byKey(const Key('app-theme-blue-night')));
+    await tester.pump();
+    var prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('theme.id'), MoodThemeCatalog.blueNightThemeId);
+
+
+
+    // launcher icon selection persists
+    await tester.tap(find.byKey(const Key('app-icon-dark')));
+    await tester.pump();
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('theme.iconId'), 'dark');
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('storage screen: usage, clear-cache confirm, backup actions', (
     tester,
@@ -125,7 +137,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: MoodThemeFactory.resolve(
-            themeId: 'powder-rose',
+            themeId: 'ice',
             brightness: Brightness.light,
           ),
           localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -195,7 +207,7 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           theme: MoodThemeFactory.resolve(
-            themeId: 'powder-rose',
+            themeId: 'ice',
             brightness: Brightness.light,
           ),
           localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -223,7 +235,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: MoodThemeFactory.resolve(
-          themeId: 'powder-rose',
+          themeId: 'ice',
           brightness: Brightness.light,
         ),
         home: MediaQuery(
@@ -264,7 +276,7 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           theme: MoodThemeFactory.resolve(
-            themeId: 'powder-rose',
+            themeId: 'ice',
             brightness: Brightness.light,
           ),
           localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -279,6 +291,40 @@ void main() {
     await tester.pump();
     expect(find.textContaining('полностью автономное'), findsOneWidget);
     expect(find.textContaining('support@mood.app'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('privacy policy wrapped title starts at the content edge', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: MoodThemeFactory.resolve(
+            themeId: 'ice',
+            brightness: Brightness.light,
+          ),
+          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PrivacyPolicyScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final titleLeft = tester
+        .getTopLeft(find.text('Политика конфиденциальности'))
+        .dx;
+    final bodyLeft = tester
+        .getTopLeft(find.textContaining('полностью автономное'))
+        .dx;
+    expect(titleLeft, bodyLeft);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
@@ -298,7 +344,7 @@ void main() {
         ProviderScope(
           child: MaterialApp(
             theme: MoodThemeFactory.resolve(
-              themeId: 'powder-rose',
+              themeId: 'ice',
               brightness: Brightness.light,
             ),
             localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -312,13 +358,17 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(
-        find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(MoodPageHeader),
-        ),
-        findsOneWidget,
+      final headerFinder = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(MoodPageHeader),
       );
+      expect(headerFinder, findsOneWidget);
+      expect(tester.widget<MoodPageHeader>(headerFinder).wrapTitle, isTrue);
+      final titleText = tester.widget<Text>(
+        find.descendant(of: headerFinder, matching: find.byType(Text)),
+      );
+      expect(titleText.maxLines, isNull);
+      expect(titleText.overflow, isNull);
       return tester.widget<ListView>(find.byType(ListView)).padding;
     }
 

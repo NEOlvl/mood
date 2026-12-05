@@ -135,6 +135,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       'readingMode': settings.readingMode.name,
       'background': _hexColor(theme.background),
       'text': _hexColor(theme.textPrimary),
+      'primary': _hexColor(theme.primary),
     };
   }
 

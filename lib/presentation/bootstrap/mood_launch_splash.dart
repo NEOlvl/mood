@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 /// First-frame continuation of the native launch screen.
 ///
@@ -11,9 +12,9 @@ import 'package:material_ui/material_ui.dart';
 /// `cubic-bezier(.2,.7,.2,1)`, the word fades in after 0.3 s over 1.4 s, the
 /// orbit is drawn after 0.5 s over 2.2 s, and the stars/glow/background keep
 /// their gentle periodic motion. The HTML loading bar itself runs for 4.4 s;
-/// because the overlay is deliberately capped at roughly 2.5 s, its easing is
-/// preserved but its fill is mapped onto the 2.2 s entrance window so the
-/// visible sequence can complete instead of stopping half-way.
+/// because the overlay is deliberately capped at roughly 3.4 s, its easing is
+/// preserved but its fill is mapped onto the entrance window so the visible
+/// sequence can complete instead of stopping half-way.
 class MoodLaunchSplashOverlay extends StatefulWidget {
   const MoodLaunchSplashOverlay({required this.child, super.key});
 
@@ -26,9 +27,9 @@ class MoodLaunchSplashOverlay extends StatefulWidget {
 
 class _MoodLaunchSplashOverlayState extends State<MoodLaunchSplashOverlay>
     with SingleTickerProviderStateMixin {
-  static const _holdDuration = Duration(milliseconds: 2200);
-  static const _fadeDuration = Duration(milliseconds: 300);
-  static const _animationClockDuration = Duration(milliseconds: 2500);
+  static const _holdDuration = Duration(milliseconds: 3050);
+  static const _fadeDuration = Duration(milliseconds: 350);
+  static const _animationClockDuration = Duration(milliseconds: 3400);
 
   late final AnimationController _clock;
   Timer? _fadeTimer;
@@ -127,10 +128,11 @@ class _MoodSplashScene extends StatelessWidget {
 
   final Animation<double> animation;
 
-  static const _clockSeconds = 2.5;
+  static const _clockSeconds = 3.4;
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SplashPalette.fromMoodTokens(context.moodTokens);
     return LayoutBuilder(
       builder: (context, constraints) {
         final logoWidth = math.min(constraints.maxWidth * 0.92, 360.0);
@@ -144,7 +146,7 @@ class _MoodSplashScene extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 CustomPaint(
-                  painter: _SplashBackgroundPainter(seconds: seconds),
+                  painter: _SplashBackgroundPainter(seconds: seconds, palette: palette),
                 ),
                 Positioned(
                   left: (constraints.maxWidth - logoWidth) / 2,
@@ -152,7 +154,7 @@ class _MoodSplashScene extends StatelessWidget {
                   width: logoWidth,
                   height: logoHeight,
                   child: CustomPaint(
-                    painter: _SplashLogoPainter(seconds: seconds),
+                    painter: _SplashLogoPainter(seconds: seconds, palette: palette),
                   ),
                 ),
                 Positioned(
@@ -164,7 +166,7 @@ class _MoodSplashScene extends StatelessWidget {
                       width: 120,
                       height: 3,
                       child: CustomPaint(
-                        painter: _SplashProgressPainter(seconds: seconds),
+                        painter: _SplashProgressPainter(seconds: seconds, palette: palette),
                       ),
                     ),
                   ),
@@ -179,26 +181,59 @@ class _MoodSplashScene extends StatelessWidget {
 }
 
 class _SplashPalette {
-  const _SplashPalette._();
+  const _SplashPalette({
+    required this.canvasTop,
+    required this.canvasMiddle,
+    required this.canvasBottom,
+    required this.primary,
+    required this.line,
+    required this.deepBlob,
+    required this.paleBlob,
+    required this.starLight,
+    required this.orbit,
+    required this.moonA,
+    required this.moonB,
+    required this.glow,
+  });
 
-  static const canvasTop = Color(0xFFF0E4E1);
-  static const canvasMiddle = Color(0xFFF4E8E6);
-  static const canvasBottom = Color(0xFFF9F1EF);
-  static const primary = Color(0xFF8F4E55);
-  static const line = Color(0xFFB98089);
-  static const deepBlob = Color(0xFFD9A9A6);
-  static const paleBlob = Color(0xFFE4C3C0);
-  static const starLight = Color(0xFFFFF8F2);
-  static const orbit = Color(0xFFA56B73);
-  static const moonA = Color(0xFFFFFAF6);
-  static const moonB = Color(0xFFFFF4EC);
-  static const glow = Color(0xFFFFF1E2);
+  factory _SplashPalette.fromMoodTokens(MoodThemeTokens tokens) {
+    final dark = tokens.canvas.computeLuminance() < 0.35;
+    final moonBase = dark ? tokens.textPrimary : const Color(0xFFFFFAF6);
+    return _SplashPalette(
+      canvasTop: tokens.canvas,
+      canvasMiddle: Color.lerp(tokens.canvas, tokens.surface, 0.62)!,
+      canvasBottom: tokens.surface,
+      primary: tokens.active,
+      line: Color.lerp(tokens.active, tokens.textSecondary, dark ? 0.25 : 0.45)!,
+      deepBlob: tokens.accent,
+      paleBlob: Color.lerp(tokens.accent, tokens.surface, dark ? 0.28 : 0.48)!,
+      starLight: dark ? tokens.textPrimary : const Color(0xFFFFF8F2),
+      orbit: tokens.active,
+      moonA: moonBase,
+      moonB: Color.lerp(moonBase, tokens.highlight, 0.18)!,
+      glow: Color.lerp(tokens.highlight, tokens.surface, 0.35)!,
+    );
+  }
+
+  final Color canvasTop;
+  final Color canvasMiddle;
+  final Color canvasBottom;
+  final Color primary;
+  final Color line;
+  final Color deepBlob;
+  final Color paleBlob;
+  final Color starLight;
+  final Color orbit;
+  final Color moonA;
+  final Color moonB;
+  final Color glow;
 }
 
 class _SplashBackgroundPainter extends CustomPainter {
-  const _SplashBackgroundPainter({required this.seconds});
+  const _SplashBackgroundPainter({required this.seconds, required this.palette});
 
   final double seconds;
+  final _SplashPalette palette;
 
   static const _designWidth = 852.0;
   static const _designHeight = 1846.0;
@@ -206,13 +241,13 @@ class _SplashBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final backgroundPaint = Paint()
-      ..shader = const LinearGradient(
+      ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          _SplashPalette.canvasTop,
-          _SplashPalette.canvasMiddle,
-          _SplashPalette.canvasBottom,
+          palette.canvasTop,
+          palette.canvasMiddle,
+          palette.canvasBottom,
         ],
         stops: [0, 0.55, 1],
       ).createShader(Offset.zero & size);
@@ -238,7 +273,7 @@ class _SplashBackgroundPainter extends CustomPainter {
         c.drawCircle(
           const Offset(800, 1265),
           170,
-          Paint()..color = _SplashPalette.paleBlob.withValues(alpha: 0.4),
+          Paint()..color = palette.paleBlob.withValues(alpha: 0.4),
         );
         c.drawOval(
           Rect.fromCenter(
@@ -246,7 +281,7 @@ class _SplashBackgroundPainter extends CustomPainter {
             width: 660,
             height: 540,
           ),
-          Paint()..color = _SplashPalette.deepBlob.withValues(alpha: 0.34),
+          Paint()..color = palette.deepBlob.withValues(alpha: 0.34),
         );
       },
     );
@@ -261,7 +296,7 @@ class _SplashBackgroundPainter extends CustomPainter {
             width: 460,
             height: 580,
           ),
-          Paint()..color = _SplashPalette.paleBlob.withValues(alpha: 0.45),
+          Paint()..color = palette.paleBlob.withValues(alpha: 0.45),
         );
         c.drawOval(
           Rect.fromCenter(
@@ -269,7 +304,7 @@ class _SplashBackgroundPainter extends CustomPainter {
             width: 500,
             height: 400,
           ),
-          Paint()..color = _SplashPalette.deepBlob.withValues(alpha: 0.45),
+          Paint()..color = palette.deepBlob.withValues(alpha: 0.45),
         );
       },
     );
@@ -280,7 +315,7 @@ class _SplashBackgroundPainter extends CustomPainter {
     canvas.drawPath(
       bottomLine,
       Paint()
-        ..color = _SplashPalette.line
+        ..color = palette.line
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6,
     );
@@ -299,7 +334,7 @@ class _SplashBackgroundPainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       backBlob,
-      Paint()..color = _SplashPalette.deepBlob.withValues(alpha: 0.55),
+      Paint()..color = palette.deepBlob.withValues(alpha: 0.55),
     );
 
     final frontBlob = Path()
@@ -310,7 +345,7 @@ class _SplashBackgroundPainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       frontBlob,
-      Paint()..color = _SplashPalette.paleBlob.withValues(alpha: 0.45),
+      Paint()..color = palette.paleBlob.withValues(alpha: 0.45),
     );
 
     final contour = Path()
@@ -320,7 +355,7 @@ class _SplashBackgroundPainter extends CustomPainter {
     canvas.drawPath(
       contour,
       Paint()
-        ..color = _SplashPalette.line
+        ..color = palette.line
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6,
     );
@@ -373,8 +408,8 @@ class _SplashBackgroundPainter extends CustomPainter {
         ..shader =
             RadialGradient(
               colors: [
-                _SplashPalette.glow.withValues(alpha: 0.6 * glowOpacity),
-                _SplashPalette.glow.withValues(alpha: 0),
+                palette.glow.withValues(alpha: 0.6 * glowOpacity),
+                palette.glow.withValues(alpha: 0),
               ],
             ).createShader(
               Rect.fromCircle(center: const Offset(486, 1418), radius: 220),
@@ -397,8 +432,8 @@ class _SplashBackgroundPainter extends CustomPainter {
           center: const Alignment(-0.3, 0.1),
           radius: 0.75,
           colors: [
-            _SplashPalette.moonA.withValues(alpha: entrance),
-            _SplashPalette.moonB.withValues(alpha: 0.78 * entrance),
+            palette.moonA.withValues(alpha: entrance),
+            palette.moonB.withValues(alpha: 0.78 * entrance),
           ],
         ).createShader(moonRect),
     );
@@ -406,19 +441,19 @@ class _SplashBackgroundPainter extends CustomPainter {
   }
 
   void _drawSparkles(Canvas canvas) {
-    const sparkles = [
-      _Sparkle(732, 510, 26, _SplashPalette.primary, 0),
-      _Sparkle(700, 1105, 18, _SplashPalette.primary, 1.6),
-      _Sparkle(127, 1495, 26, _SplashPalette.primary, 0.4),
-      _Sparkle(103, 665, 18, _SplashPalette.primary, 1.2),
-      _Sparkle(227, 157, 15, _SplashPalette.starLight, 0.6),
-      _Sparkle(628, 330, 10, _SplashPalette.starLight, 1.9),
-      _Sparkle(133, 797, 10, _SplashPalette.starLight, 0.2),
-      _Sparkle(178, 1226, 10, _SplashPalette.starLight, 1.4),
-      _Sparkle(672, 1371, 10, _SplashPalette.starLight, 2.3),
-      _Sparkle(755, 1189, 9, _SplashPalette.starLight, 0.9),
-      _Sparkle(310, 1672, 9, _SplashPalette.starLight, 2),
-      _Sparkle(512, 404, 7, _SplashPalette.starLight, 1.1),
+    final sparkles = [
+      _Sparkle(732, 510, 26, palette.primary, 0),
+      _Sparkle(700, 1105, 18, palette.primary, 1.6),
+      _Sparkle(127, 1495, 26, palette.primary, 0.4),
+      _Sparkle(103, 665, 18, palette.primary, 1.2),
+      _Sparkle(227, 157, 15, palette.starLight, 0.6),
+      _Sparkle(628, 330, 10, palette.starLight, 1.9),
+      _Sparkle(133, 797, 10, palette.starLight, 0.2),
+      _Sparkle(178, 1226, 10, palette.starLight, 1.4),
+      _Sparkle(672, 1371, 10, palette.starLight, 2.3),
+      _Sparkle(755, 1189, 9, palette.starLight, 0.9),
+      _Sparkle(310, 1672, 9, palette.starLight, 2),
+      _Sparkle(512, 404, 7, palette.starLight, 1.1),
     ];
     for (final sparkle in sparkles) {
       final twinkle = _twinkle(seconds, sparkle.delay);
@@ -430,12 +465,12 @@ class _SplashBackgroundPainter extends CustomPainter {
       );
     }
 
-    const dots = [
-      _Sparkle(688, 208, 5, _SplashPalette.primary, 0.3),
-      _Sparkle(158, 496, 4, _SplashPalette.primary, 1.5),
-      _Sparkle(143, 1116, 4, _SplashPalette.primary, 0.9),
-      _Sparkle(253, 1297, 4, _SplashPalette.primary, 2.1),
-      _Sparkle(805, 648, 3, _SplashPalette.primary, 1.7),
+    final dots = [
+      _Sparkle(688, 208, 5, palette.primary, 0.3),
+      _Sparkle(158, 496, 4, palette.primary, 1.5),
+      _Sparkle(143, 1116, 4, palette.primary, 0.9),
+      _Sparkle(253, 1297, 4, palette.primary, 2.1),
+      _Sparkle(805, 648, 3, palette.primary, 1.7),
     ];
     for (final dot in dots) {
       final twinkle = _twinkle(seconds, dot.delay);
@@ -475,13 +510,14 @@ class _SplashBackgroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SplashBackgroundPainter oldDelegate) =>
-      oldDelegate.seconds != seconds;
+      oldDelegate.seconds != seconds || oldDelegate.palette != palette;
 }
 
 class _SplashLogoPainter extends CustomPainter {
-  const _SplashLogoPainter({required this.seconds});
+  const _SplashLogoPainter({required this.seconds, required this.palette});
 
   final double seconds;
+  final _SplashPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -497,7 +533,7 @@ class _SplashLogoPainter extends CustomPainter {
       canvas,
       center: const Offset(462, 40),
       radius: 15 * twinkle.scale,
-      color: _SplashPalette.primary.withValues(alpha: twinkle.opacity),
+      color: palette.primary.withValues(alpha: twinkle.opacity),
     );
     canvas.restore();
   }
@@ -520,7 +556,7 @@ class _SplashLogoPainter extends CustomPainter {
       ..translateByDouble(-260.0, -92.0, 0, 1);
     final rotated = orbit.transform(rotation.storage);
     final paint = Paint()
-      ..color = _SplashPalette.orbit
+      ..color = palette.orbit
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
@@ -554,7 +590,7 @@ class _SplashLogoPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeJoin = StrokeJoin.round
           ..strokeWidth = 9
-          ..color = _SplashPalette.canvasMiddle.withValues(alpha: opacity),
+          ..color = palette.canvasMiddle.withValues(alpha: opacity),
       ),
     );
     final fill = layout(
@@ -563,7 +599,7 @@ class _SplashLogoPainter extends CustomPainter {
         fontSize: fontSize,
         fontWeight: FontWeight.w600,
         height: 1,
-        color: _SplashPalette.primary.withValues(alpha: opacity),
+        color: palette.primary.withValues(alpha: opacity),
       ),
     );
     final metrics = fill.computeLineMetrics().first;
@@ -576,13 +612,14 @@ class _SplashLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SplashLogoPainter oldDelegate) =>
-      oldDelegate.seconds != seconds;
+      oldDelegate.seconds != seconds || oldDelegate.palette != palette;
 }
 
 class _SplashProgressPainter extends CustomPainter {
-  const _SplashProgressPainter({required this.seconds});
+  const _SplashProgressPainter({required this.seconds, required this.palette});
 
   final double seconds;
+  final _SplashPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -592,7 +629,7 @@ class _SplashProgressPainter extends CustomPainter {
     );
     canvas.drawRRect(
       track,
-      Paint()..color = _SplashPalette.primary.withValues(alpha: 0.18),
+      Paint()..color = palette.primary.withValues(alpha: 0.18),
     );
 
     // The HTML bar runs for 4.4 s, longer than the allowed startup ceiling.
@@ -610,13 +647,13 @@ class _SplashProgressPainter extends CustomPainter {
         Rect.fromLTWH(0, 0, size.width * progress, size.height),
         const Radius.circular(2),
       ),
-      Paint()..color = _SplashPalette.primary,
+      Paint()..color = palette.primary,
     );
   }
 
   @override
   bool shouldRepaint(_SplashProgressPainter oldDelegate) =>
-      oldDelegate.seconds != seconds;
+      oldDelegate.seconds != seconds || oldDelegate.palette != palette;
 }
 
 class _Sparkle {

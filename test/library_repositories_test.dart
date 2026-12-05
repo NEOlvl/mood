@@ -387,6 +387,68 @@ void main() {
   });
 
   test(
+    'deleteBookForever keeps a shared imported file until the last reference',
+    () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final tempDirectory = await Directory.systemTemp.createTemp(
+        'mood-shared-file-test',
+      );
+      addTearDown(() async {
+        if (await tempDirectory.exists()) {
+          await tempDirectory.delete(recursive: true);
+        }
+      });
+
+      final supportDirectory = Directory(p.join(tempDirectory.path, 'support'));
+      final bookFile = File(
+        p.join(supportDirectory.path, 'library', 'books', 'hash-shared.epub'),
+      );
+      final coverFile = File(
+        p.join(supportDirectory.path, 'library', 'covers', 'hash-shared.jpg'),
+      );
+      await bookFile.create(recursive: true);
+      await coverFile.create(recursive: true);
+      await bookFile.writeAsBytes(const [1, 2, 3], flush: true);
+      await coverFile.writeAsBytes(const [4, 5, 6], flush: true);
+
+      final repository = DriftLibraryRepository(
+        database,
+        applicationSupportDirectory: () async => supportDirectory,
+      );
+      final now = DateTime.utc(2026, 3, 1);
+      Book book(String id) => Book(
+        id: id,
+        contentHash: 'hash-shared',
+        title: 'Повторный импорт',
+        author: 'Автор',
+        format: BookFormat.epub,
+        filePath: bookFile.path,
+        coverPath: coverFile.path,
+        addedAt: now,
+        isFavorite: false,
+        rating: 0,
+        totalLocations: 10,
+        updatedAt: now,
+      );
+      await repository.upsertBook(book('trashed-copy'));
+      await repository.upsertBook(book('active-copy'));
+
+      await repository.softDeleteBook('trashed-copy');
+      await repository.deleteBookForever('trashed-copy');
+
+      expect(await bookFile.exists(), isTrue);
+      expect(await coverFile.exists(), isTrue);
+
+      await repository.softDeleteBook('active-copy');
+      await repository.deleteBookForever('active-copy');
+
+      expect(await bookFile.exists(), isFalse);
+      expect(await coverFile.exists(), isFalse);
+    },
+  );
+
+  test(
     'deleteBookForever never deletes files outside app support storage',
     () async {
       final database = AppDatabase(NativeDatabase.memory());

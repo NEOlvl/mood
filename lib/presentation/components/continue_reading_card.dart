@@ -67,28 +67,37 @@ class ContinueReadingCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          item.book.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                fontFamily: 'Lora',
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                                height: 1.25,
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onOpenBook,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.book.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontFamily: 'Lora',
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.25,
+                                    ),
                               ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.book.author,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: tokens.textSecondary,
-                                fontSize: 13,
+                              const SizedBox(height: 3),
+                              Text(
+                                item.book.author,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: tokens.textSecondary,
+                                      fontSize: 13,
+                                    ),
                               ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

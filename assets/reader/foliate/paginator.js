@@ -460,7 +460,17 @@ export class Paginator extends HTMLElement {
     #margin = 0
     #index = -1
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
-    #justAnchored = false
+    // Chaining across section boundaries is only armed once the user has
+    // performed a genuine scroll gesture since the last navigation. This
+    // replaces the old one-shot post-anchor settle swallow, which ate the first
+    // scroll settle after every navigation: in books with short chapters a
+    // single fling reaches the end of a freshly loaded section and the
+    // swallowed settle left the user stranded at the boundary. Programmatic
+    // anchor scrolls never arm chaining, so backward navigation landing at a
+    // section end still cannot bounce forward by itself.
+    #userScrollSinceNav = false
+    #scrollSamples = []
+    #navigatedAt = 0
     #locked = false // while true, prevent any further navigation
     #styles
     #styleMap = new WeakMap()
@@ -489,7 +499,7 @@ export class Paginator extends HTMLElement {
             height: 100%;
         }
         #top {
-            --_gap: 7%;
+            --_gap: 4.5%;
             --_margin: 48px;
             --_max-inline-size: 720px;
             --_max-block-size: 1440px;
@@ -597,11 +607,36 @@ export class Paginator extends HTMLElement {
             this.dispatchEvent(new Event('scroll'))
         })
         this.#container.addEventListener('scroll', debounce(() => {
-            if (this.scrolled) {
-                if (this.#justAnchored) this.#justAnchored = false
-                else this.#afterScroll('scroll')
+            if (this.scrolled) this.#afterScroll('scroll')
+        }, 150))
+        // A hard fling reaching the end of a section chains immediately
+        // instead of waiting for the scroll-settle debounce: the swap happens
+        // while the motion still reads as continuous. Slow deliberate
+        // scrolling never triggers this — the reader pausing on the final
+        // screen to finish the chapter is only chained after settling.
+        this.#container.addEventListener('scroll', () => {
+            if (!this.scrolled) return
+            const now = performance.now()
+            const pos = Math.abs(this.#container[this.scrollProp])
+            const samples = this.#scrollSamples
+            samples.push({ pos, t: now })
+            while (samples.length > 1 && now - samples[0].t > 150) samples.shift()
+            const first = samples[0]
+            const dt = now - first.t
+            if (dt < 20 || samples.length < 2) return
+            const velocity = (pos - first.pos) / dt
+            if (!this.#userScrollSinceNav || this.#locked) return
+            if (now - this.#navigatedAt < 400) return
+            if (velocity > 2 && this.reachedScrolledEnd()
+                && this.#adjacentIndex(1) != null) {
+                this.#scrollSamples = []
+                this.next()
+            } else if (velocity < -2 && this.reachedScrolledStart()
+                && this.#adjacentIndex(-1) != null) {
+                this.#scrollSamples = []
+                this.prev()
             }
-        }, 250))
+        })
 
         const opts = { passive: false }
         this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
@@ -856,6 +891,26 @@ export class Paginator extends HTMLElement {
     get end() {
         return this.start + this.size
     }
+    // The furthest scroll offset the container can physically reach.
+    // scrollHeight/clientHeight are the engine's own clamped integers, while
+    // viewSize is fractional rect math that can end up a few pixels beyond
+    // the last reachable position. Boundary checks must use this value:
+    // comparing against viewSize deadlocks chapters whose content height
+    // rounds unfavourably, because the scroll can never arrive "close
+    // enough" to the theoretical end to satisfy a strict tolerance.
+    get maxReachableStart() {
+        const element = this.#container
+        const max = this.scrollProp === 'scrollLeft'
+            ? element.scrollWidth - element.clientWidth
+            : element.scrollHeight - element.clientHeight
+        return Math.max(0, max)
+    }
+    reachedScrolledEnd(epsilon = 8) {
+        return this.start >= this.maxReachableStart - epsilon
+    }
+    reachedScrolledStart(epsilon = 4) {
+        return this.start <= epsilon
+    }
     get page() {
         return Math.floor(((this.start + this.end) / 2) / this.size)
     }
@@ -899,6 +954,7 @@ export class Paginator extends HTMLElement {
             this.#touchScrolled = false
             return
         }
+        this.#userScrollSinceNav = true
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
             startY: touch?.screenY,
@@ -909,6 +965,7 @@ export class Paginator extends HTMLElement {
     #onTouchMove(e) {
         const state = this.#touchState
         if (!state) return
+        this.#userScrollSinceNav = true
         if (state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
         if (this.scrolled) {
@@ -920,11 +977,25 @@ export class Paginator extends HTMLElement {
                 // pull at the top is the backward continuation gesture: load
                 // the previous linear section at its end. The one-shot flag
                 // prevents a long finger drag from queueing multiple sections.
+                const drag = state.startY == null ? 0 : state.startY - y
                 if (!this.#locked && !state.boundaryNavigated
-                    && state.startY != null && state.startY - y < -56
-                    && this.start === 0 && this.#adjacentIndex(-1) != null) {
+                    && drag < -32
+                    && this.reachedScrolledStart() && this.#adjacentIndex(-1) != null) {
                     state.boundaryNavigated = true
                     this.prev()
+                }
+                // At the bottom native scrolling simply stops producing events,
+                // especially when the last element is a large image whose scaled
+                // height makes the final scroll offset fractional. Treat a
+                // deliberate continued upward drag near the bottom as the same
+                // continuation gesture: load the next linear section instead of
+                // trapping the user on the image or forcing a side tap.
+                if (!this.#locked && !state.boundaryNavigated
+                    && drag > 32
+                    && this.reachedScrolledEnd()
+                    && this.#adjacentIndex(1) != null) {
+                    state.boundaryNavigated = true
+                    this.next()
                 }
                 state.x = touch.screenX
                 state.y = y
@@ -1091,7 +1162,6 @@ export class Paginator extends HTMLElement {
         // don't set new anchor if relocation was to scroll to anchor
         if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
             this.#anchor = range
-        else this.#justAnchored = true
 
         const index = this.#index
         const detail = { reason, range, index }
@@ -1115,12 +1185,23 @@ export class Paginator extends HTMLElement {
         // settles at the bottom so the mode behaves like continuous reading
         // rather than requiring a page-turn tap at every chapter boundary.
         if (this.scrolled && reason === 'scroll' && !this.#locked
-            && this.viewSize - this.end <= 2
-            && this.#adjacentIndex(1) != null) this.next()
+            && this.#userScrollSinceNav) {
+            if (this.reachedScrolledEnd()
+                && this.#adjacentIndex(1) != null) {
+                this.next()
+            }
+            else if (this.reachedScrolledStart()
+                && this.#adjacentIndex(-1) != null) {
+                this.prev()
+            }
+        }
     }
     async #display(promise) {
         const { index, src, anchor, onLoad, select } = await promise
         this.#index = index
+        this.#userScrollSinceNav = false
+        this.#scrollSamples = []
+        this.#navigatedAt = performance.now()
         const hasFocus = this.#view?.document?.hasFocus()
         if (src) {
             const view = this.#createView()
@@ -1187,7 +1268,7 @@ export class Paginator extends HTMLElement {
     #scrollPrev(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            if (this.start > 0) return this.#scrollTo(
+            if (!this.reachedScrolledStart()) return this.#scrollTo(
                 Math.max(0, this.start - (distance ?? this.size)), null, true)
             return true
         }
@@ -1198,7 +1279,7 @@ export class Paginator extends HTMLElement {
     #scrollNext(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            if (this.viewSize - this.end > 2) return this.#scrollTo(
+            if (!this.reachedScrolledEnd()) return this.#scrollTo(
                 Math.min(this.viewSize, distance ? this.start + distance : this.end), null, true)
             return true
         }

@@ -9,6 +9,7 @@ import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/application/reader/progress_saver.dart';
 import 'package:mood/application/reader/reader_engine.dart';
 import 'package:mood/application/reader/reader_providers.dart';
+import 'package:mood/application/theme/app_theme_controller.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/domain/entities/reader_settings.dart';
@@ -17,6 +18,7 @@ import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
 import 'package:mood/presentation/screens/reader/reader_search_sheet.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
+import 'package:mood/presentation/theme/bookmark_color_palette.dart';
 import 'package:uuid/uuid.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
@@ -64,8 +66,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   int _page = 0;
   int _totalPages = 0;
   int? _knownPersistedTotalPages;
-  int? _chapterPage;
-  int? _chapterTotalPages;
   double _fraction = 0;
 
   @override
@@ -139,12 +139,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         }
         setState(() {
           _selection = selection;
-          // the pill is latched: tapping it can itself collapse the document
-          // selection, so it stays visible until the editor opens or the
-          // reader relocates; a tap without a live selection toasts instead
           if (selection != null) {
             _lastSelection = selection;
             _selectionPillVisible = true;
+          } else if (_sheetMode == _ReaderSheetMode.none) {
+            // The user dismissed the selection without opening the editor:
+            // the pill must not outlive the selection it acts on.
+            _selectionPillVisible = false;
           }
         });
       }),
@@ -171,7 +172,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             ReaderHighlight(
               id: bookmark.id,
               cfi: bookmark.location,
-              color: bookmark.colorOrNull,
+              color: MoodBookmarkPalette.canonicalStoredColor(bookmark.colorOrNull),
             ),
       ]),
     );
@@ -353,8 +354,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       _currentCfi = event.cfi;
       _page = event.page;
       _totalPages = event.totalPages;
-      _chapterPage = event.chapterPage;
-      _chapterTotalPages = event.chapterTotalPages;
       if (!_sliderActive) {
         _fraction = event.fraction;
       }
@@ -396,7 +395,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     }
     _opened = true;
     final settings = ref.read(readerSettingsControllerProvider);
-    final tokens = ReaderThemeTokens.forKind(settings.themeKind);
+    final tokens = ReaderThemeTokens.forKind(
+      settings.themeKind,
+      appThemeId: ref.read(appThemeControllerProvider).themeId,
+    );
     final repository = ref.read(libraryRepositoryProvider);
     final bookFuture = repository.watchBook(widget.bookId).first;
     final entry = widget.initialCfi == null
@@ -495,7 +497,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(readerSettingsControllerProvider);
-    final tokens = ReaderThemeTokens.forKind(settings.themeKind);
+    final appThemeId = ref.watch(
+      appThemeControllerProvider.select((state) => state.themeId),
+    );
+    final tokens = ReaderThemeTokens.forKind(
+      settings.themeKind,
+      appThemeId: appThemeId,
+    );
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final animationDuration = reduceMotion
@@ -507,7 +515,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         unawaited(
           _engine.applySettings(
             next,
-            ReaderThemeTokens.forKind(next.themeKind),
+            ReaderThemeTokens.forKind(next.themeKind, appThemeId: appThemeId),
+          ),
+        );
+      }
+    });
+
+    ref.listen(appThemeControllerProvider, (previous, next) {
+      if (previous?.themeId != next.themeId) {
+        final current = ref.read(readerSettingsControllerProvider);
+        unawaited(
+          _engine.applySettings(
+            current,
+            ReaderThemeTokens.forKind(
+              current.themeKind,
+              appThemeId: next.themeId,
+            ),
           ),
         );
       }
@@ -535,11 +558,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     return Scaffold(
       backgroundColor: tokens.background,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Stack(
           children: [
             Positioned.fill(
-              bottom: ReaderBottomChrome.solidBarHeight,
               child: AnimatedOpacity(
                 opacity: _sheetMode == _ReaderSheetMode.none ? 1 : 0.45,
                 duration: animationDuration,
@@ -616,6 +639,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   _ReaderSheetMode.view => ViewSheetContent(
                     settings: settings,
                     tokens: tokens,
+                    appThemeId: appThemeId,
                     onFontSize: (value) => unawaited(
                       ref
                           .read(readerSettingsControllerProvider.notifier)
@@ -719,6 +743,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   ) {
     final pill = SelectionBookmarkPill(
       label: l10n.readerSelectionBookmarkButton,
+      tokens: ReaderThemeTokens.forKind(
+        ref.read(readerSettingsControllerProvider).themeKind,
+        appThemeId: ref.read(appThemeControllerProvider).themeId,
+      ),
       onTap: () {
         final selection = _selection ?? _lastSelection;
         if (selection == null) {
@@ -732,6 +760,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           _editorSelection = selection;
           _sheetMode = _ReaderSheetMode.editor;
         });
+        unawaited(_engine.clearSelection());
       },
     );
     final rect = _lastSelection?.rect;
@@ -808,20 +837,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   ) {
     final totalPages = _totalPages > 0 ? _totalPages : 1;
     final page = _page.clamp(1, totalPages);
-    final chapterPage = _chapterPage;
-    final chapterTotalPages = _chapterTotalPages;
-    final pageLabel =
-        chapterPage != null &&
-            chapterPage > 0 &&
-            chapterTotalPages != null &&
-            chapterTotalPages > 0
-        ? l10n.readerPageOfChapter(
-            page,
-            totalPages,
-            chapterPage,
-            chapterTotalPages,
-          )
-        : l10n.pageOf(page, totalPages);
+    final pageLabel = l10n.pageOf(page, totalPages);
     final isScrollMode =
         ref.watch(readerSettingsControllerProvider).readingMode ==
         ReaderReadingMode.scroll;
@@ -966,42 +982,49 @@ class ReaderTopChrome extends StatelessWidget {
         duration: animationDuration,
         child: IgnorePointer(
           ignoring: !visible,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(LucideIcons.chevronLeft, size: 22),
-                  tooltip: backTooltip,
-                  color: tokens.textPrimary,
-                  onPressed: onBack,
-                ),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: tokens.textSecondary,
+          child: Container(
+            key: const Key('reader-top-surface'),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              border: Border(bottom: BorderSide(color: tokens.border)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(LucideIcons.chevronLeft, size: 22),
+                    tooltip: backTooltip,
+                    color: tokens.textPrimary,
+                    onPressed: onBack,
+                  ),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: tokens.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-                IconButton(
-                  key: const Key('reader-quick-bookmark'),
-                  icon: Icon(
-                    bookmarked
-                        ? LucideIcons.bookmarkCheck
-                        : LucideIcons.bookmark,
-                    size: 20,
+                  IconButton(
+                    key: const Key('reader-quick-bookmark'),
+                    icon: Icon(
+                      bookmarked
+                          ? LucideIcons.bookmarkCheck
+                          : LucideIcons.bookmark,
+                      size: 20,
+                    ),
+                    tooltip: bookmarkTooltip,
+                    color: bookmarked ? tokens.accent : tokens.textPrimary,
+                    onPressed: onBookmark,
                   ),
-                  tooltip: bookmarkTooltip,
-                  color: bookmarked ? tokens.accent : tokens.textPrimary,
-                  onPressed: onBookmark,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1011,11 +1034,6 @@ class ReaderTopChrome extends StatelessWidget {
 }
 
 class ReaderBottomChrome extends StatelessWidget {
-  /// Height of the opaque action-bar strip at the bottom. The EPUB WebView
-  /// stops above this strip; the transparent progress row is instead kept
-  /// clear by the paginator margin in reader_bridge.js.
-  static const solidBarHeight = 64.0;
-
   const ReaderBottomChrome({
     required this.visible,
     required this.tokens,
@@ -1065,89 +1083,91 @@ class ReaderBottomChrome extends StatelessWidget {
         duration: animationDuration,
         child: IgnorePointer(
           ignoring: !visible,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        ReaderPageButton(
-                          label: previousLabel,
-                          icon: LucideIcons.chevronLeft,
-                          tokens: tokens,
-                          onTap: previousEnabled ? onPrevious : null,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: SizedBox(
-                            height: 34,
-                            child: Semantics(
-                              label: sliderLabel,
-                              child: SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 4,
-                                  trackShape:
-                                      const RoundedRectSliderTrackShape(),
-                                  thumbShape: const RoundSliderThumbShape(
-                                    enabledThumbRadius: 5,
+          child: Container(
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              border: Border(top: BorderSide(color: tokens.border)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          ReaderPageButton(
+                            label: previousLabel,
+                            icon: LucideIcons.chevronLeft,
+                            tokens: tokens,
+                            onTap: previousEnabled ? onPrevious : null,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: SizedBox(
+                              height: 34,
+                              child: Semantics(
+                                label: sliderLabel,
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 4,
+                                    trackShape:
+                                        const RoundedRectSliderTrackShape(),
+                                    thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 5,
+                                    ),
+                                    activeTrackColor: tokens.primary,
+                                    inactiveTrackColor: tokens.border,
+                                    thumbColor: tokens.primary,
+                                    overlayColor: tokens.primary.withValues(
+                                      alpha: 0.16,
+                                    ),
                                   ),
-                                  activeTrackColor: tokens.accent,
-                                  inactiveTrackColor: tokens.border,
-                                  thumbColor: tokens.accent,
-                                  overlayColor: tokens.accent.withValues(
-                                    alpha: 0.12,
+                                  child: Slider(
+                                    key: const Key('reader-progress-slider'),
+                                    value: fraction.clamp(0.0, 1.0),
+                                    onChangeStart: onFractionChangeStart,
+                                    onChanged: onFractionChanged,
+                                    onChangeEnd: onFractionChangeEnd,
                                   ),
-                                ),
-                                child: Slider(
-                                  key: const Key('reader-progress-slider'),
-                                  value: fraction.clamp(0.0, 1.0),
-                                  onChangeStart: onFractionChangeStart,
-                                  onChanged: onFractionChanged,
-                                  onChangeEnd: onFractionChangeEnd,
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        ReaderPageButton(
-                          label: nextLabel,
-                          icon: LucideIcons.chevronRight,
-                          tokens: tokens,
-                          onTap: nextEnabled ? onNext : null,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      pageLabel,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: tokens.textSecondary,
+                          const SizedBox(width: 10),
+                          ReaderPageButton(
+                            label: nextLabel,
+                            icon: LucideIcons.chevronRight,
+                            tokens: tokens,
+                            onTap: nextEnabled ? onNext : null,
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Text(
+                        pageLabel,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  color: tokens.surface,
-                  border: Border(top: BorderSide(color: tokens.border)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      for (final action in actions) Expanded(child: action),
+                    ],
+                  ),
                 ),
-                padding: const EdgeInsets.only(top: 6, bottom: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    for (final action in actions) Expanded(child: action),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1226,11 +1246,13 @@ class ReaderViewIcon extends StatelessWidget {
 class SelectionBookmarkPill extends StatelessWidget {
   const SelectionBookmarkPill({
     required this.label,
+    required this.tokens,
     required this.onTap,
     super.key,
   });
 
   final String label;
+  final ReaderThemeTokens tokens;
   final VoidCallback onTap;
 
   @override
@@ -1240,10 +1262,10 @@ class SelectionBookmarkPill extends StatelessWidget {
       label: label,
       child: Material(
         key: const Key('selection-pill'),
-        color: ReaderThemeTokens.selectionPill,
+        color: tokens.primary,
         borderRadius: BorderRadius.circular(999),
         elevation: 6,
-        shadowColor: ReaderThemeTokens.selectionPillShadow,
+        shadowColor: tokens.textPrimary.withValues(alpha: 0.28),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
           onTap: onTap,
@@ -1252,18 +1274,18 @@ class SelectionBookmarkPill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   LucideIcons.bookmarkPlus,
                   size: 17,
-                  color: ReaderThemeTokens.selectionPillIcon,
+                  color: tokens.onPrimary,
                 ),
                 const SizedBox(width: 7),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: ReaderThemeTokens.selectionPillText,
+                    color: tokens.onPrimary,
                   ),
                 ),
               ],

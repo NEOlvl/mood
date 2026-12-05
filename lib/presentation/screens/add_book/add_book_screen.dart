@@ -9,7 +9,6 @@ import 'package:mood/presentation/components/mood_buttons.dart';
 import 'package:mood/presentation/components/mood_empty_state.dart';
 import 'package:mood/presentation/components/mood_progress_bar.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
-import 'package:mood/presentation/theme/mood_card_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 class AddBookScreen extends ConsumerStatefulWidget {
@@ -38,6 +37,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final tokens = context.moodTokens;
     final import = ref.watch(bookImportControllerProvider);
 
     ref.listen(bookImportControllerProvider, (previous, next) {
@@ -52,7 +52,7 @@ class _AddBookScreenState extends ConsumerState<AddBookScreen> {
     });
 
     return Scaffold(
-      backgroundColor: MoodCardPalette.background,
+      backgroundColor: tokens.canvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -121,6 +121,7 @@ class _AddBookHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.moodTokens;
     return Padding(
       // `.c-hd`: small transparent icon button followed by a Literata title.
       padding: const EdgeInsets.fromLTRB(
@@ -139,10 +140,10 @@ class _AddBookHeader extends StatelessWidget {
               child: InkWell(
                 onTap: onBack,
                 borderRadius: BorderRadius.circular(12),
-                child: const Icon(
+                child: Icon(
                   LucideIcons.chevronLeft,
                   size: 24,
-                  color: MoodCardPalette.textPrimary,
+                  color: tokens.textPrimary,
                 ),
               ),
             ),
@@ -155,11 +156,11 @@ class _AddBookHeader extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Literata',
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
-                  color: MoodCardPalette.textPrimary,
+                  color: tokens.textPrimary,
                 ),
               ),
             ),
@@ -179,8 +180,9 @@ class _DropZone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final tokens = context.moodTokens;
     return MoodDashedBorder(
-      color: MoodCardPalette.primary,
+      color: tokens.bookAction,
       radius: 20,
       width: 1.5,
       child: Padding(
@@ -191,36 +193,32 @@ class _DropZone extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
           decoration: BoxDecoration(
-            color: MoodCardPalette.surface,
+            color: tokens.surface,
             borderRadius: BorderRadius.circular(18.5),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                LucideIcons.upload,
-                size: 32,
-                color: MoodCardPalette.primary,
-              ),
+              Icon(LucideIcons.upload, size: 32, color: tokens.bookAction),
               const SizedBox(height: 10),
               Text(
                 l10n.addBookDropTitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Literata',
                   fontSize: 19,
                   fontWeight: FontWeight.w600,
-                  color: MoodCardPalette.textPrimary,
+                  color: tokens.textPrimary,
                 ),
               ),
               const SizedBox(height: 10),
               Text(
                 l10n.addBookFormats,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
-                  color: MoodCardPalette.textSecondary,
+                  color: tokens.textSecondary,
                 ),
               ),
               const SizedBox(height: 18),
@@ -246,6 +244,7 @@ class _ImportStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final tokens = context.moodTokens;
     final isError = state.status == BookImportUiStatus.error;
     final isDone =
         state.status == BookImportUiStatus.success ||
@@ -256,9 +255,9 @@ class _ImportStatusCard extends ConsumerWidget {
       constraints: const BoxConstraints(minHeight: 64),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: MoodCardPalette.surface,
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: MoodCardPalette.border),
+        border: Border.all(color: tokens.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,9 +268,9 @@ class _ImportStatusCard extends ConsumerWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: MoodCardPalette.background,
+                  color: tokens.canvas,
                   borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: MoodCardPalette.border),
+                  border: Border.all(color: tokens.border),
                 ),
                 child: Icon(
                   isError
@@ -280,7 +279,7 @@ class _ImportStatusCard extends ConsumerWidget {
                       ? LucideIcons.circleCheck
                       : LucideIcons.loaderCircle,
                   size: 21,
-                  color: MoodCardPalette.primary,
+                  color: tokens.bookAction,
                 ),
               ),
               const SizedBox(width: 12),
@@ -292,11 +291,11 @@ class _ImportStatusCard extends ConsumerWidget {
                       state.fileName ?? l10n.bookFileFallbackName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: MoodCardPalette.textPrimary,
+                        color: tokens.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -304,24 +303,48 @@ class _ImportStatusCard extends ConsumerWidget {
                       _statusText(context),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
-                        color: MoodCardPalette.textSecondary,
+                        color: tokens.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              Text(
-                '${(state.progress * 100).round()}%',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: MoodCardPalette.primary,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${(state.progress * 100).round()}%',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.bookAction,
+                    ),
+                  ),
+                  if (isDone || isError)
+                    IconButton(
+                      key: const Key('import-clear-result'),
+                      tooltip: l10n.importClearResult,
+                      onPressed: () => ref
+                          .read(bookImportControllerProvider.notifier)
+                          .reset(),
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: 18,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
@@ -334,11 +357,11 @@ class _ImportStatusCard extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(
               _errorText(context, state.errorCode),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14,
                 height: 1.4,
-                color: MoodCardPalette.primary,
+                color: tokens.bookAction,
               ),
             ),
           ],

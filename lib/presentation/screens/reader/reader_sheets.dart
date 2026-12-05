@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/reader/reader_engine.dart';
 import 'package:mood/domain/entities/reader_settings.dart';
@@ -24,6 +26,16 @@ class ReaderSheetOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final maxSheetHeight = math.max(
+      220.0,
+      math.min(
+        screenHeight * 0.85,
+        screenHeight - keyboardInset - topInset - 16,
+      ),
+    );
     return Positioned.fill(
       child: IgnorePointer(
         ignoring: !visible,
@@ -50,30 +62,33 @@ class ReaderSheetOverlay extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.bottomCenter,
-                child: AnimatedSlide(
-                  offset: visible ? Offset.zero : const Offset(0, 1),
+                child: AnimatedPadding(
+                  padding: EdgeInsets.only(bottom: keyboardInset),
                   duration: animationDuration,
                   curve: Curves.easeOutCubic,
-                  child: Container(
-                    width: double.infinity,
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.85,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: tokens.textPrimary.withValues(alpha: 0.15),
-                          blurRadius: 30,
-                          offset: const Offset(0, -8),
+                  child: AnimatedSlide(
+                    offset: visible ? Offset.zero : const Offset(0, 1),
+                    duration: animationDuration,
+                    curve: Curves.easeOutCubic,
+                    child: Container(
+                      width: double.infinity,
+                      constraints: BoxConstraints(maxHeight: maxSheetHeight),
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
                         ),
-                      ],
+                        boxShadow: [
+                          BoxShadow(
+                            color: tokens.textPrimary.withValues(alpha: 0.15),
+                            blurRadius: 30,
+                            offset: const Offset(0, -8),
+                          ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+                      child: SingleChildScrollView(child: child),
                     ),
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
-                    child: SingleChildScrollView(child: child),
                   ),
                 ),
               ),
@@ -183,6 +198,14 @@ class TocSheetContent extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = items[index];
                 final current = _isCurrent(index, item);
+                final depth = item.depth.clamp(0, 4).toInt();
+                final nested = depth > 0;
+                final chapterNumber = nested
+                    ? 0
+                    : items
+                          .take(index + 1)
+                          .where((entry) => entry.depth == 0)
+                          .length;
                 return Semantics(
                   button: true,
                   label: item.label,
@@ -196,9 +219,11 @@ class TocSheetContent extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                       onTap: () => onItemTap(item),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 58),
+                        constraints: BoxConstraints(
+                          minHeight: nested ? 50 : 58,
+                        ),
                         padding: EdgeInsets.only(
-                          left: 12 + item.depth * 16,
+                          left: 12 + depth * 14,
                           right: 12,
                           top: 10,
                           bottom: 10,
@@ -212,22 +237,57 @@ class TocSheetContent extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Container(
+                            SizedBox(
                               width: 30,
                               height: 30,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: tokens.accent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Text(
-                                '${index + 1}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: tokens.onAccent,
-                                ),
-                              ),
+                              child: nested
+                                  ? Stack(
+                                      children: [
+                                        Positioned(
+                                          left: 8,
+                                          top: 1,
+                                          bottom: 1,
+                                          child: Container(
+                                            width: 1.5,
+                                            color: current
+                                                ? tokens.accent
+                                                : tokens.border,
+                                          ),
+                                        ),
+                                        Positioned(
+                                          left: 5,
+                                          top: 11,
+                                          child: Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: current
+                                                  ? tokens.accent
+                                                  : tokens.textSecondary
+                                                        .withValues(
+                                                          alpha: 0.45,
+                                                        ),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Container(
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: tokens.accent,
+                                        borderRadius: BorderRadius.circular(9),
+                                      ),
+                                      child: Text(
+                                        '$chapterNumber',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: tokens.onAccent,
+                                        ),
+                                      ),
+                                    ),
                             ),
                             const SizedBox(width: 11),
                             Expanded(
@@ -236,10 +296,14 @@ class TocSheetContent extends StatelessWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontFamily: 'Literata',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  color: tokens.textPrimary,
+                                  fontFamily: nested ? 'Inter' : 'Literata',
+                                  fontSize: nested ? 14 : 15,
+                                  fontWeight: nested
+                                      ? FontWeight.w500
+                                      : FontWeight.w600,
+                                  color: nested
+                                      ? tokens.textSecondary
+                                      : tokens.textPrimary,
                                 ),
                               ),
                             ),
@@ -261,6 +325,7 @@ class ViewSheetContent extends StatelessWidget {
   const ViewSheetContent({
     required this.settings,
     required this.tokens,
+    required this.appThemeId,
     required this.onFontSize,
     required this.onFontFamily,
     required this.onThemeKind,
@@ -271,6 +336,7 @@ class ViewSheetContent extends StatelessWidget {
 
   final ReaderSettings settings;
   final ReaderThemeTokens tokens;
+  final String appThemeId;
   final ValueChanged<double> onFontSize;
   final ValueChanged<ReaderFontFamily> onFontFamily;
   final ValueChanged<ReaderThemeKind> onThemeKind;
@@ -280,6 +346,11 @@ class ViewSheetContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Controls in this sheet are tinted with the pure tokens of the reader
+    // theme itself (light/sepia/dark), not the app-theme-adapted variant:
+    // the copper/slate application accents read as foreign inside the
+    // reader's own warm palette.
+    final controlTokens = ReaderThemeTokens.forKind(settings.themeKind, appThemeId: appThemeId);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,10 +377,15 @@ class ViewSheetContent extends StatelessWidget {
                     thumbShape: const RoundSliderThumbShape(
                       enabledThumbRadius: 12,
                     ),
-                    activeTrackColor: tokens.accent,
-                    inactiveTrackColor: tokens.border,
-                    thumbColor: tokens.accent,
-                    overlayColor: tokens.accent.withValues(alpha: 0.12),
+                    activeTrackColor: controlTokens.primary,
+                    inactiveTrackColor: controlTokens.border,
+                    thumbColor: controlTokens.primary,
+                    overlayColor: controlTokens.primary.withValues(alpha: 0.16),
+                    activeTickMarkColor: controlTokens.onPrimary.withValues(
+                      alpha: 0.7,
+                    ),
+                    inactiveTickMarkColor: controlTokens.textSecondary
+                        .withValues(alpha: 0.45),
                   ),
                   child: Slider(
                     key: const Key('reader-font-size-slider'),
@@ -358,7 +434,7 @@ class ViewSheetContent extends StatelessWidget {
                     ReaderFontFamily.system => 'Georgia',
                   },
                   selected: settings.fontFamily == family,
-                  tokens: tokens,
+                  tokens: controlTokens,
                   onTap: () => onFontFamily(family),
                 ),
                 if (family != ReaderFontFamily.values.last)
@@ -372,7 +448,13 @@ class ViewSheetContent extends StatelessWidget {
           label: l10n.readerThemeLabel,
           child: Row(
             children: [
-              for (final kind in ReaderThemeKind.values) ...[
+              // Sepia is a powder-rose-only option: under the plain light/dark
+              // app themes the reader offers just the matching light and dark.
+              for (final kind in ReaderThemeKind.values.where(
+                (kind) =>
+                    kind != ReaderThemeKind.sepia ||
+                    (appThemeId != 'ice' && appThemeId != 'blue-night'),
+              )) ...[
                 _ThemeSwatch(
                   key: Key('reader-theme-${kind.name}'),
                   label: switch (kind) {
@@ -380,9 +462,9 @@ class ViewSheetContent extends StatelessWidget {
                     ReaderThemeKind.sepia => l10n.readerThemeSepia,
                     ReaderThemeKind.dark => l10n.readerThemeDark,
                   },
-                  swatch: ReaderThemeTokens.forKind(kind),
+                  swatch: ReaderThemeTokens.forKind(kind, appThemeId: appThemeId),
                   selected: settings.themeKind == kind,
-                  tokens: tokens,
+                  tokens: controlTokens,
                   onTap: () => onThemeKind(kind),
                 ),
                 if (kind != ReaderThemeKind.values.last)
@@ -406,7 +488,7 @@ class ViewSheetContent extends StatelessWidget {
                       ReaderLineHeight.loose => l10n.readerLineHeightLoose,
                     },
                     selected: settings.lineHeight == height,
-                    tokens: tokens,
+                    tokens: controlTokens,
                     onTap: () => onLineHeight(height),
                   ),
                 ),
@@ -421,22 +503,17 @@ class ViewSheetContent extends StatelessWidget {
           label: l10n.readerReadingModeLabel,
           child: Row(
             children: [
-              for (final mode in ReaderReadingMode.values) ...[
-                Expanded(
-                  child: _SheetChip(
-                    key: Key('reader-reading-mode-${mode.name}'),
-                    label: switch (mode) {
-                      ReaderReadingMode.pages => l10n.readerReadingModePages,
-                      ReaderReadingMode.scroll => l10n.readerReadingModeScroll,
-                    },
-                    selected: settings.readingMode == mode,
-                    tokens: tokens,
-                    onTap: () => onReadingMode(mode),
-                  ),
+              // Scroll mode is withdrawn: chaining separate chapter documents
+              // never felt seamless no matter how the transition was tuned.
+              Expanded(
+                child: _SheetChip(
+                  key: const Key('reader-reading-mode-pages'),
+                  label: l10n.readerReadingModePages,
+                  selected: true,
+                  tokens: controlTokens,
+                  onTap: () => onReadingMode(ReaderReadingMode.pages),
                 ),
-                if (mode != ReaderReadingMode.values.last)
-                  const SizedBox(width: 8),
-              ],
+              ),
             ],
           ),
         ),
@@ -543,17 +620,6 @@ class _ThemeSwatch extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (selected)
-                    Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: tokens.primary),
-                        ),
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
                   Center(
                     child: Text(
                       label,
@@ -580,12 +646,14 @@ class ReaderThemeSwatchRow extends StatelessWidget {
   const ReaderThemeSwatchRow({
     required this.selected,
     required this.tokens,
+    required this.appThemeId,
     required this.onThemeKind,
     super.key,
   });
 
   final ReaderThemeKind selected;
   final ReaderThemeTokens tokens;
+  final String appThemeId;
   final ValueChanged<ReaderThemeKind> onThemeKind;
 
   @override
@@ -603,7 +671,7 @@ class ReaderThemeSwatchRow extends StatelessWidget {
                 ReaderThemeKind.sepia => l10n.readerThemeSepia,
                 ReaderThemeKind.dark => l10n.readerThemeDark,
               },
-              swatch: ReaderThemeTokens.forKind(kind),
+              swatch: ReaderThemeTokens.forKind(kind, appThemeId: appThemeId),
               selected: selected == kind,
               tokens: tokens,
               onTap: () => onThemeKind(kind),

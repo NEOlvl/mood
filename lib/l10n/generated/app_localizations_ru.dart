@@ -402,22 +402,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bookmarkColorFieldLabel => 'Цвет выделения';
 
   @override
-  String get bookmarkColorClassic => 'Классический розовый';
+  String get bookmarkColorBlack => 'Чёрный';
 
   @override
-  String get bookmarkColorAmber => 'Янтарный';
+  String get bookmarkColorCopper => 'Медный';
+
+  @override
+  String get bookmarkColorPink => 'Розовый';
+
+  @override
+  String get bookmarkColorTan => 'Песочный';
+
+  @override
+  String get bookmarkColorBlush => 'Пудровый';
+
+  @override
+  String get bookmarkColorVanilla => 'Ванильный';
 
   @override
   String get bookmarkColorGreen => 'Зелёный';
 
   @override
-  String get bookmarkColorBlue => 'Синий';
-
-  @override
-  String get bookmarkColorTeal => 'Бирюзовый';
-
-  @override
-  String get bookmarkColorViolet => 'Фиолетовый';
+  String get bookmarkColorMint => 'Мятный';
 
   @override
   String get cancelButton => 'Отмена';
@@ -694,7 +700,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pdfScanNoTextToast =>
-      'Это скан без текстового слоя — доступен только просмотр';
+      'Это скан без текстового слоя — поиск выполняется через OCR';
 
   @override
   String get settingsThemesTitle => 'Темы';
@@ -703,16 +709,58 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsThemesAppSection => 'Тема приложения';
 
   @override
+  String get settingsThemeModeLight => 'Светлый';
+
+  @override
+  String get settingsThemeModeDark => 'Тёмный';
+
+  @override
   String get settingsThemesReaderSection => 'Тема чтения';
+
+  @override
+  String get settingsThemesIconSection => 'Иконка приложения';
+
+  @override
+  String get settingsIconDefault => 'Основная';
+
+  @override
+  String get settingsIconPowderAlt => 'Пудровая';
+
+  @override
+  String get settingsIconLight => 'Медная';
+
+  @override
+  String get settingsIconDark => 'Тёмная';
+
+  @override
+  String get settingsIconSoon => 'Скоро';
+
+  @override
+  String get settingsIconNote =>
+      'Иконка на домашнем экране обновляется в течение нескольких секунд';
 
   @override
   String get settingsMoreThemesSoon => 'Скоро больше тем';
 
   @override
-  String get settingsPowderRose => 'Пудровая роза';
+  String get settingsPowderRose => 'Розовая';
 
   @override
-  String get settingsPowderRoseNote => 'Светлая тема оформления приложения';
+  String get settingsPowderRoseNote => 'Тёплая розовая тема по умолчанию';
+
+  @override
+  String get settingsIceTheme => 'Светлая';
+
+  @override
+  String get settingsIceThemeNote =>
+      'Нейтральная холодная светлая тема с медным акцентом';
+
+  @override
+  String get settingsBlueNightTheme => 'Тёмная';
+
+  @override
+  String get settingsBlueNightThemeNote =>
+      'Нейтральная глубокая тёмная тема с синевой';
 
   @override
   String get settingsStorageTitle => 'Хранилище и импорт';
@@ -809,6 +857,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get closeButton => 'Закрыть';
 
   @override
+  String get importClearResult => 'Очистить выбранный файл';
+
+  @override
   String get confirmButton => 'Подтвердить';
 
   @override
@@ -822,7 +873,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get searchScanNoTextHint =>
-      'Ничего не найдено — это скан без текстового слоя';
+      'Это скан: поиск выполняется через OCR и может занять больше времени';
 
   @override
   String get searchCappedNote => 'Показаны первые 300 результатов';

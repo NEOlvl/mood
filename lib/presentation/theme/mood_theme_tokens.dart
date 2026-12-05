@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 
 class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
   const MoodThemeTokens({
@@ -45,6 +46,78 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
       Color(0xFF2F5D50),
     ],
   );
+
+  /// «Ночная пудра» — dark mode of powder-rose. Warm rose-brown surfaces
+  /// shared with the dark reader theme, accents inverted to lighter values.
+  static final powderRoseDark = MoodThemeTokens(
+    canvas: const Color(0xFF241A1D),
+    surface: const Color(0xFF31242A),
+    accent: const Color(0xFF5A3C45),
+    active: const Color(0xFFE2A0AC),
+    highlight: const Color(0xFFE3B98A),
+    textPrimary: const Color(0xFFF1E4E0),
+    textSecondary: const Color(0xFFBBA6A6),
+    border: const Color(0x1FF1E4E0),
+    bookAction: const Color(0xFFD98A98),
+    bookPill: const Color(0xFF4D383F),
+    onAction: const Color(0xFF2A1519),
+    coverPalette: const [
+      Color(0xFFA85A6D),
+      Color(0xFF8A3A42),
+      Color(0xFF8A3050),
+      Color(0xFF69477B),
+      Color(0xFF7C4D66),
+      Color(0xFF7E2838),
+      Color(0xFF4D6890),
+      Color(0xFF37695A),
+    ],
+  );
+
+  /// «Белая Лёд» — neutral light theme: cool white-blue surfaces,
+  /// slate primary, copper highlight.
+  static final iceLight = MoodThemeTokens(
+    canvas: const Color(0xFFF5F7F9),
+    surface: const Color(0xFFFFFFFF),
+    accent: const Color(0xFFDDE3E9),
+    active: const Color(0xFF2A3947),
+    highlight: const Color(0xFFA75F37),
+    textPrimary: const Color(0xFF151B21),
+    textSecondary: const Color(0xFF4F5B67),
+    border: const Color(0x1F151B21),
+    bookAction: const Color(0xFF2A3947),
+    bookPill: const Color(0xFFDDDFE2),
+    onAction: const Color(0xFFFFFFFF),
+    coverPalette: neutralCoverPalette,
+  );
+
+  /// «Чёрная Синий мрак» — neutral dark theme: deep blue-black surfaces,
+  /// light slate primary, lighter copper highlight.
+  static final blueNightDark = MoodThemeTokens(
+    canvas: const Color(0xFF0F1318),
+    surface: const Color(0xFF181D24),
+    accent: const Color(0xFF262D37),
+    active: const Color(0xFFE6ECF2),
+    highlight: const Color(0xFFC8956B),
+    textPrimary: const Color(0xFFEEF2F6),
+    textSecondary: const Color(0xFF9AA6B2),
+    border: const Color(0x19FFFFFF),
+    bookAction: const Color(0xFFDCE5EE),
+    bookPill: const Color(0xFF393E45),
+    onAction: const Color(0xFF10151B),
+    coverPalette: neutralCoverPalette,
+  );
+
+  /// Shared muted cover palette of the neutral themes.
+  static const neutralCoverPalette = [
+    Color(0xFF5B4A6B),
+    Color(0xFF3F5A6B),
+    Color(0xFF2F5D50),
+    Color(0xFF7A4B3A),
+    Color(0xFF6B3F4A),
+    Color(0xFF46525F),
+    Color(0xFF5E5A3A),
+    Color(0xFF3A3F6B),
+  ];
 
   final Color canvas;
   final Color surface;
@@ -133,4 +206,21 @@ class MoodLayoutTokens {
 extension MoodThemeContext on BuildContext {
   MoodThemeTokens get moodTokens =>
       Theme.of(this).extension<MoodThemeTokens>()!;
+}
+
+extension MoodReaderTokensAdapter on MoodThemeTokens {
+  ReaderThemeTokens toReaderTokens() {
+    return ReaderThemeTokens(
+      background: canvas,
+      surface: surface,
+      border: border,
+      primary: bookAction,
+      textPrimary: textPrimary,
+      textSecondary: textSecondary,
+      focus: active,
+      onPrimary: onAction,
+      accent: bookAction,
+      onAccent: onAction,
+    );
+  }
 }

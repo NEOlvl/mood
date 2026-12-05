@@ -186,24 +186,27 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              for (final option in MoodBookmarkPalette.options)
-                _BookmarkColorSwatch(
-                  key: Key('bookmark-color-${option.id}'),
-                  option: option,
-                  label: _colorLabel(l10n, option),
-                  selected: _isSelected(option),
-                  darkTheme: _usesDarkSwatches,
-                  tokens: tokens,
-                  onTap: () {
-                    setState(() {
-                      _selectedColorOrNull =
-                          MoodBookmarkPalette.canonicalStoredColor(option.hex);
-                    });
-                  },
-                ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final option in MoodBookmarkPalette.options)
+                  _BookmarkColorSwatch(
+                    key: Key('bookmark-color-${option.id}'),
+                    option: option,
+                    label: _colorLabel(l10n, option),
+                    selected: _isSelected(option),
+                    darkTheme: _usesDarkSwatches,
+                    tokens: tokens,
+                    onTap: () {
+                      setState(() {
+                        _selectedColorOrNull =
+                            MoodBookmarkPalette.canonicalStoredColor(option.hex);
+                      });
+                    },
+                  ),
+              ],
+            ),
           ),
         ],
         const SizedBox(height: 18),
@@ -292,8 +295,7 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
 
   bool get _showsColorPicker => widget.onSaveWithColor != null;
 
-  bool get _usesDarkSwatches =>
-      widget.tokens.background == ReaderThemeTokens.dark.background;
+  bool get _usesDarkSwatches => widget.tokens.background.computeLuminance() < 0.35;
 
   bool _isSelected(BookmarkColorOption option) {
     final selected = _selectedColorOrNull;
@@ -305,12 +307,14 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
 
   String _colorLabel(AppLocalizations l10n, BookmarkColorOption option) {
     return switch (option.id) {
-      'amber' => l10n.bookmarkColorAmber,
+      'copper' => l10n.bookmarkColorCopper,
+      'pink' => l10n.bookmarkColorPink,
+      'tan' => l10n.bookmarkColorTan,
+      'blush' => l10n.bookmarkColorBlush,
+      'vanilla' => l10n.bookmarkColorVanilla,
       'green' => l10n.bookmarkColorGreen,
-      'blue' => l10n.bookmarkColorBlue,
-      'teal' => l10n.bookmarkColorTeal,
-      'violet' => l10n.bookmarkColorViolet,
-      _ => l10n.bookmarkColorClassic,
+      'mint' => l10n.bookmarkColorMint,
+      _ => l10n.bookmarkColorBlack,
     };
   }
 

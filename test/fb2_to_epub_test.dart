@@ -159,6 +159,36 @@ void main() {
     );
   });
 
+  test('keeps images nested inside epigraph, cite and poem blocks', () async {
+    const fb2 = '''<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns:xlink="http://www.w3.org/1999/xlink">
+  <description><title-info><book-title>Nested images</book-title></title-info></description>
+  <body><section>
+    <title><p>Глава</p></title>
+    <epigraph><p>Эпиграф</p><image xlink:href="#epigraph.png"/></epigraph>
+    <cite><p>Цитата</p><image xlink:href="#cite.png"/></cite>
+    <poem><stanza><v>Строка</v><image xlink:href="#poem.png"/></stanza></poem>
+  </section></body>
+  <binary id="epigraph.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==</binary>
+  <binary id="cite.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==</binary>
+  <binary id="poem.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==</binary>
+</FictionBook>''';
+    final input = await writeInput('nested-images.fb2', utf8.encode(fb2));
+    final outputPath = '${tempDirectory.path}/out/nested-images.epub';
+
+    await convertFb2ToEpub(
+      Fb2ConversionRequest(inputPath: input.path, outputPath: outputPath),
+    );
+
+    final archive = readEpub(outputPath);
+    final images = archive.files
+        .where((file) => file.name.startsWith('OEBPS/images/'))
+        .toList();
+    expect(images, hasLength(3));
+    final chapter = entryText(archive, 'OEBPS/chapter0.xhtml');
+    expect(RegExp(r'images/img\d+\.png').allMatches(chapter), hasLength(3));
+  });
+
   test('rejects non-fictionbook input', () async {
     final input = await writeInput(
       'broken.fb2',

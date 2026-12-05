@@ -20,20 +20,33 @@ extension AppThemeModePreferenceMapper on AppThemeModePreference {
 }
 
 class AppThemeSettings {
-  const AppThemeSettings({required this.themeId, required this.mode});
+  const AppThemeSettings({
+    required this.themeId,
+    required this.mode,
+    this.iconId = 'light',
+  });
 
   static const initial = AppThemeSettings(
-    themeId: 'powder-rose',
-    mode: AppThemeModePreference.system,
+    themeId: 'ice',
+    mode: AppThemeModePreference.light,
   );
 
   final String themeId;
   final AppThemeModePreference mode;
 
-  AppThemeSettings copyWith({String? themeId, AppThemeModePreference? mode}) {
+  /// Selected launcher-icon identity. Persisted here and applied to the
+  /// Android activity-aliases by LauncherIconService.
+  final String iconId;
+
+  AppThemeSettings copyWith({
+    String? themeId,
+    AppThemeModePreference? mode,
+    String? iconId,
+  }) {
     return AppThemeSettings(
       themeId: themeId ?? this.themeId,
       mode: mode ?? this.mode,
+      iconId: iconId ?? this.iconId,
     );
   }
 
@@ -42,9 +55,10 @@ class AppThemeSettings {
     return identical(this, other) ||
         other is AppThemeSettings &&
             other.themeId == themeId &&
-            other.mode == mode;
+            other.mode == mode &&
+            other.iconId == iconId;
   }
 
   @override
-  int get hashCode => Object.hash(themeId, mode);
+  int get hashCode => Object.hash(themeId, mode, iconId);
 }

@@ -44,7 +44,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: MoodThemeFactory.resolve(
-            themeId: 'powder-rose',
+            themeId: 'ice',
             brightness: Brightness.light,
           ),
           localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -87,7 +87,12 @@ void main() {
     await tester.pump();
 
     expect(find.text('Глава 2 · Глава вторая'), findsOneWidget);
-    expect(find.text('Стр. 5 из 100 · 2/8 в главе'), findsOneWidget);
+    expect(find.text('Стр. 5 из 100'), findsOneWidget);
+    expect(find.textContaining('в главе'), findsNothing);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).resizeToAvoidBottomInset,
+      isFalse,
+    );
 
     AnimatedOpacity topBarOpacity() {
       return tester.widget<AnimatedOpacity>(
@@ -157,7 +162,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: MoodThemeFactory.resolve(
-            themeId: 'powder-rose',
+            themeId: 'ice',
             brightness: Brightness.light,
           ),
           localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -202,7 +207,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: MoodThemeFactory.resolve(
-            themeId: 'powder-rose',
+            themeId: 'ice',
             brightness: Brightness.light,
           ),
           localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -263,6 +268,13 @@ void main() {
 
   testWidgets('bottom bar shows four action buttons', (tester) async {
     await pumpReader(tester);
+    final topSurface = tester.widget<Container>(
+      find.byKey(const Key('reader-top-surface')),
+    );
+    final topDecoration = topSurface.decoration! as BoxDecoration;
+    final chromeTokens = ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice');
+    expect(topDecoration.color, chromeTokens.surface);
+    expect(topDecoration.border?.bottom.color, chromeTokens.border);
     expect(find.byKey(const Key('reader-toc-button')), findsOneWidget);
     expect(find.byKey(const Key('reader-view-button')), findsOneWidget);
     expect(find.byKey(const Key('reader-search-button')), findsOneWidget);
@@ -286,6 +298,14 @@ void main() {
     expect(find.byKey(const Key('reader-toc-row-2')), findsOneWidget);
     expect(find.text('Глава третья'), findsOneWidget);
 
+    final chapterText = tester.widget<Text>(find.text('Глава вторая'));
+    final nestedText = tester.widget<Text>(find.text('Глава третья'));
+    expect(chapterText.style?.fontFamily, 'Literata');
+    expect(chapterText.style?.fontWeight, FontWeight.w600);
+    expect(nestedText.style?.fontFamily, 'Inter');
+    expect(nestedText.style?.fontSize, 14);
+    expect(find.text('3'), findsNothing);
+
     Material rowMaterial(int index) {
       return tester.widget<Material>(
         find
@@ -298,7 +318,10 @@ void main() {
     }
 
     expect(rowMaterial(1).color, isNot(rowMaterial(0).color));
-    expect(rowMaterial(0).color, ReaderThemeTokens.light.surface);
+    expect(
+      rowMaterial(0).color,
+      ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').surface,
+    );
 
     await tester.tap(find.byKey(const Key('reader-toc-row-2')));
     await tester.pump();
@@ -329,7 +352,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: MoodThemeFactory.resolve(
-          themeId: 'powder-rose',
+          themeId: 'ice',
           brightness: Brightness.light,
         ),
         localizationsDelegates: <LocalizationsDelegate<dynamic>>[
@@ -343,7 +366,7 @@ void main() {
             currentChapterIndex: 0,
             currentChapterTitle: 'Повторяющаяся глава',
             currentTocItemId: 1,
-            tokens: ReaderThemeTokens.light,
+            tokens: ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice'),
             onItemTap: (_) {},
           ),
         ),
@@ -364,12 +387,12 @@ void main() {
           .color;
     }
 
-    final selectedColor = ReaderThemeTokens.light.accent.withValues(
+    final selectedColor = ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').accent.withValues(
       alpha: 0.08,
     );
-    expect(rowColor(0), ReaderThemeTokens.light.surface);
+    expect(rowColor(0), ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').surface);
     expect(rowColor(1), selectedColor);
-    expect(rowColor(2), ReaderThemeTokens.light.surface);
+    expect(rowColor(2), ReaderThemeTokens.forKind(ReaderThemeKind.light, appThemeId: 'ice').surface);
   });
 
   testWidgets('view sheet updates settings live and closes on scrim tap', (
@@ -404,8 +427,10 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(engine.appliedSettings!.themeKind, ReaderThemeKind.dark);
+    // The reading theme is unified: canvas and surrounding reader chrome both
+    // switch to the selected reader palette.
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.backgroundColor, ReaderThemeTokens.dark.background);
+    expect(scaffold.backgroundColor, ReaderThemeTokens.forKind(ReaderThemeKind.dark, appThemeId: 'ice').background);
 
     await tester.tap(find.byKey(const Key('reader-line-height-loose')));
     await tester.pump();
@@ -563,6 +588,7 @@ void main() {
 
     expect(find.text('Новая закладка'), findsOneWidget);
     expect(find.text('Выделенный фрагмент'), findsWidgets);
+    expect(engine.selectionClearedByDart, isTrue);
 
     // Opening the sheet commonly collapses the browser selection. The editor
     // must keep the snapshot captured by the pill instead of dropping quote,
@@ -572,7 +598,7 @@ void main() {
     expect(find.text('Выделенный фрагмент'), findsWidgets);
 
     expect(find.text('Цвет выделения'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('bookmark-color-amber')));
+    await tester.tap(find.byKey(const Key('bookmark-color-copper')));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('bookmark-editor-save')));
@@ -586,7 +612,7 @@ void main() {
     expect(bookmark.chapterIndex, 1);
     expect(bookmark.chapterTitle, 'Глава вторая — точный подраздел');
     expect(bookmark.title, isNotEmpty);
-    expect(bookmark.colorOrNull, '#C98F4E');
+    expect(bookmark.colorOrNull, '#A75F37');
     expect(bookmark.usesClassicColor, isFalse);
     expect(engine.selectionClearedByDart, isTrue);
     expect(find.text('Закладка сохранена'), findsOneWidget);
@@ -594,7 +620,7 @@ void main() {
     await tester.pump();
     expect(engine.lastHighlights, hasLength(1));
     expect(engine.lastHighlights.first.cfi, bookmark.location);
-    expect(engine.lastHighlights.first.color, '#C98F4E');
+    expect(engine.lastHighlights.first.color, '#A75F37');
   });
 
   testWidgets('pill uses the latched selection after the DOM selection drops', (
@@ -753,9 +779,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Цвет выделения'), findsOneWidget);
-    expect(find.byKey(const Key('bookmark-color-classic')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('bookmark-color-amber')));
-    await tester.tap(find.byKey(const Key('bookmark-color-amber')));
+    expect(find.byKey(const Key('bookmark-color-black')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('bookmark-color-copper')));
+    await tester.tap(find.byKey(const Key('bookmark-color-copper')));
     await tester.pump();
 
     await tester.ensureVisible(find.byKey(const Key('bookmark-editor-save')));
@@ -763,10 +789,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(repository.bookmarks.first.colorOrNull, '#C98F4E');
+    expect(repository.bookmarks.first.colorOrNull, '#A75F37');
     expect(engine.lastHighlights, hasLength(1));
     expect(engine.lastHighlights.first.id, 'bm-1');
-    expect(engine.lastHighlights.first.color, '#C98F4E');
+    expect(engine.lastHighlights.first.color, '#A75F37');
   });
 
   testWidgets('highlight tap opens the bookmark editor', (tester) async {

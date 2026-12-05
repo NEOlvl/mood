@@ -18,9 +18,9 @@ class Bookmark {
     this.chapterTitle,
   }) : _color = color;
 
-  /// Classic unified bookmark color, rgba(162, 79, 94) in the prototype.
-  /// A null persisted color means this color should be used.
-  static const classicColor = '#A24F5E';
+  /// Default unified bookmark color. A null persisted color means the first
+  /// swatch of the current bookmark palette should be used.
+  static const classicColor = '#292421';
 
   final String id;
   final String bookId;

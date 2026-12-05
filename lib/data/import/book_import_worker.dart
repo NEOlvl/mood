@@ -53,14 +53,14 @@ Future<ImportedBookMetadata> _inspectEpub(BookInspectionRequest request) async {
     }
 
     final encryption = _archiveFile(archive, 'META-INF/encryption.xml');
-    if (encryption != null &&
-        utf8
-            .decode(
-              encryption.readBytes() ?? const <int>[],
-              allowMalformed: true,
-            )
-            .contains('EncryptedData')) {
-      throw const BookImportException(BookImportErrorCode.drmProtected);
+    if (encryption != null) {
+      final encryptionXml = utf8.decode(
+        encryption.readBytes() ?? const <int>[],
+        allowMalformed: true,
+      );
+      if (_containsNonFontEncryption(encryptionXml)) {
+        throw const BookImportException(BookImportErrorCode.drmProtected);
+      }
     }
 
     final containerDocument = XmlDocument.parse(
@@ -112,6 +112,38 @@ Future<ImportedBookMetadata> _inspectEpub(BookInspectionRequest request) async {
     throw const BookImportException(BookImportErrorCode.corruptedFile);
   } finally {
     input.closeSync();
+  }
+}
+
+const _fontObfuscationAlgorithms = {
+  'http://www.idpf.org/2008/embedding',
+  'http://ns.adobe.com/pdf/enc#RC',
+};
+
+bool _containsNonFontEncryption(String encryptionXml) {
+  try {
+    final document = XmlDocument.parse(encryptionXml);
+    final encryptedData = document.descendants.whereType<XmlElement>().where(
+      (element) => element.name.local == 'EncryptedData',
+    );
+    for (final element in encryptedData) {
+      final methods = element.descendants
+          .whereType<XmlElement>()
+          .where((child) => child.name.local == 'EncryptionMethod')
+          .toList();
+      if (methods.isEmpty) {
+        return true;
+      }
+      for (final method in methods) {
+        final algorithm = method.getAttribute('Algorithm');
+        if (!_fontObfuscationAlgorithms.contains(algorithm)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  } catch (_) {
+    return encryptionXml.contains('EncryptedData');
   }
 }
 

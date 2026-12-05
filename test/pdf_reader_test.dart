@@ -138,6 +138,10 @@ void main() {
 
     expect(find.text('Глава 1 · Введение'), findsOneWidget);
     expect(find.text('Стр. 5 из 40'), findsOneWidget);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).resizeToAvoidBottomInset,
+      isFalse,
+    );
     expect(find.byKey(const Key('reader-toc-button')), findsOneWidget);
     expect(find.byKey(const Key('reader-search-button')), findsOneWidget);
 
@@ -313,6 +317,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
+    expect(engine.clearSelectionCalls, 1);
+    expect(find.text('тихая вода у камня'), findsWidgets);
+    engine.emitSelection(null);
+    await tester.pump();
+    expect(find.text('тихая вода у камня'), findsWidgets);
+
     // Creation exposes the same color picker as editing; choose green before save.
     expect(find.text('Цвет выделения'), findsOneWidget);
     await tester.tap(find.byKey(const Key('bookmark-color-green')));
@@ -328,7 +338,7 @@ void main() {
     expect(saved.quoteText, 'тихая вода у камня');
     expect(saved.page, 3);
     expect(saved.title, 'тихая вода у камня');
-    expect(saved.colorOrNull, '#6E8B67');
+    expect(saved.colorOrNull, '#7A958F');
     expect(engine.clearSelectionCalls, greaterThan(0));
     // highlight pushed back to the engine
     expect(engine.highlights.any((h) => h.id == saved.id), isTrue);
@@ -432,7 +442,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(
-      find.text('Это скан без текстового слоя — доступен только просмотр'),
+      find.text('Это скан без текстового слоя — поиск выполняется через OCR'),
       findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox());
@@ -607,7 +617,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('search-field')), findsOneWidget);
     expect(
-      find.text('Ничего не найдено — это скан без текстового слоя'),
+      find.text('Это скан: поиск выполняется через OCR и может занять больше времени'),
       findsOneWidget,
     );
 
@@ -761,6 +771,7 @@ class FakePdfEngineController implements PdfEngineController {
   int clearSelectionCalls = 0;
   List<PdfHighlight> highlights = const [];
   ReaderThemeKind appliedTheme = ReaderThemeKind.light;
+  String? appliedAppThemeId;
 
   void emitRelocate(PdfRelocateEvent event) => _relocations.add(event);
   void emitReady(PdfReadyEvent event) => _readyEvents.add(event);
@@ -793,8 +804,12 @@ class FakePdfEngineController implements PdfEngineController {
   }
 
   @override
-  Future<void> applyThemeKind(ReaderThemeKind kind) async {
+  Future<void> applyThemeKind(
+    ReaderThemeKind kind, {
+    String? appThemeId,
+  }) async {
     appliedTheme = kind;
+    appliedAppThemeId = appThemeId;
   }
 
   @override

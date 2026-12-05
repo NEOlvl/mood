@@ -784,17 +784,41 @@ abstract class AppLocalizations {
   /// **'Цвет выделения'**
   String get bookmarkColorFieldLabel;
 
-  /// No description provided for @bookmarkColorClassic.
+  /// No description provided for @bookmarkColorBlack.
   ///
   /// In ru, this message translates to:
-  /// **'Классический розовый'**
-  String get bookmarkColorClassic;
+  /// **'Чёрный'**
+  String get bookmarkColorBlack;
 
-  /// No description provided for @bookmarkColorAmber.
+  /// No description provided for @bookmarkColorCopper.
   ///
   /// In ru, this message translates to:
-  /// **'Янтарный'**
-  String get bookmarkColorAmber;
+  /// **'Медный'**
+  String get bookmarkColorCopper;
+
+  /// No description provided for @bookmarkColorPink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Розовый'**
+  String get bookmarkColorPink;
+
+  /// No description provided for @bookmarkColorTan.
+  ///
+  /// In ru, this message translates to:
+  /// **'Песочный'**
+  String get bookmarkColorTan;
+
+  /// No description provided for @bookmarkColorBlush.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пудровый'**
+  String get bookmarkColorBlush;
+
+  /// No description provided for @bookmarkColorVanilla.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ванильный'**
+  String get bookmarkColorVanilla;
 
   /// No description provided for @bookmarkColorGreen.
   ///
@@ -802,23 +826,11 @@ abstract class AppLocalizations {
   /// **'Зелёный'**
   String get bookmarkColorGreen;
 
-  /// No description provided for @bookmarkColorBlue.
+  /// No description provided for @bookmarkColorMint.
   ///
   /// In ru, this message translates to:
-  /// **'Синий'**
-  String get bookmarkColorBlue;
-
-  /// No description provided for @bookmarkColorTeal.
-  ///
-  /// In ru, this message translates to:
-  /// **'Бирюзовый'**
-  String get bookmarkColorTeal;
-
-  /// No description provided for @bookmarkColorViolet.
-  ///
-  /// In ru, this message translates to:
-  /// **'Фиолетовый'**
-  String get bookmarkColorViolet;
+  /// **'Мятный'**
+  String get bookmarkColorMint;
 
   /// No description provided for @cancelButton.
   ///
@@ -1303,7 +1315,7 @@ abstract class AppLocalizations {
   /// No description provided for @pdfScanNoTextToast.
   ///
   /// In ru, this message translates to:
-  /// **'Это скан без текстового слоя — доступен только просмотр'**
+  /// **'Это скан без текстового слоя — поиск выполняется через OCR'**
   String get pdfScanNoTextToast;
 
   /// No description provided for @settingsThemesTitle.
@@ -1318,11 +1330,65 @@ abstract class AppLocalizations {
   /// **'Тема приложения'**
   String get settingsThemesAppSection;
 
+  /// No description provided for @settingsThemeModeLight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлый'**
+  String get settingsThemeModeLight;
+
+  /// No description provided for @settingsThemeModeDark.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тёмный'**
+  String get settingsThemeModeDark;
+
   /// No description provided for @settingsThemesReaderSection.
   ///
   /// In ru, this message translates to:
   /// **'Тема чтения'**
   String get settingsThemesReaderSection;
+
+  /// No description provided for @settingsThemesIconSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Иконка приложения'**
+  String get settingsThemesIconSection;
+
+  /// No description provided for @settingsIconDefault.
+  ///
+  /// In ru, this message translates to:
+  /// **'Основная'**
+  String get settingsIconDefault;
+
+  /// No description provided for @settingsIconPowderAlt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пудровая'**
+  String get settingsIconPowderAlt;
+
+  /// No description provided for @settingsIconLight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Медная'**
+  String get settingsIconLight;
+
+  /// No description provided for @settingsIconDark.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тёмная'**
+  String get settingsIconDark;
+
+  /// No description provided for @settingsIconSoon.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скоро'**
+  String get settingsIconSoon;
+
+  /// No description provided for @settingsIconNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Иконка на домашнем экране обновляется в течение нескольких секунд'**
+  String get settingsIconNote;
 
   /// No description provided for @settingsMoreThemesSoon.
   ///
@@ -1333,14 +1399,38 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPowderRose.
   ///
   /// In ru, this message translates to:
-  /// **'Пудровая роза'**
+  /// **'Розовая'**
   String get settingsPowderRose;
 
   /// No description provided for @settingsPowderRoseNote.
   ///
   /// In ru, this message translates to:
-  /// **'Светлая тема оформления приложения'**
+  /// **'Тёплая розовая тема по умолчанию'**
   String get settingsPowderRoseNote;
+
+  /// No description provided for @settingsIceTheme.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлая'**
+  String get settingsIceTheme;
+
+  /// No description provided for @settingsIceThemeNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нейтральная холодная светлая тема с медным акцентом'**
+  String get settingsIceThemeNote;
+
+  /// No description provided for @settingsBlueNightTheme.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тёмная'**
+  String get settingsBlueNightTheme;
+
+  /// No description provided for @settingsBlueNightThemeNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нейтральная глубокая тёмная тема с синевой'**
+  String get settingsBlueNightThemeNote;
 
   /// No description provided for @settingsStorageTitle.
   ///
@@ -1510,6 +1600,12 @@ abstract class AppLocalizations {
   /// **'Закрыть'**
   String get closeButton;
 
+  /// No description provided for @importClearResult.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить выбранный файл'**
+  String get importClearResult;
+
   /// No description provided for @confirmButton.
   ///
   /// In ru, this message translates to:
@@ -1537,7 +1633,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchScanNoTextHint.
   ///
   /// In ru, this message translates to:
-  /// **'Ничего не найдено — это скан без текстового слоя'**
+  /// **'Это скан: поиск выполняется через OCR и может занять больше времени'**
   String get searchScanNoTextHint;
 
   /// No description provided for @searchCappedNote.

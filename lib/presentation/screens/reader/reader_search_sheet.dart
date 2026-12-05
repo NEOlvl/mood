@@ -145,10 +145,23 @@ class _ReaderSearchSheetState extends State<ReaderSearchSheet> {
   void initState() {
     super.initState();
     _textController = TextEditingController(text: widget.controller.query);
+    widget.controller.addListener(_syncTextWithSearchController);
+  }
+
+  void _syncTextWithSearchController() {
+    final query = widget.controller.query;
+    if (_textController.text == query) {
+      return;
+    }
+    _textController.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncTextWithSearchController);
     _textController.dispose();
     super.dispose();
   }
@@ -175,18 +188,24 @@ class _ReaderSearchSheetState extends State<ReaderSearchSheet> {
               size: 18,
               color: tokens.textSecondary,
             ),
-            suffixIcon: _textController.text.isEmpty
-                ? null
-                : IconButton(
-                    key: const Key('search-clear'),
-                    icon: const Icon(LucideIcons.x, size: 18),
-                    color: tokens.textSecondary,
-                    tooltip: l10n.searchClearButton,
-                    onPressed: () {
-                      _textController.clear();
-                      widget.controller.setQuery('');
-                    },
-                  ),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _textController,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return IconButton(
+                  key: const Key('search-clear'),
+                  icon: const Icon(LucideIcons.x, size: 18),
+                  color: tokens.textSecondary,
+                  tooltip: l10n.searchClearButton,
+                  onPressed: () {
+                    _textController.clear();
+                    widget.controller.setQuery('');
+                  },
+                );
+              },
+            ),
             filled: true,
             fillColor: tokens.background,
             border: OutlineInputBorder(
@@ -212,15 +231,8 @@ class _ReaderSearchSheetState extends State<ReaderSearchSheet> {
           animation: widget.controller,
           builder: (context, _) {
             final controller = widget.controller;
-            if (_textController.text != controller.query) {
-              _textController.value = TextEditingValue(
-                text: controller.query,
-                selection: TextSelection.collapsed(
-                  offset: controller.query.length,
-                ),
-              );
-            }
-            if (widget.scanWithoutText) {
+            if (widget.scanWithoutText &&
+                (controller.query.trim().isEmpty || controller.tooShort)) {
               return _SearchHint(
                 tokens: tokens,
                 text: l10n.searchScanNoTextHint,

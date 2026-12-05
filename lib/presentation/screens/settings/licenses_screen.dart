@@ -49,6 +49,7 @@ class _LicensesScreenState extends State<LicensesScreen> {
               children: [
                 MoodPageHeader(
                   title: l10n.settingsAboutLicenses,
+                  wrapTitle: true,
                   onBack: context.pop,
                 ),
                 const SizedBox(height: 18),

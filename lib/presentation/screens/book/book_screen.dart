@@ -945,12 +945,15 @@ class _BestQuotesSection extends ConsumerWidget {
             ),
         if (resolved.length < BestQuote.maxPerBook)
           Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: MoodButton(
-              key: const Key('quote-picker-open'),
-              label: l10n.quotePickerOpen,
-              kind: MoodButtonKind.ghost,
-              onPressed: () => _openQuotePicker(context, ref),
+            padding: const EdgeInsets.only(top: 14),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MoodButton(
+                key: const Key('quote-picker-open'),
+                label: l10n.quotePickerOpen,
+                kind: MoodButtonKind.ghost,
+                onPressed: () => _openQuotePicker(context, ref),
+              ),
             ),
           ),
       ],

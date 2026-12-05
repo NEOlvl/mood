@@ -57,20 +57,79 @@ class ReaderThemeTokens extends ThemeExtension<ReaderThemeTokens> {
     background: Color(0xFF241A1D),
     surface: Color(0xFF31242A),
     border: Color(0xFF4A3A40),
-    primary: Color(0xFFA24F5E),
+    primary: Color(0xFFE2A0AC),
     textPrimary: Color(0xFFEBDDD9),
     textSecondary: Color(0xFFB5A2A2),
     focus: Color(0xFFE2A0AC),
-    onPrimary: Color(0xFFFFFFFF),
+    onPrimary: Color(0xFF2A1519),
     accent: Color(0xFFE2A0AC),
     onAccent: Color(0xFF241A1D),
   );
 
-  static ReaderThemeTokens forKind(ReaderThemeKind kind) {
+  static ReaderThemeTokens forKind(
+    ReaderThemeKind kind, {
+    String? appThemeId,
+  }) {
+    // Kept as identifiers rather than importing MoodThemeCatalog: the app
+    // theme tokens already depend on this file, so a catalog import here would
+    // create a circular theme dependency.
+    return switch (appThemeId) {
+      'ice' => _neutralTheme(
+        kind == ReaderThemeKind.sepia ? ReaderThemeKind.light : kind,
+      ),
+      'blue-night' => _neutralTheme(
+        kind == ReaderThemeKind.sepia ? ReaderThemeKind.dark : kind,
+      ),
+      _ => switch (kind) {
+        ReaderThemeKind.light => light,
+        ReaderThemeKind.sepia => sepia,
+        ReaderThemeKind.dark => dark,
+      },
+    };
+  }
+
+  static ReaderThemeTokens _neutralTheme(ReaderThemeKind kind) {
+    const slate = Color(0xFF2A3947);
+    const slateLight = Color(0xFFDCE5EE);
+    const copper = Color(0xFFA75F37);
+    const copperLight = Color(0xFFC8956B);
     return switch (kind) {
-      ReaderThemeKind.light => light,
-      ReaderThemeKind.sepia => sepia,
-      ReaderThemeKind.dark => dark,
+      ReaderThemeKind.light => const ReaderThemeTokens(
+        background: Color(0xFFF5F7F9),
+        surface: Color(0xFFFFFFFF),
+        border: Color(0xFFDDE3E9),
+        primary: slate,
+        textPrimary: Color(0xFF151B21),
+        textSecondary: Color(0xFF4F5B67),
+        focus: slate,
+        onPrimary: Color(0xFFFFFFFF),
+        accent: copper,
+        onAccent: Color(0xFFFFFFFF),
+      ),
+      ReaderThemeKind.sepia => const ReaderThemeTokens(
+        background: Color(0xFFF1E8DA),
+        surface: Color(0xFFF7F0E4),
+        border: Color(0xFFDDD1BD),
+        primary: slate,
+        textPrimary: Color(0xFF2E2A24),
+        textSecondary: Color(0xFF6A6256),
+        focus: slate,
+        onPrimary: Color(0xFFFFFFFF),
+        accent: copper,
+        onAccent: Color(0xFFFFFFFF),
+      ),
+      ReaderThemeKind.dark => const ReaderThemeTokens(
+        background: Color(0xFF0F1318),
+        surface: Color(0xFF181D24),
+        border: Color(0xFF2B333D),
+        primary: slateLight,
+        textPrimary: Color(0xFFEEF2F6),
+        textSecondary: Color(0xFF9AA6B2),
+        focus: Color(0xFF8FB4D9),
+        onPrimary: Color(0xFF10151B),
+        accent: copperLight,
+        onAccent: Color(0xFF14110F),
+      ),
     };
   }
 

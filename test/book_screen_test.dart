@@ -336,7 +336,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(bookmarks.bookmarks.single.colorOrNull, '#6E8B67');
+    expect(bookmarks.bookmarks.single.colorOrNull, '#7A958F');
   });
 }
 

@@ -1,6 +1,8 @@
 package app.mood.reader
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -30,7 +32,86 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mood/icon").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setLauncherIcon" -> {
+                    val slot = (call.arguments as? Map<*, *>)?.get("slot") as? String
+                    if (slot == null) {
+                        result.error("bad_args", "slot is required", null)
+                    } else {
+                        try {
+                            setLauncherIcon(slot)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("icon_switch_failed", error.message, null)
+                        }
+                    }
+                }
+                "getEnabledIconSlot" -> {
+                    try {
+                        result.success(enabledIconSlot())
+                    } catch (error: Exception) {
+                        result.error("icon_query_failed", error.message, null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         captureSharedUri(intent, notifyDart = false)
+    }
+
+    private fun enabledIconSlot(): String {
+        val components = mapOf(
+            "default" to ".IconAliasDefault",
+            "powder-alt" to ".IconAliasPowderAlt",
+            "light" to ".IconAliasLight",
+            "dark" to ".IconAliasDark",
+        )
+        val pm = packageManager
+        for ((key, alias) in components) {
+            val component = ComponentName(packageName, packageName + alias)
+            if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return key
+            }
+        }
+        // Nothing explicitly enabled: fresh install, the manifest default wins.
+        return "default"
+    }
+
+    private fun setLauncherIcon(slot: String) {
+        val components = mapOf(
+            "default" to ".IconAliasDefault",
+            "powder-alt" to ".IconAliasPowderAlt",
+            "light" to ".IconAliasLight",
+            "dark" to ".IconAliasDark",
+        )
+        val target = components[slot] ?: throw IllegalArgumentException("unknown icon slot: $slot")
+        val pm = packageManager
+        for ((key, alias) in components) {
+            val desired = if (key == slot) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            val component = ComponentName(packageName, packageName + alias)
+            if (pm.getComponentEnabledSetting(component) != desired) {
+                pm.setComponentEnabledSetting(
+                    component,
+                    desired,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+        // The target activity itself must stay enabled or every alias dies
+        // with it; the launcher entries live exclusively on the aliases.
+        val main = ComponentName(packageName, "$packageName.MainActivity")
+        if (pm.getComponentEnabledSetting(main) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            pm.setComponentEnabledSetting(
+                main,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

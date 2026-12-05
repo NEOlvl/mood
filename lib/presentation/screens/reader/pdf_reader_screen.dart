@@ -10,6 +10,7 @@ import 'package:mood/application/reader/pdf_location.dart';
 import 'package:mood/application/reader/pdf_providers.dart';
 import 'package:mood/application/reader/progress_saver.dart';
 import 'package:mood/application/reader/reader_providers.dart';
+import 'package:mood/application/theme/app_theme_controller.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
@@ -17,6 +18,7 @@ import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
 import 'package:mood/presentation/screens/reader/reader_screen.dart';
 import 'package:mood/presentation/screens/reader/reader_search_sheet.dart';
 import 'package:mood/presentation/screens/reader/reader_sheets.dart';
+import 'package:mood/presentation/theme/bookmark_color_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 import 'package:mood/presentation/utils/chapter_label_utils.dart';
@@ -54,6 +56,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   List<PdfOutlineItem> _outline = const [];
   _PdfSheetMode _sheetMode = _PdfSheetMode.none;
   PdfSelectionInfo? _selection;
+  PdfSelectionInfo? _editorSelection;
   bool _selectionPillVisible = false;
   Bookmark? _editingBookmark;
   late final ReaderSearchController _searchController = ReaderSearchController(
@@ -174,7 +177,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
             PdfHighlight(
               id: bookmark.id,
               location: PdfLocation.parse(bookmark.location)!,
-              color: bookmark.colorOrNull,
+              color: MoodBookmarkPalette.canonicalStoredColor(bookmark.colorOrNull),
             ),
       ]),
     );
@@ -233,7 +236,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
         MoodToast.show(context, l10n.bookmarkUpdatedToast);
       }
     } else {
-      final selection = _selection;
+      final selection = _editorSelection;
       if (selection == null) {
         return;
       }
@@ -264,6 +267,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     setState(() {
       _sheetMode = _PdfSheetMode.none;
       _editingBookmark = null;
+      _editorSelection = null;
     });
     _pushHighlights(_bookmarks);
   }
@@ -380,6 +384,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     unawaited(
       _engine.applyThemeKind(
         ref.read(readerSettingsControllerProvider).themeKind,
+        appThemeId: ref.read(appThemeControllerProvider).themeId,
       ),
     );
     await _engine.openBook(filePath, initialPage: initialPage);
@@ -414,6 +419,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     }
     setState(() {
       _sheetMode = _PdfSheetMode.none;
+      _editingBookmark = null;
+      _editorSelection = null;
       if (closingSearch) {
         _searchReturnBarVisible = false;
       }
@@ -453,7 +460,13 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(readerSettingsControllerProvider);
-    final tokens = ReaderThemeTokens.forKind(settings.themeKind);
+    final appThemeId = ref.watch(
+      appThemeControllerProvider.select((state) => state.themeId),
+    );
+    final tokens = ReaderThemeTokens.forKind(
+      settings.themeKind,
+      appThemeId: appThemeId,
+    );
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final animationDuration = reduceMotion
@@ -462,7 +475,23 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
 
     ref.listen(readerSettingsControllerProvider, (previous, next) {
       if (previous != next && previous?.themeKind != next.themeKind) {
-        unawaited(_engine.applyThemeKind(next.themeKind));
+        unawaited(
+          _engine.applyThemeKind(
+            next.themeKind,
+            appThemeId: appThemeId,
+          ),
+        );
+      }
+    });
+
+    ref.listen(appThemeControllerProvider, (previous, next) {
+      if (previous?.themeId != next.themeId) {
+        unawaited(
+          _engine.applyThemeKind(
+            ref.read(readerSettingsControllerProvider).themeKind,
+            appThemeId: next.themeId,
+          ),
+        );
       }
     });
 
@@ -488,6 +517,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
 
     return Scaffold(
       backgroundColor: tokens.background,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Stack(
           children: [
@@ -564,6 +594,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                       ReaderThemeSwatchRow(
                         selected: settings.themeKind,
                         tokens: tokens,
+                        appThemeId: appThemeId,
                         onThemeKind: (kind) => unawaited(
                           ref
                               .read(readerSettingsControllerProvider.notifier)
@@ -603,7 +634,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                   _PdfSheetMode.editor => BookmarkEditorSheet(
                     key: ValueKey(_editingBookmark?.id ?? 'new'),
                     tokens: tokens,
-                    quoteText: _editingBookmark?.quoteText ?? _selection?.text,
+                    quoteText:
+                        _editingBookmark?.quoteText ?? _editorSelection?.text,
                     metaText: _chapterTitle,
                     initialTitle: _editingBookmark?.title ?? '',
                     initialNote: _editingBookmark?.note ?? '',
@@ -614,6 +646,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                     onCancel: () => setState(() {
                       _sheetMode = _PdfSheetMode.none;
                       _editingBookmark = null;
+                      _editorSelection = null;
                     }),
                     onDelete: _editingBookmark != null
                         ? () => unawaited(_deleteEditingBookmark())
@@ -646,17 +679,21 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                 child: Center(
                   child: SelectionBookmarkPill(
                     label: l10n.readerSelectionBookmarkButton,
+                    tokens: tokens,
                     onTap: () {
                       if (_selection == null) {
                         setState(() => _selectionPillVisible = false);
                         MoodToast.show(context, l10n.selectTextFirstToast);
                         return;
                       }
+                      final selection = _selection;
                       setState(() {
                         _selectionPillVisible = false;
                         _editingBookmark = null;
+                        _editorSelection = selection;
                         _sheetMode = _PdfSheetMode.editor;
                       });
+                      unawaited(_engine.clearSelection());
                     },
                   ),
                 ),

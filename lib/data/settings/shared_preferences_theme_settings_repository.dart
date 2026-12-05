@@ -6,6 +6,17 @@ class SharedPreferencesThemeSettingsRepository
     implements ThemeSettingsRepository {
   static const _themeIdKey = 'theme.id';
   static const _themeModeKey = 'theme.mode';
+  static const _iconIdKey = 'theme.iconId';
+
+  /// Retired theme ids mapped to their replacements so existing installs
+  /// keep a visually equivalent selection.
+  static String _migrateThemeId(String themeId) {
+    return switch (themeId) {
+      'paper-light' => 'ice',
+      'graphite-dark' => 'blue-night',
+      _ => themeId,
+    };
+  }
 
   @override
   Future<AppThemeSettings> load() async {
@@ -14,10 +25,14 @@ class SharedPreferencesThemeSettingsRepository
     final modeValue = preferences.getString(_themeModeKey);
 
     return AppThemeSettings(
-      themeId: themeId ?? AppThemeSettings.initial.themeId,
+      themeId: _migrateThemeId(
+        themeId ?? AppThemeSettings.initial.themeId,
+      ),
       mode: modeValue == null
           ? AppThemeSettings.initial.mode
           : AppThemeModePreferenceMapper.fromStorageValue(modeValue),
+      iconId:
+          preferences.getString(_iconIdKey) ?? AppThemeSettings.initial.iconId,
     );
   }
 
@@ -26,5 +41,6 @@ class SharedPreferencesThemeSettingsRepository
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_themeIdKey, settings.themeId);
     await preferences.setString(_themeModeKey, settings.mode.name);
+    await preferences.setString(_iconIdKey, settings.iconId);
   }
 }

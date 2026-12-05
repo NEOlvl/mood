@@ -63,9 +63,13 @@ Fb2ConversionResult _convert(Fb2ConversionRequest request) {
         .toList();
     final chapters = <_Chapter>[];
     if (sections.isEmpty) {
-      final content = _renderChildren(body, binaries);
+      final referencedImages = <String>{};
+      final content = _renderChildren(body, binaries, referencedImages);
       if (content.trim().isNotEmpty) {
-        chapters.add(_Chapter(title: '', content: content));
+        chapters.add(
+          _Chapter(title: '', content: content)
+            ..referencedImages.addAll(referencedImages),
+        );
       }
     } else {
       for (final section in sections) {
@@ -202,9 +206,12 @@ List<_Chapter> _renderSection(
   return chapters;
 }
 
-String _renderChildren(XmlElement parent, Map<String, _BinaryImage> binaries) {
+String _renderChildren(
+  XmlElement parent,
+  Map<String, _BinaryImage> binaries,
+  Set<String> referencedImages,
+) {
   final buffer = StringBuffer();
-  final referencedImages = <String>{};
   for (final child in parent.children.whereType<XmlElement>()) {
     final rendered = _renderBlock(child, binaries, referencedImages);
     if (rendered.isNotEmpty) {
@@ -228,10 +235,10 @@ String _renderBlock(
     case 'epigraph':
     case 'cite':
     case 'poem':
-      final inner = _renderChildren(element, binaries);
+      final inner = _renderChildren(element, binaries, referencedImages);
       return inner.isEmpty ? '' : '<blockquote>$inner</blockquote>';
     case 'stanza':
-      return _renderChildren(element, binaries);
+      return _renderChildren(element, binaries, referencedImages);
     case 'v':
       final line = _renderInline(element, binaries, referencedImages).trim();
       return line.isEmpty ? '' : '<p>$line</p>';

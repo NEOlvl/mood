@@ -116,7 +116,7 @@ abstract interface class PdfEngineController {
 
   Future<void> openBook(String filePath, {int initialPage = 1});
 
-  Future<void> applyThemeKind(ReaderThemeKind kind);
+  Future<void> applyThemeKind(ReaderThemeKind kind, {String? appThemeId});
 
   Future<void> goToPage(int page);
 

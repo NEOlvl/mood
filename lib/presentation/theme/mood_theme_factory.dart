@@ -20,7 +20,7 @@ class MoodThemeFactory {
           brightness: brightness,
         ).copyWith(
           primary: tokens.active,
-          onPrimary: Colors.white,
+          onPrimary: tokens.onAction,
           secondary: tokens.accent,
           onSecondary: tokens.textPrimary,
           tertiary: tokens.highlight,

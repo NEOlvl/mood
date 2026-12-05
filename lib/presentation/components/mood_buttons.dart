@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mood/presentation/theme/mood_card_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 enum MoodButtonKind {
@@ -48,7 +47,7 @@ class MoodButton extends StatelessWidget {
       MoodButtonKind.secondary => tokens.bookPill,
       MoodButtonKind.ghost => Colors.transparent,
       MoodButtonKind.bookAction => tokens.bookAction,
-      MoodButtonKind.cardPrimary => MoodCardPalette.primary,
+      MoodButtonKind.cardPrimary => tokens.bookAction,
       MoodButtonKind.cardGhost => Colors.transparent,
     };
     final foreground = switch (kind) {
@@ -56,8 +55,8 @@ class MoodButton extends StatelessWidget {
       MoodButtonKind.secondary => tokens.active,
       MoodButtonKind.ghost => tokens.textPrimary,
       MoodButtonKind.bookAction => tokens.onAction,
-      MoodButtonKind.cardPrimary => MoodCardPalette.onPrimary,
-      MoodButtonKind.cardGhost => MoodCardPalette.primary,
+      MoodButtonKind.cardPrimary => tokens.onAction,
+      MoodButtonKind.cardGhost => tokens.bookAction,
     };
     final isCard =
         kind == MoodButtonKind.cardPrimary || kind == MoodButtonKind.cardGhost;
@@ -83,7 +82,7 @@ class MoodButton extends StatelessWidget {
             side: kind == MoodButtonKind.ghost
                 ? BorderSide(color: tokens.border)
                 : kind == MoodButtonKind.cardGhost
-                ? const BorderSide(color: MoodCardPalette.border)
+                ? BorderSide(color: tokens.border)
                 : BorderSide.none,
           ),
           textStyle: TextStyle(

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#F0E4E1</color>
-    <color name="mood_wine">#A24F5E</color>
-    <color name="mood_selection_fill">#47A24F5E</color>
+    <color name="ic_launcher_powder_alt_background">#D9A9A6</color>
+    <color name="ic_launcher_light_background">#FFFFFF</color>
+    <color name="ic_launcher_dark_background">#1B1D22</color>
+    <color name="mood_wine">#2A3947</color>
+    <color name="mood_selection_fill">#472A3947</color>
 </resources>

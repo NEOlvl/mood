@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/reader/pdf_engine.dart';
 import 'package:mood/application/reader/pdf_location.dart';
+import 'package:mood/data/reader/pdf_geometry.dart';
+import 'package:mood/data/reader/pdf_ocr_service.dart';
 import 'package:mood/presentation/theme/reader_theme_tokens.dart';
 import 'package:mood/presentation/utils/color_utils.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -18,8 +20,9 @@ void _pdfLog(String message) {
 /// - paging: `PdfViewerParams(layoutStrategy: SequentialPagesLayout(scrollDirection:
 ///   Axis.horizontal, fitMode: PdfFitMode.fit), paging: PdfPaging())` — one page
 ///   per screen, horizontal flips, pinch zoom still enabled (pdfrx handles both).
-/// - theme: `PdfViewerParams.pageImageColorFilter` — a ColorFilter applied only
-///   to the rendered page image (selection/highlights stay unfiltered).
+/// - theme: the surrounding canvas and annotation overlays follow the selected
+///   reading theme, while rendered PDF pages intentionally stay unfiltered so
+///   embedded images keep their original colors.
 /// - selection: `PdfTextSelectionParams(enabled:, onTextSelectionChange:)`; ranges
 ///   via `PdfTextSelection.getSelectedTextRanges()` with per-line rects derived
 ///   from `PdfPageText.charRects` clustered by line.
@@ -28,8 +31,6 @@ void _pdfLog(String message) {
 /// - highlights: `PdfViewerParams.pageOverlaysBuilder` — widgets positioned over
 ///   the page in page coordinates.
 class PdfrxPdfEngineController implements PdfEngineController {
-  PdfrxPdfEngineController();
-
   final _relocations = StreamController<PdfRelocateEvent>.broadcast();
   final _readyEvents = StreamController<PdfReadyEvent>.broadcast();
   final _errors = StreamController<PdfEngineException>.broadcast();
@@ -38,10 +39,12 @@ class PdfrxPdfEngineController implements PdfEngineController {
   final _highlightTaps = StreamController<String>.broadcast();
 
   final _controller = PdfViewerController();
+  final _ocrService = PdfOcrService();
 
   String? _filePath;
   int _initialPage = 1;
   ReaderThemeKind _themeKind = ReaderThemeKind.light;
+  String? _appThemeId;
   List<PdfOutlineItem> _outline = const [];
   List<PdfHighlight> _highlights = const [];
   int _pageCount = 0;
@@ -49,6 +52,7 @@ class PdfrxPdfEngineController implements PdfEngineController {
   bool _ready = false;
   int _searchGeneration = 0;
   PdfHighlight? _searchHighlight;
+  PdfSelectionInfo? _activeSelection;
   int _overlayBuildTick = 0;
   final _overlayTick = StreamController<int>.broadcast();
   final _searchResults = StreamController<List<PdfSearchItem>>.broadcast();
@@ -255,17 +259,16 @@ class PdfrxPdfEngineController implements PdfEngineController {
   }
 
   @override
-  Future<void> applyThemeKind(ReaderThemeKind kind) async {
-    if (_themeKind == kind) {
+  Future<void> applyThemeKind(ReaderThemeKind kind, {String? appThemeId}) async {
+    if (_themeKind == kind && _appThemeId == appThemeId) {
       return;
     }
     _themeKind = kind;
-    // pdfrx applies pageImageColorFilter only when painting freshly rendered
-    // tiles; already cached page bitmaps are not re-filtered by a params-only
-    // rebuild. The theme therefore participates in the viewer key so the
-    // viewer is recreated and re-renders every page with the new filter.
-    // The current page becomes the new initial page so the position survives
-    // the recreation.
+    _appThemeId = appThemeId;
+    // Pages are never color-filtered: PDF is rendered as a bitmap, so any
+    // page filter would recolor photographs and illustrations together with
+    // text. The viewer is still recreated so the surrounding canvas and
+    // annotation palette can follow the selected reading theme.
     _initialPage = _currentPage;
     _overlayBuildTick++;
     if (!_overlayTick.isClosed) {
@@ -357,6 +360,11 @@ class PdfrxPdfEngineController implements PdfEngineController {
       return;
     }
     if (!selection.hasSelectedText) {
+      _activeSelection = null;
+      _overlayBuildTick++;
+      if (!_overlayTick.isClosed) {
+        _overlayTick.add(_overlayBuildTick);
+      }
       _selections.add(null);
       return;
     }
@@ -370,7 +378,6 @@ class PdfrxPdfEngineController implements PdfEngineController {
         return;
       }
       final first = ranges.first;
-      final pageText = first.pageText;
       final document = _controller.document;
       final pageIndex = first.pageNumber - 1;
       if (pageIndex < 0 || pageIndex >= document.pages.length) {
@@ -394,122 +401,35 @@ class PdfrxPdfEngineController implements PdfEngineController {
           buffer.write(' ');
         }
         buffer.write(range.text.trim());
-        rects.addAll(_lineRects(range, pageText, pageWidth, pageHeight));
+        rects.addAll(
+          pdfRangeToNormalizedRects(
+            range,
+            pageWidth: pageWidth,
+            pageHeight: pageHeight,
+            rotation: page.rotation.index,
+          ),
+        );
       }
       final text = buffer.toString().trim();
       if (text.isEmpty || rects.isEmpty) {
         return;
       }
+      final info = PdfSelectionInfo(
+        text: text,
+        page: first.pageNumber,
+        rects: rects,
+      );
+      _activeSelection = info;
+      _overlayBuildTick++;
+      if (!_overlayTick.isClosed) {
+        _overlayTick.add(_overlayBuildTick);
+      }
       if (!_selections.isClosed) {
-        _selections.add(
-          PdfSelectionInfo(text: text, page: first.pageNumber, rects: rects),
-        );
+        _selections.add(info);
       }
     } catch (_) {
       // selection geometry unavailable — ignore
     }
-  }
-
-  List<PdfNormRect> _lineRects(
-    PdfPageTextRange range,
-    PdfPageText pageText,
-    double pageWidth,
-    double pageHeight,
-  ) {
-    final start = range.start.clamp(0, pageText.charRects.length);
-    final end = range.end.clamp(start, pageText.charRects.length);
-    if (end <= start) {
-      return const [];
-    }
-    final lines = <PdfRect>[];
-    var lineLeft = double.infinity;
-    var lineTop = double.infinity;
-    var lineRight = double.negativeInfinity;
-    var lineBottom = double.negativeInfinity;
-    var prevBottom = double.nan;
-    void flush() {
-      if (lineLeft.isFinite) {
-        lines.add(PdfRect(lineLeft, lineTop, lineRight, lineBottom));
-      }
-      lineLeft = double.infinity;
-      lineTop = double.infinity;
-      lineRight = double.negativeInfinity;
-      lineBottom = double.negativeInfinity;
-    }
-
-    for (var index = start; index < end; index++) {
-      final rect = pageText.charRects[index];
-      final lineBreak = !prevBottom.isNaN && (rect.top - prevBottom).abs() > 2;
-      if (lineBreak) {
-        flush();
-      }
-      lineLeft = lineLeft < rect.left ? lineLeft : rect.left;
-      lineTop = lineTop < rect.top ? lineTop : rect.top;
-      lineRight = lineRight > rect.right ? lineRight : rect.right;
-      lineBottom = lineBottom > rect.bottom ? lineBottom : rect.bottom;
-      prevBottom = rect.bottom;
-    }
-    flush();
-    return [
-      for (final rect in lines)
-        if (rect.width > 0 && rect.height > 0)
-          PdfNormRect(
-            x: (rect.left / pageWidth).clamp(0.0, 1.0),
-            y: (rect.top / pageHeight).clamp(0.0, 1.0),
-            width: (rect.width / pageWidth).clamp(0.0, 1.0),
-            height: (rect.height / pageHeight).clamp(0.0, 1.0),
-          ),
-    ];
-  }
-
-  ColorFilter? _colorFilterForTheme() {
-    return switch (_themeKind) {
-      ReaderThemeKind.light => null,
-      ReaderThemeKind.sepia => const ColorFilter.matrix([
-        0.393,
-        0.769,
-        0.189,
-        0,
-        12,
-        0.349,
-        0.686,
-        0.168,
-        0,
-        8,
-        0.272,
-        0.534,
-        0.131,
-        0,
-        2,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]),
-      ReaderThemeKind.dark => const ColorFilter.matrix([
-        -0.85,
-        0,
-        0,
-        0,
-        235,
-        0,
-        -0.85,
-        0,
-        0,
-        225,
-        0,
-        0,
-        -0.85,
-        0,
-        215,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]),
-    };
   }
 
   @override
@@ -545,7 +465,21 @@ class PdfrxPdfEngineController implements PdfEngineController {
       } catch (_) {
         continue;
       }
-      final fullText = text?.fullText ?? '';
+      var fullText = text?.fullText ?? '';
+      if (fullText.trim().isEmpty && PdfOcrService.isSupported && _filePath != null) {
+        try {
+          fullText = await _ocrService.extractText(
+                page: page,
+                documentPath: _filePath!,
+              ) ??
+              '';
+        } catch (_) {
+          fullText = '';
+        }
+      }
+      if (_searchGeneration != generation) {
+        return;
+      }
       if (fullText.isEmpty) {
         continue;
       }
@@ -664,9 +598,10 @@ class PdfrxPdfEngineController implements PdfEngineController {
     }
   }
 
+
   @override
   Widget buildView(BuildContext context) {
-    final tokens = ReaderThemeTokens.forKind(_themeKind);
+    final tokens = ReaderThemeTokens.forKind(_themeKind, appThemeId: _appThemeId);
     // The StreamBuilder must exist even before `openBook` assigns the path:
     // `openBook` is triggered from a post-frame callback, so the first screen
     // build usually happens while `_filePath` is still null. Returning an
@@ -684,18 +619,21 @@ class PdfrxPdfEngineController implements PdfEngineController {
         }
         return PdfViewer.file(
           path,
-          key: ValueKey('$path-$_initialPage-${_themeKind.name}'),
+          key: ValueKey('$path-$_initialPage-${_themeKind.name}-$_appThemeId'),
           controller: _controller,
           initialPageNumber: _initialPage,
           passwordProvider: () async => null,
           params: PdfViewerParams(
             backgroundColor: tokens.background,
+            // Rendered PDF pages are always original file imagery. No reader
+            // color filter is applied, because bitmap filtering cannot separate
+            // text from photographs or vector illustrations.
+            pageImageColorFilter: null,
             layoutStrategy: const SequentialPagesLayout(
               scrollDirection: Axis.horizontal,
               fitMode: PdfFitMode.fit,
             ),
             paging: const PdfPaging(),
-            pageImageColorFilter: _colorFilterForTheme(),
             panEnabled: true,
             scaleEnabled: true,
             onGeneralTap: _handleGeneralTap,
@@ -739,12 +677,47 @@ class PdfrxPdfEngineController implements PdfEngineController {
               onTextSelectionChange: _onSelectionChange,
             ),
             pageOverlaysBuilder: (context, pageRectInViewer, page) {
-              return _buildHighlightsOverlay(page.pageNumber, tokens);
+              return [
+                ..._buildSelectionOverlay(page.pageNumber, tokens),
+                ..._buildHighlightsOverlay(page.pageNumber, tokens),
+              ];
             },
           ),
         );
       },
     );
+  }
+
+  List<Widget> _buildSelectionOverlay(
+    int pageNumber,
+    ReaderThemeTokens tokens,
+  ) {
+    final selection = _activeSelection;
+    if (selection == null || selection.page != pageNumber) {
+      return const [];
+    }
+    return [
+      LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              for (final rect in selection.rects)
+                Positioned(
+                  left: rect.x * constraints.maxWidth,
+                  top: rect.y * constraints.maxHeight,
+                  width: rect.width * constraints.maxWidth,
+                  height: rect.height * constraints.maxHeight,
+                  child: IgnorePointer(
+                    child: ColoredBox(
+                      color: tokens.primary.withValues(alpha: 0.28),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ];
   }
 
   List<Widget> _buildHighlightsOverlay(

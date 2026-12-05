@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mood/application/library/library_providers.dart';
 import 'package:mood/domain/entities/bookmark.dart';
 import 'package:mood/presentation/screens/reader/reader_bookmark_sheets.dart';
-import 'package:mood/presentation/theme/mood_card_palette.dart';
+import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 import 'package:mood/presentation/components/mood_toast.dart';
 import 'package:mood/l10n/generated/app_localizations.dart';
 
@@ -13,9 +13,9 @@ Future<void> showBookmarkEditorModal(
   required void Function(String title, String note, String? colorOrNull) onSave,
   required VoidCallback onDelete,
 }) {
-  // The bookmark editor always uses the light card palette (`.bm-editor`),
-  // even when opened from library screens.
-  final tokens = MoodCardPalette.readerTokens;
+  // Library-level bookmark editing follows the selected application theme;
+  // in-reader editing continues to use the independent reader theme.
+  final tokens = context.moodTokens.toReaderTokens();
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,

@@ -281,14 +281,14 @@ class _MoodBottomNavigationState extends State<MoodBottomNavigation>
               ),
               boxShadow: [
                 BoxShadow(
-                  color: tokens.textPrimary.withValues(alpha: 0.20),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+                  color: tokens.textPrimary.withValues(alpha: 0.07),
+                  blurRadius: 16,
+                  offset: const Offset(0, 5),
                 ),
                 BoxShadow(
-                  color: tokens.textPrimary.withValues(alpha: 0.10),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
+                  color: tokens.textPrimary.withValues(alpha: 0.04),
+                  blurRadius: 5,
+                  offset: const Offset(0, 1),
                 ),
               ],
             ),

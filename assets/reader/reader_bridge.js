@@ -57,7 +57,7 @@ const buildCSS = cfg => `
     ${FONT_FACE_CSS}
     @namespace epub "http://www.idpf.org/2007/ops";
     ::selection {
-        background: ${cfg.themeKind === 'dark' ? 'rgba(201,119,132,.34)' : 'rgba(162,79,94,.28)'} !important;
+        background: ${primaryRgba(cfg, cfg.themeKind === 'dark' ? .34 : .28)} !important;
         color: inherit !important;
     }
     html {
@@ -68,9 +68,21 @@ const buildCSS = cfg => `
         background: ${cfg.background} !important;
         color: ${cfg.text} !important;
         font-family: ${FONT_FAMILIES[cfg.fontFamily] ?? FONT_FAMILIES.literata} !important;
+        /* A section swap is a document replacement, not a scroll continuation:
+           the brief fade masks the visual snap of the fresh chapter being
+           painted. It runs once per document load, so reading within the
+           section is unaffected. */
+        animation: moodSectionFadeIn .16s ease-out;
+    }
+    @keyframes moodSectionFadeIn {
+        from { opacity: 0 }
+        to { opacity: 1 }
     }
     p, li, blockquote, dd, td, div, span {
         line-height: ${cfg.lineHeight} !important;
+        color: ${cfg.text} !important;
+    }
+    em, strong, b, i, u, s, q, cite, code, small, sub, sup, abbr, mark, font, ins, del, dfn, var, kbd, samp, big, center {
         color: ${cfg.text} !important;
     }
     p, li, blockquote, dd {
@@ -91,32 +103,58 @@ const buildCSS = cfg => `
         max-width: 100% !important;
         max-height: 100% !important;
     }
+    ${cfg.themeKind === 'dark' ? `
+    /* Dark reader themes: transparent line art vanishes against the dark
+       canvas and dark-toned photos bleed into it. Standalone illustrations
+       (an image that is the sole content of its block, which is how FB2 and
+       most EPUB figures are emitted) get a warm light matte plate: backing
+       shows through transparency, and the padding frames opaque photos so
+       their edges read against the dark background. Inline images inside
+       text flow — drop caps, inline ornaments — are deliberately untouched. */
+    :is(p, div, figure, section) > img:only-child,
+    :is(p, div, figure, section) > a:only-child > img:only-child,
+    :is(p, div, figure, section) > svg:only-child,
+    figure img {
+        background: #FAF6F2;
+        padding: 6px;
+        border-radius: 6px;
+    }` : ''}
 `
 
-const applyStyle = () => {
+const applyStyle = ({ relayout = true } = {}) => {
     document.body.style.background = styleConfig.background
     document.documentElement.style.setProperty('--mood-bg', styleConfig.background)
     const renderer = view.renderer
     if (renderer) {
-        // The transparent top/progress chrome is overlayed rather than
-        // flowing around the text as in the static prototype. This margin
-        // covers those translucent regions; Flutter additionally clips the
-        // WebView above the opaque action bar (see reader_screen.dart).
-        renderer.setAttribute('margin', '64px')
+        // Reader chrome is an overlay and must not resize or reflow the
+        // document when it appears. Keep the compact vertical inset constant
+        // in both immersive and visible-chrome states.
+        renderer.setAttribute('margin', '28px')
         renderer.setAttribute('flow',
             styleConfig.readingMode === 'scroll' ? 'scrolled' : 'paginated')
         if (renderer.setStyles) renderer.setStyles(buildCSS(styleConfig))
-        if (renderer.render) renderer.render()
+        // Re-pagination re-lays the section out and the text visibly jumps
+        // to the anchor. A pure color swap changes no geometry, so the live
+        // documents are only restyled in place and the reading position is
+        // pixel-stable.
+        if (relayout && renderer.render) renderer.render()
     }
 }
 
 let selectionActive = false
+let activeSelectionDocument = null
 
 const handleTap = (x, target) => {
     if (target && target.closest && target.closest('a')) return
     // while text is selected a tap must not flip pages or toggle bars:
     // the tap exists to collapse the selection
     if (selectionActive) return
+    if (styleConfig.readingMode === 'scroll') {
+        // Continuous scrolling has no page edge to turn. Keep side taps inert
+        // so accidental touches do not jump through the document.
+        if (x >= 0.3 && x <= 0.7) post('tapCenter')
+        return
+    }
     if (x < 0.3) view.goLeft()
     else if (x > 0.7) view.goRight()
     else post('tapCenter')
@@ -171,11 +209,13 @@ const setupSelection = (doc, index) => {
             if (!sel || sel.isCollapsed || !text) {
                 if (selectionActive) {
                     selectionActive = false
+                    activeSelectionDocument = null
                     post('selectionCleared')
                 }
                 return
             }
             selectionActive = true
+            activeSelectionDocument = doc
             try {
                 const range = sel.getRangeAt(0)
                 const progress = view.getProgressOf(index, range)
@@ -206,31 +246,66 @@ view.addEventListener('click', e => {
     handleTap(e.clientX / (view.clientWidth || 1), e.target)
 })
 
+// Real screen counts measured for the sections rendered so far this session.
+// The bytes-per-screen ratio is averaged across all measured sections instead
+// of being derived from the current section alone: chapter content varies
+// (image-heavy vs dense text vs sparse title pages), so a per-chapter ratio
+// made the total page estimate jump around as the reader moved through the
+// book. Persisted measurements also pin down the sections already visited,
+// so the total converges as the reader progresses.
+const measuredSectionPages = new Map()
+
 const estimatePages = index => {
     const r = view.renderer
     const sections = view.book?.sections ?? []
     const current = sections[index]
     if (!r || !current || !sections.length) return null
-    const contentPages = Math.max(1, (r.pages || 2) - 2)
-    const pageInSection = Math.min(Math.max(1, r.page || 1), contentPages)
-    const ratio = current.size / contentPages
+    // In scrolled mode the layout has no padding pages, so the screen count
+    // is the exact fractional content-to-viewport ratio. In paginated mode
+    // the two synthetic margin pages must be subtracted. Applying the
+    // paginated -2 correction in scrolled mode undercounted every section
+    // and inflated the ratio, which was most of the estimate's noise.
+    const scrolled = !!r.scrolled
+    const contentPages = scrolled
+        ? Math.max(0.5, (r.viewSize || 0) / (r.size || 1))
+        : Math.max(1, (r.pages || 2) - 2)
+    if (!isFinite(contentPages) || contentPages <= 0) return null
+    if ((current.size || 0) > 0) {
+        measuredSectionPages.set(index, { size: current.size, pages: contentPages })
+    }
+    let measuredBytes = 0
+    let measuredPages = 0
+    for (const entry of measuredSectionPages.values()) {
+        measuredBytes += entry.size
+        measuredPages += entry.pages
+    }
+    const ratio = measuredBytes > 0 && measuredPages > 0
+        ? measuredBytes / measuredPages
+        : current.size / contentPages
     if (!ratio || !isFinite(ratio)) return null
+    const counts = sections.map((section, i) => {
+        if (section.linear === 'no') return 0
+        const measured = measuredSectionPages.get(i)
+        if (measured) return measured.pages
+        return Math.max(1, Math.round((section.size || 0) / ratio))
+    })
+    const currentCount = counts[index] || contentPages
+    const pageInSection = Math.min(
+        Math.max(1, r.page || 1),
+        Math.max(1, Math.ceil(currentCount)),
+    )
     let total = 0
     let before = 0
-    const counts = sections.map(section => {
-        const count = Math.max(1, Math.round((section.size || 0) / ratio))
-        return count
-    })
     for (const [i, count] of counts.entries()) {
         if (i < index) before += count
         total += count
     }
-    const page = before + Math.min(pageInSection, counts[index] ?? 1)
+    const page = Math.round(before + Math.min(pageInSection, currentCount))
     return {
-        page,
-        totalPages: total,
+        page: Math.max(1, page),
+        totalPages: Math.max(1, Math.round(total)),
         chapterPage: pageInSection,
-        chapterTotalPages: contentPages,
+        chapterTotalPages: Math.max(1, Math.round(contentPages)),
     }
 }
 
@@ -273,17 +348,10 @@ const flattenToc = items => {
 }
 
 // cfi -> { id, color }. `color` is the nullable persisted bookmark value;
-// null/undefined means the classic rose highlight.
+// null/undefined means the default black highlight.
 let highlightValues = new Map()
 
-const CLASSIC_BOOKMARK_COLOR = '#A24F5E'
-const DARK_BOOKMARK_COLORS = new Map([
-    ['#A24F5E', '#C97784'],
-    ['#C98F4E', '#DCA76C'],
-    ['#6E8B67', '#8FA987'],
-    ['#5B7A99', '#7F9CB8'],
-    ['#8A6E99', '#AA8DB8'],
-])
+const CLASSIC_BOOKMARK_COLOR = '#292421'
 
 const normalizeHexColor = value => {
     if (typeof value !== 'string') return null
@@ -292,24 +360,32 @@ const normalizeHexColor = value => {
     return '#' + hex.toUpperCase()
 }
 
-// The color stored on the bookmark is canonical for the light theme. Dark
-// reader mode uses the slightly lighter paired swatch, then the same highlight
-// alpha for every palette color. Unknown legacy values still render rather
-// than disappearing; absent/null values fall back to classic.
+// The color stored on the bookmark is displayed exactly as selected.
+// Flutter retires removed legacy colors before pushing highlights here.
 const bookmarkHighlightColor = color => {
     const canonical = normalizeHexColor(color) ?? CLASSIC_BOOKMARK_COLOR
     const dark = styleConfig.themeKind === 'dark'
-    const effective = dark ? (DARK_BOOKMARK_COLORS.get(canonical) ?? canonical) : canonical
-    const hex = effective.slice(1)
+    const hex = canonical.slice(1)
     const r = parseInt(hex.slice(0, 2), 16)
     const g = parseInt(hex.slice(2, 4), 16)
     const b = parseInt(hex.slice(4, 6), 16)
     return `rgba(${r},${g},${b},${dark ? '.35' : '.3'})`
 }
 
+// Selection and search accents follow the reader theme's own primary color
+// (slate in the plain themes), never a hardcoded wine of the retired
+// powder palette.
+const primaryRgba = (cfg, alpha) => {
+    const hex = (cfg.primary ?? '#2A3947').replace('#', '')
+    const r = parseInt(hex.slice(0, 2), 16)
+    const g = parseInt(hex.slice(2, 4), 16)
+    const b = parseInt(hex.slice(4, 6), 16)
+    return `rgba(${r},${g},${b},${alpha})`
+}
+
 const searchHighlightColors = () => styleConfig.themeKind === 'dark'
-    ? { fill: 'rgba(240,203,160,.20)', line: 'rgba(226,160,172,.9)' }
-    : { fill: 'rgba(213,154,74,.24)', line: 'rgba(162,79,94,.72)' }
+    ? { fill: primaryRgba(styleConfig, .20), line: primaryRgba(styleConfig, .9) }
+    : { fill: primaryRgba(styleConfig, .24), line: primaryRgba(styleConfig, .72) }
 
 // Search marks are intentionally unlike bookmark highlights: a light warm
 // fill plus a thin underline instead of the heavier wine bookmark wash.
@@ -354,13 +430,14 @@ view.addEventListener('show-annotation', e => {
     }
 })
 
-const clearSelectionInFrames = () => {
-    for (const frame of document.querySelectorAll('iframe')) {
-        try {
-            frame.contentWindow?.getSelection()?.removeAllRanges()
-        } catch (error) { /* cross-origin frame, nothing to clear */ }
-    }
+const clearActiveSelection = () => {
+    const hadSelection = selectionActive
+    try {
+        activeSelectionDocument?.defaultView?.getSelection()?.removeAllRanges()
+    } catch (error) {}
+    activeSelectionDocument = null
     selectionActive = false
+    if (hadSelection) post('selectionCleared')
 }
 
 let searchToken = null
@@ -496,8 +573,22 @@ window.moodReader = {
     goToFraction(fraction) { return view.goToFraction(fraction) },
     setStyle(config) {
         const previousThemeKind = styleConfig.themeKind
+        const previous = styleConfig
         styleConfig = { ...styleConfig, ...(config ?? {}) }
-        applyStyle()
+        // Screen counts were measured under the previous layout. Font metrics
+        // or the reading mode change every section's pagination, so the
+        // accumulated measurements must not mix into the estimate ratio.
+        if (previous.fontSize !== styleConfig.fontSize
+            || previous.lineHeight !== styleConfig.lineHeight
+            || previous.fontFamily !== styleConfig.fontFamily
+            || previous.readingMode !== styleConfig.readingMode) {
+            measuredSectionPages.clear()
+        }
+        const layoutChanged = previous.fontSize !== styleConfig.fontSize
+            || previous.lineHeight !== styleConfig.lineHeight
+            || previous.fontFamily !== styleConfig.fontFamily
+            || previous.readingMode !== styleConfig.readingMode
+        applyStyle({ relayout: layoutChanged })
         if (previousThemeKind !== styleConfig.themeKind) redrawHighlights()
     },
     async setHighlights(list) {
@@ -522,7 +613,7 @@ window.moodReader = {
         try { await view.deleteAnnotation({ value: cfi }) } catch (error) {}
     },
     clearSelection() {
-        clearSelectionInFrames()
+        clearActiveSelection()
     },
     async search(query) {
         if (searchToken) searchToken.cancelled = true

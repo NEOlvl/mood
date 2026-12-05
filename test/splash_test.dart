@@ -28,10 +28,10 @@ void main() {
         )
         .opacity;
 
-    // The finite moon entrance from the mockup lasts 2.2 seconds. Shortly
-    // before its end the overlay must still be fully opaque instead of
-    // flashing away after the first frame.
-    await tester.pump(const Duration(milliseconds: 2100));
+    // The finite moon entrance from the mockup is complete well before the
+    // extended hold ends. Shortly before that point the overlay must still be
+    // fully opaque instead of flashing away after the first frame.
+    await tester.pump(const Duration(milliseconds: 2950));
     expect(overlay, findsOneWidget);
     expect(opacity(), 1);
 
@@ -39,9 +39,9 @@ void main() {
     expect(overlay, findsOneWidget);
     expect(opacity(), 0);
 
-    // The fade lasts another 300 ms, putting the total startup ceiling at
-    // roughly 2.5 seconds including the intro.
-    await tester.pump(const Duration(milliseconds: 299));
+    // The fade lasts another 350 ms, putting the total startup ceiling at
+    // roughly 3.4 seconds including the intro.
+    await tester.pump(const Duration(milliseconds: 349));
     expect(overlay, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();

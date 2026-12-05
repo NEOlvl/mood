@@ -1,9 +1,34 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mood/presentation/navigation/mood_bottom_navigation.dart';
 import 'package:mood/presentation/theme/mood_theme_factory.dart';
 
 void main() {
+  test('pushed pages use minimal fade transitions instead of heavy slides', () {
+    final router = File('lib/app/router.dart').readAsStringSync();
+    final cropper = File(
+      'lib/presentation/components/cover_cropper_page.dart',
+    ).readAsStringSync();
+
+    expect(router, contains('CustomTransitionPage<void>'));
+    expect(
+      router,
+      contains('transitionDuration: const Duration(milliseconds: 120)'),
+    );
+    expect(
+      router,
+      contains('reverseTransitionDuration: const Duration(milliseconds: 100)'),
+    );
+    expect(router, contains('FadeTransition'));
+    expect(router, isNot(contains('SlideTransition')));
+
+    expect(cropper, contains('PageRouteBuilder<String>'));
+    expect(cropper, contains('FadeTransition'));
+    expect(cropper, isNot(contains('MaterialPageRoute')));
+  });
+
   test('nearestNavigationIndex switches only after the midpoint', () {
     expect(nearestNavigationIndex(0, 3), 0);
     expect(nearestNavigationIndex(0.49, 3), 0);

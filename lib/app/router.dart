@@ -20,6 +20,21 @@ import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
+Page<void> _lightweightPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 120),
+    reverseTransitionDuration: const Duration(milliseconds: 100),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+        child: child,
+      );
+    },
+  );
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -68,8 +83,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'book/:bookId',
                     name: 'bookmark-book',
-                    builder: (context, state) => BookmarkBookScreen(
-                      bookId: state.pathParameters['bookId']!,
+                    pageBuilder: (context, state) => _lightweightPage(
+                      state,
+                      BookmarkBookScreen(
+                        bookId: state.pathParameters['bookId']!,
+                      ),
                     ),
                   ),
                 ],
@@ -90,46 +108,59 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/books/:bookId',
         name: 'book',
-        builder: (context, state) =>
-            BookScreen(bookId: state.pathParameters['bookId']!),
+        pageBuilder: (context, state) => _lightweightPage(
+          state,
+          BookScreen(bookId: state.pathParameters['bookId']!),
+        ),
       ),
       GoRoute(
         path: '/reader/:bookId',
         name: 'reader',
-        builder: (context, state) => ReaderFormatDispatcher(
-          bookId: state.pathParameters['bookId']!,
-          initialCfi: state.uri.queryParameters['cfi'],
+        pageBuilder: (context, state) => _lightweightPage(
+          state,
+          ReaderFormatDispatcher(
+            bookId: state.pathParameters['bookId']!,
+            initialCfi: state.uri.queryParameters['cfi'],
+          ),
         ),
       ),
       GoRoute(
         path: '/settings/themes',
-        builder: (context, state) => const SettingsThemesScreen(),
+        pageBuilder: (context, state) =>
+            _lightweightPage(state, const SettingsThemesScreen()),
       ),
       GoRoute(
         path: '/settings/storage',
-        builder: (context, state) => const SettingsStorageScreen(),
+        pageBuilder: (context, state) =>
+            _lightweightPage(state, const SettingsStorageScreen()),
       ),
       GoRoute(
         path: '/settings/trash',
-        builder: (context, state) => const TrashScreen(),
+        pageBuilder: (context, state) =>
+            _lightweightPage(state, const TrashScreen()),
       ),
       GoRoute(
         path: '/settings/about',
-        builder: (context, state) => const SettingsAboutScreen(),
+        pageBuilder: (context, state) =>
+            _lightweightPage(state, const SettingsAboutScreen()),
       ),
       GoRoute(
         path: '/settings/policy',
-        builder: (context, state) => const PrivacyPolicyScreen(),
+        pageBuilder: (context, state) =>
+            _lightweightPage(state, const PrivacyPolicyScreen()),
       ),
       GoRoute(
         path: '/settings/licenses',
-        builder: (context, state) => const LicensesScreen(),
+        pageBuilder: (context, state) =>
+            _lightweightPage(state, const LicensesScreen()),
       ),
       GoRoute(
         path: '/add',
         name: 'add-book',
-        builder: (context, state) =>
-            AddBookScreen(incomingUri: state.uri.queryParameters['uri']),
+        pageBuilder: (context, state) => _lightweightPage(
+          state,
+          AddBookScreen(incomingUri: state.uri.queryParameters['uri']),
+        ),
       ),
     ],
     errorBuilder: (context, state) {

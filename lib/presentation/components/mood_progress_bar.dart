@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mood/presentation/theme/mood_card_palette.dart';
 import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
 /// Visual context for [MoodProgressBar], matching the prototype's
@@ -33,10 +32,7 @@ class MoodProgressBar extends StatelessWidget {
         tokens.bookAction.withValues(alpha: 0.13),
         tokens.bookAction,
       ),
-      MoodProgressVariant.card => (
-        MoodCardPalette.border,
-        MoodCardPalette.primary,
-      ),
+      MoodProgressVariant.card => (tokens.border, tokens.bookAction),
     };
     final normalized = value.isFinite ? value.clamp(0.0, 1.0).toDouble() : 0.0;
     final safeHeight = height.isFinite && height > 0 ? height : 6.0;
