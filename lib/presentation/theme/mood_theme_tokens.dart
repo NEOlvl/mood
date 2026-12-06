@@ -17,62 +17,6 @@ class MoodThemeTokens extends ThemeExtension<MoodThemeTokens> {
     required this.coverPalette,
   });
 
-  static final powderRoseLight = MoodThemeTokens(
-    canvas: const Color(0xFFF0E4E1),
-    surface: const Color(0xFFF8F0EE),
-    accent: const Color(0xFFD9A9A6),
-    active: const Color(0xFF8F4E55),
-    highlight: const Color(0xFFF0CBA0),
-    textPrimary: const Color(0xFF3A2A2D),
-    textSecondary: const Color(0xFF6E5655),
-    border: const Color(0x1F3A2A2D),
-    bookAction: const Color(0xFF7B2741),
-    // color-mix(in srgb, #8F4E55 16%, #F8F0EE 84%)
-    bookPill: Color.alphaBlend(
-      const Color(0x298F4E55),
-      const Color(0xFFF8F0EE),
-    ),
-    onAction: const Color(0xFFFFFFFF),
-    // Saturated-but-muted fallback cover colors (deep plums, mauves and
-    // wine-adjacent tones), matching the prototype's `book.color` seeds.
-    coverPalette: const [
-      Color(0xFF9E5264),
-      Color(0xFF7A2E35),
-      Color(0xFF7B2741),
-      Color(0xFF5B3D6D),
-      Color(0xFF6E4258),
-      Color(0xFF6E1F2D),
-      Color(0xFF435A7A),
-      Color(0xFF2F5D50),
-    ],
-  );
-
-  /// «Ночная пудра» — dark mode of powder-rose. Warm rose-brown surfaces
-  /// shared with the dark reader theme, accents inverted to lighter values.
-  static final powderRoseDark = MoodThemeTokens(
-    canvas: const Color(0xFF241A1D),
-    surface: const Color(0xFF31242A),
-    accent: const Color(0xFF5A3C45),
-    active: const Color(0xFFE2A0AC),
-    highlight: const Color(0xFFE3B98A),
-    textPrimary: const Color(0xFFF1E4E0),
-    textSecondary: const Color(0xFFBBA6A6),
-    border: const Color(0x1FF1E4E0),
-    bookAction: const Color(0xFFD98A98),
-    bookPill: const Color(0xFF4D383F),
-    onAction: const Color(0xFF2A1519),
-    coverPalette: const [
-      Color(0xFFA85A6D),
-      Color(0xFF8A3A42),
-      Color(0xFF8A3050),
-      Color(0xFF69477B),
-      Color(0xFF7C4D66),
-      Color(0xFF7E2838),
-      Color(0xFF4D6890),
-      Color(0xFF37695A),
-    ],
-  );
-
   /// «Белая Лёд» — neutral light theme: cool white-blue surfaces,
   /// slate primary, copper highlight.
   static final iceLight = MoodThemeTokens(

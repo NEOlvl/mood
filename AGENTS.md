@@ -27,7 +27,7 @@ On this Windows machine the SDK was installed outside the repository at `C:\dev\
 - Drift tables are in `lib/data/database/tables.dart`; run `dart run build_runner build` after schema changes.
 - Do not use raw colors in screens. Use `MoodThemeTokens`, `ReaderThemeTokens` and `MoodLayoutTokens`.
 - Direct dependency versions must be released at least 7 days before adoption; `pubspec.lock` is authoritative for reproducible installs.
-- EPUB/FB2/PDF engine dependencies are intentionally deferred until their implementation stages.
+- Reader engines are implemented: foliate in `flutter_inappwebview` for EPUB/FB2/TXT, `pdfrx` (+ `tesseract_ocr` fallback) for PDF.
 
 ## Agent operating system
 

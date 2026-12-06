@@ -727,7 +727,7 @@ class PdfrxPdfEngineController implements PdfEngineController {
     final entries = <(PdfHighlight, Color)>[];
     final searchHl = _searchHighlight;
     if (searchHl != null && searchHl.location.page == pageNumber) {
-      entries.add((searchHl, const Color(0xFF8F4E55)));
+      entries.add((searchHl, tokens.primary));
     }
     for (final highlight in _highlights) {
       if (highlight.location.page != pageNumber) {

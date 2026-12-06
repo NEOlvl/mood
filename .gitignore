@@ -33,6 +33,8 @@ migrate_working_dir/
 /build/
 coverage/
 
+__pycache__/
+
 # Local verification screenshots
 /shots/
 

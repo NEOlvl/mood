@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mood/presentation/theme/mood_theme_tokens.dart';
 
-/// Centered capsule toast matching the prototype's `.toast`:
-/// `rgba(46,32,35,.88)` background, `#F7ECE8` 13px/500 text, pill radius,
+/// Centered capsule toast: `textPrimary` at 88% background, `canvas` 13px/500
+/// text (both from the active theme tokens), pill radius,
 /// floating ~100px above the bottom edge (clear of the bottom navigation).
 class MoodToast {
   const MoodToast._();
@@ -100,18 +101,20 @@ class _MoodToastCapsuleState extends State<_MoodToastCapsule> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xE02E2023),
+                    color: context.moodTokens.textPrimary.withValues(
+                      alpha: 0.88,
+                    ),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     widget.message,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFFF7ECE8),
+                      color: context.moodTokens.canvas,
                       decoration: TextDecoration.none,
                     ),
                   ),

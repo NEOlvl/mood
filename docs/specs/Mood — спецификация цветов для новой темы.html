@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mood — спецификация цветов для новой темы</title>
+  <style>
+    :root {
+      --paper: #fcf9f7;
+      --paper-deep: #f3e9e6;
+      --card: #ffffff;
+      --ink: #302327;
+      --muted: #75636a;
+      --faint: #9a858c;
+      --line: #e2d2d3;
+      --line-strong: #c9afb3;
+      --wine: #7d3446;
+      --wine-deep: #552637;
+      --rose: #d9a9a6;
+      --rose-soft: #f1dfdd;
+      --gold: #b97d4f;
+      --gold-soft: #f1dcc7;
+      --sage: #657d72;
+      --sage-soft: #dce7e1;
+      --blue: #435a7a;
+      --shadow: 0 18px 50px rgba(85, 38, 55, 0.10);
+      --radius-large: 28px;
+      --radius-medium: 18px;
+      --radius-small: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 8% 0%, rgba(217, 169, 166, 0.30), transparent 30rem),
+        linear-gradient(180deg, #fbf3f1 0, var(--paper) 28rem);
+      color: var(--ink);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    a {
+      color: var(--wine);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    code,
+    pre {
+      font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    }
+
+    code {
+      padding: 0.08em 0.32em;
+      border-radius: 6px;
+      background: rgba(125, 52, 70, 0.08);
+      color: var(--wine-deep);
+      font-size: 0.9em;
+    }
+
+    pre {
+      margin: 0;
+      padding: 18px;
+      overflow: auto;
+      border-radius: var(--radius-medium);
+      background: #312329;
+      color: #fff5f2;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 3px solid rgba(125, 52, 70, 0.35);
+      outline-offset: 2px;
+    }
+
+    .page {
+      display: grid;
+      grid-template-columns: 278px minmax(0, 1fr);
+      gap: 28px;
+      width: min(1500px, 100%);
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      padding: 18px;
+      border: 1px solid rgba(125, 52, 70, 0.14);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(85, 38, 55, 0.07);
+    }
+
+    .sidebar-title {
+      margin: 0 0 12px;
+      font-family: Lora, Georgia, serif;
+      font-size: 20px;
+      line-height: 1.2;
+    }
+
+    .sidebar nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    .sidebar nav a {
+      display: block;
+      padding: 8px 10px;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 14px;
+      text-decoration: none;
+    }
+
+    .sidebar nav a:hover {
+      background: var(--rose-soft);
+      color: var(--wine-deep);
+    }
+
+    .sidebar-note {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    main {
+      min-width: 0;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(30px, 5vw, 58px);
+      border: 1px solid rgba(125, 52, 70, 0.16);
+      border-radius: 34px;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.58)),
+        radial-gradient(circle at 82% 18%, rgba(185, 125, 79, 0.24), transparent 15rem),
+        radial-gradient(circle at 68% 82%, rgba(125, 52, 70, 0.20), transparent 20rem);
+      box-shadow: var(--shadow);
+    }
+
+    .hero:after {
+      content: "";
+      position: absolute;
+      right: -90px;
+      top: -130px;
+      width: 310px;
+      height: 310px;
+      border: 1px solid rgba(125, 52, 70, 0.15);
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 36px rgba(217, 169, 166, 0.16);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--wine);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: Lora, Georgia, serif;
+      line-height: 1.15;
+    }
+
+    h1 {
+      max-width: 850px;
+      margin: 0;
+      font-size: clamp(38px, 5vw, 70px);
+      font-weight: 600;
+      letter-spacing: -0.035em;
+    }
+
+    .hero-lead {
+      max-width: 760px;
+      margin: 22px 0 0;
+      color: var(--muted);
+      font-size: clamp(17px, 1.8vw, 21px);
+    }
+
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 34px;
+    }
+
+    .hero-stat {
+      min-height: 126px;
+      padding: 18px;
+      border: 1px solid rgba(125, 52, 70, 0.14);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.70);
+    }
+
+    .hero-stat strong {
+      display: block;
+      font-family: Lora, Georgia, serif;
+      font-size: 38px;
+      line-height: 1;
+    }
+
+    .hero-stat span {
+      display: block;
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    section {
+      margin-top: 30px;
+      padding: clamp(22px, 3.4vw, 38px);
+      border: 1px solid rgba(125, 52, 70, 0.13);
+      border-radius: var(--radius-large);
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 36px rgba(85, 38, 55, 0.055);
+    }
+
+    section h2 {
+      margin: 0 0 12px;
+      font-size: clamp(27px, 3vw, 38px);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    section h3 {
+      margin: 26px 0 10px;
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    section h4 {
+      margin: 20px 0 8px;
+      font-size: 16px;
+    }
+
+    .section-lead {
+      max-width: 880px;
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .note,
+    .warning,
+    .success {
+      margin: 18px 0;
+      padding: 15px 17px;
+      border-radius: var(--radius-medium);
+      border: 1px solid;
+    }
+
+    .note {
+      border-color: #d6c3c6;
+      background: #fbf5f4;
+    }
+
+    .warning {
+      border-color: #e6c8aa;
+      background: #fff7ec;
+    }
+
+    .success {
+      border-color: #bfd3c8;
+      background: #f1f8f4;
+    }
+
+    .grid-2,
+    .grid-3,
+    .grid-4 {
+      display: grid;
+      gap: 14px;
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .grid-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .mini-card {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-medium);
+      background: var(--card);
+    }
+
+    .mini-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 16px;
+    }
+
+    .mini-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .count-card {
+      position: relative;
+      overflow: hidden;
+      min-height: 150px;
+    }
+
+    .count-card .number {
+      font-family: Lora, Georgia, serif;
+      font-size: 48px;
+      line-height: 1;
+    }
+
+    .count-card .label {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .count-card > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .count-card:after {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      right: -24px;
+      bottom: -34px;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: var(--rose-soft);
+    }
+
+    .table-wrap {
+      width: 100%;
+      margin: 16px 0 8px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-medium);
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      padding: 12px 14px;
+      background: #f7edeb;
+      color: var(--wine-deep);
+      font-weight: 700;
+      text-align: left;
+    }
+
+    td {
+      padding: 13px 14px;
+      border-top: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    tr:nth-child(even) td {
+      background: #fffafa;
+    }
+
+    .token-name {
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
+    .token-example {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      margin-right: 7px;
+      border: 1px solid rgba(48, 35, 39, 0.18);
+      border-radius: 6px;
+      vertical-align: -4px;
+    }
+
+    .swatch-large {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+    }
+
+    .swatch-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .swatch-strip span {
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(48, 35, 39, 0.15);
+      border-radius: 10px;
+    }
+
+    .architecture {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+      margin: 22px 0;
+    }
+
+    .tree {
+      padding: 22px;
+      border-radius: 22px;
+      background: #312329;
+      color: #fff5f2;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .tree .dim {
+      color: #cfb8bd;
+    }
+
+    .tree .hot {
+      color: #f0cba0;
+      font-weight: 700;
+    }
+
+    .phone-gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(270px, 1fr));
+      gap: 22px;
+      margin-top: 22px;
+    }
+
+    .phone-card {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: #fff;
+    }
+
+    .phone-card h3 {
+      margin: 0 0 12px;
+      font-size: 20px;
+    }
+
+    .phone {
+      position: relative;
+      width: min(100%, 350px);
+      min-height: 620px;
+      margin: 0 auto;
+      overflow: hidden;
+      padding: 18px;
+      border: 1px solid #d5c1c2;
+      border-radius: 34px;
+      background: #f0e4e1;
+      box-shadow: inset 0 0 0 7px rgba(255,255,255,0.28);
+    }
+
+    .phone-label {
+      position: absolute;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: var(--wine);
+      color: white;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 3px 10px rgba(48, 35, 39, 0.25);
+    }
+
+    .library-title {
+      margin: 6px 0 14px;
+      font-family: Lora, Georgia, serif;
+      font-size: 28px;
+    }
+
+    .mock-search {
+      height: 40px;
+      padding: 11px 15px;
+      border-radius: 999px;
+      background: #d9a9a6;
+      color: #3a2a2d;
+      font-size: 13px;
+    }
+
+    .mock-card {
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid rgba(58, 42, 45, 0.12);
+      border-radius: 18px;
+      background: #f8f0ee;
+    }
+
+    .mock-book-row {
+      display: flex;
+      gap: 11px;
+      align-items: center;
+    }
+
+    .mock-cover {
+      display: flex;
+      align-items: flex-end;
+      width: 48px;
+      aspect-ratio: 2 / 3;
+      padding: 5px;
+      border-radius: 7px;
+      background: #7b2741;
+      color: white;
+      font-family: Lora, Georgia, serif;
+      font-size: 8px;
+      line-height: 1.15;
+    }
+
+    .mock-meta {
+      flex: 1;
+    }
+
+    .mock-meta strong {
+      display: block;
+      font-family: Lora, Georgia, serif;
+      font-size: 15px;
+    }
+
+    .mock-meta small {
+      display: block;
+      margin: 3px 0 7px;
+      color: #6e5655;
+      font-size: 10px;
+    }
+
+    .mock-track {
+      height: 5px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(58, 42, 45, 0.13);
+    }
+
+    .mock-fill {
+      width: 42%;
+      height: 100%;
+      border-radius: inherit;
+      background: #8f4e55;
+    }
+
+    .cover-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    .cover-grid .mock-cover {
+      width: 100%;
+      min-height: 92px;
+    }
+
+    .mock-nav {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      left: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      height: 58px;
+      border-radius: 999px;
+      background: #d9a9a6;
+      box-shadow: 0 9px 24px rgba(58, 42, 45, 0.16);
+    }
+
+    .mock-nav span {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: #3a2a2d;
+    }
+
+    .mock-nav .nav-pill {
+      width: 54px;
+      height: 34px;
+      border: 1px solid rgba(58, 42, 45, 0.35);
+      border-radius: 999px;
+      background: rgba(248, 240, 238, 0.65);
+    }
+
+    .reader-phone {
+      background: #f7ece8;
+    }
+
+    .reader-top,
+    .reader-bottom {
+      margin: -18px -18px 0;
+      padding: 10px 14px;
+      border-bottom: 1px solid #e6cfcb;
+      background: #fcf6f3;
+      color: #7a6465;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .reader-page {
+      margin: 20px 0 120px;
+      padding: 26px 22px;
+      border: 1px solid #e6cfcb;
+      background: #fff;
+      color: #2e2023;
+      font-family: Georgia, serif;
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    .reader-bottom {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      margin: 0;
+      padding: 12px 18px 18px;
+      border-top: 1px solid #e6cfcb;
+      border-bottom: 0;
+    }
+
+    .reader-slider {
+      height: 4px;
+      margin: 8px 0 12px;
+      border-radius: 99px;
+      background: #e6cfcb;
+    }
+
+    .reader-slider span {
+      display: block;
+      width: 34%;
+      height: 100%;
+      border-radius: inherit;
+      background: #a24f5e;
+    }
+
+    .reader-actions {
+      display: flex;
+      justify-content: space-around;
+      color: rgba(46, 32, 35, 0.75);
+      font-size: 11px;
+    }
+
+    .legend-list {
+      display: grid;
+      gap: 9px;
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+    }
+
+    .legend-list li {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 9px;
+      align-items: start;
+    }
+
+    .legend-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--wine);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .role-card {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      gap: 16px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+    }
+
+    .role-chip {
+      height: 76px;
+      border: 1px solid rgba(48, 35, 39, 0.14);
+      border-radius: 18px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.24);
+    }
+
+    .role-card h4 {
+      margin: 0 0 5px;
+      font-size: 16px;
+    }
+
+    .role-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 15px;
+    }
+
+    .compare-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: white;
+    }
+
+    .compare-card .sample {
+      padding: 20px;
+      min-height: 108px;
+    }
+
+    .compare-card .caption {
+      padding: 11px 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .alpha-table {
+      min-width: 520px;
+    }
+
+    .worksheet-controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .control-field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .control-field span {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .control-field input,
+    .control-field select {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 11px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .work-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .work-grid-reader {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .work-panel {
+      min-width: 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+    }
+
+    .work-panel h3 {
+      margin: 0 0 4px;
+      font-size: 20px;
+    }
+
+    .work-panel > p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .color-input {
+      display: grid;
+      grid-template-columns: minmax(105px, 1fr) minmax(128px, 1.15fr);
+      gap: 10px;
+      align-items: center;
+      padding: 9px 0;
+      border-top: 1px solid #f0e2e3;
+    }
+
+    .color-input:first-of-type {
+      border-top: 0;
+    }
+
+    .color-input-meta code {
+      display: inline-block;
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+
+    .color-input-meta small {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .hex-control {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .mini-preview {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border: 1px solid rgba(48, 35, 39, 0.18);
+      border-radius: 9px;
+      background: #f3e9e6;
+    }
+
+    .hex-control input {
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      padding: 7px 9px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .hex-control input.invalid {
+      border-color: #b23b4e;
+      background: #fff2f4;
+    }
+
+    .alpha-input {
+      flex: 0 0 58px;
+    }
+
+    .alpha-input:after {
+      content: "%";
+    }
+
+    .cover-inputs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .cover-inputs .color-input {
+      grid-template-columns: 54px minmax(0, 1fr);
+      padding: 0;
+      border: 0;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 18px 0;
+    }
+
+    .button {
+      min-height: 44px;
+      padding: 10px 15px;
+      border: 1px solid var(--wine);
+      border-radius: 999px;
+      background: var(--wine);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .button.secondary {
+      background: #fff;
+      color: var(--wine);
+    }
+
+    .button:hover {
+      filter: brightness(0.97);
+    }
+
+    .validation-box {
+      display: none;
+      margin-top: 18px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+    }
+
+    .validation-box.visible {
+      display: block;
+    }
+
+    .validation-box table {
+      min-width: 680px;
+    }
+
+    .pass {
+      color: #28714e;
+      font-weight: 800;
+    }
+
+    .fail {
+      color: #aa3045;
+      font-weight: 800;
+    }
+
+    .missing {
+      color: #9a621f;
+      font-weight: 800;
+    }
+
+    .export-output {
+      margin-top: 16px;
+    }
+
+    .checklist {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .checklist li {
+      position: relative;
+      padding: 13px 15px 13px 45px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #fff;
+    }
+
+    .checklist li:before {
+      content: "";
+      position: absolute;
+      left: 15px;
+      top: 16px;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--wine);
+      border-radius: 5px;
+    }
+
+    .footer {
+      margin: 28px 0 8px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 1160px) {
+      .page {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      .sidebar nav {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .hero-grid,
+      .grid-4,
+      .worksheet-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .work-grid-reader {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        padding: 14px;
+      }
+
+      .hero,
+      section {
+        border-radius: 22px;
+      }
+
+      .hero-grid,
+      .grid-2,
+      .grid-3,
+      .grid-4,
+      .architecture,
+      .phone-gallery,
+      .compare,
+      .work-grid,
+      .work-grid-reader,
+      .worksheet-controls {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar nav {
+        grid-template-columns: 1fr;
+      }
+
+      .phone {
+        min-height: 580px;
+      }
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .page {
+        display: block;
+        padding: 0;
+      }
+
+      .sidebar,
+      .button-row,
+      .worksheet-controls {
+        display: none;
+      }
+
+      section,
+      .hero {
+        break-inside: avoid;
+        margin-top: 14px;
+        box-shadow: none;
+      }
+
+      input {
+        border: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <aside class="sidebar">
+      <h2 class="sidebar-title">Спецификация цветов Mood</h2>
+      <nav aria-label="Разделы документа">
+        <a href="#short">Коротко: что прислать</a>
+        <a href="#architecture">Как устроены темы</a>
+        <a href="#map">Карта цветов на экранах</a>
+        <a href="#app-tokens">Цвета приложения</a>
+        <a href="#reader-tokens">Цвета читалки</a>
+        <a href="#not-in-theme">Что не входит в тему</a>
+        <a href="#quality">Правила качества</a>
+        <a href="#worksheet">Анкета для заполнения</a>
+        <a href="#handoff">Формат передачи</a>
+        <a href="#checklist">Финальный чек-лист</a>
+      </nav>
+      <div class="sidebar-note">
+        Документ для дизайнера. Составлен по актуальной реализации тем Mood: интерфейс и читалка используют разные наборы цветов.
+      </div>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <p class="eyebrow">MOOD · РУКОВОДСТВО ДЛЯ ЦВЕТОВОЙ ТЕМЫ</p>
+        <h1>Какие цвета нужны для новой темы приложения</h1>
+        <p class="hero-lead">
+          Это полная спецификация для дизайнера: какие значения нужно подобрать,
+          где каждый цвет появится в интерфейсе, какие пары должны быть контрастными
+          и в каком виде передать результат разработчику.
+        </p>
+        <div class="hero-grid" aria-label="Краткие количества">
+          <div class="hero-stat">
+            <strong>19</strong>
+            <span>цветовых ролей в одном режиме приложения: 11 основных + 8 цветов обложек</span>
+          </div>
+          <div class="hero-stat">
+            <strong>38</strong>
+            <span>значений, если тема имеет светлый и тёмный режимы приложения</span>
+          </div>
+          <div class="hero-stat">
+            <strong>30</strong>
+            <span>значений для трёх палитр читалки: светлая, сепия, тёмная</span>
+          </div>
+          <div class="hero-stat">
+            <strong>68</strong>
+            <span>всего заполненных цветовых слотов для полной двойной темы</span>
+          </div>
+        </div>
+      </header>
+
+      <section id="short">
+        <h2>1. Коротко: что должна прислать дизайнер</h2>
+        <p class="section-lead">
+          Минимальный результат — не картинка и не общее настроение, а таблица конкретных
+          HEX-цветов по ролям. Повторы разрешены: один и тот же цвет может использоваться
+          в нескольких слотах, но каждый слот должен быть заполнен явно.
+        </p>
+
+        <div class="grid-3">
+          <div class="mini-card count-card">
+            <div class="number">19</div>
+            <strong>Тема приложения, один режим</strong>
+            <div class="label">11 семантических цветов + 8 цветов запасных обложек.</div>
+          </div>
+          <div class="mini-card count-card">
+            <div class="number">×2</div>
+            <strong>Светлый и тёмный режим</strong>
+            <div class="label">Если новая тема двойная, нужны оба набора. Это 38 значений.</div>
+          </div>
+          <div class="mini-card count-card">
+            <div class="number">30</div>
+            <strong>Читалка</strong>
+            <div class="label">Три варианта чтения — светлая, сепия, тёмная — по 10 цветов.</div>
+          </div>
+        </div>
+
+        <div class="note">
+          <strong>Итого для полной новой темы:</strong> 68 заполненных цветовых слотов.
+          Если тема задумана только как светлая или только как тёмная, то 49 слотов:
+          19 для приложения и 30 для читалки. Но для пользователя лучше полная двойная тема.
+        </div>
+
+        <h3>Дополнительно к цветам</h3>
+        <ul>
+          <li><strong>Название темы на русском</strong> — например, «Лесной туман».</li>
+          <li><strong>Короткое описание в одну строку</strong> — оно показывается в настройках темы.</li>
+          <li><strong>Латинский идентификатор</strong> — например, <code>forest-mist</code>. Можно предложить, разработчик может скорректировать.</li>
+          <li><strong>Тип темы:</strong> двойная, только светлая или только тёмная.</li>
+          <li><strong>Необязательно:</strong> отдельная иконка приложения — фон, цвет знака и мастер-файл 1024×1024.</li>
+        </ul>
+      </section>
+
+      <section id="architecture">
+        <h2>2. Как устроены темы в Mood</h2>
+        <p class="section-lead">
+          В приложении есть две независимые цветовые системы. Их нельзя смешивать:
+          красивая палитра библиотеки не заменяет палитру чтения, потому что у чтения
+          другие требования к комфорту глаз и длительному восприятию текста.
+        </p>
+
+        <div class="architecture">
+          <div class="tree" aria-label="Структура цветовых наборов">
+            <div><span class="hot">Новая тема</span></div>
+            <div>├─ <span class="hot">Тема приложения</span> <span class="dim">// библиотека, книга, настройки, навигация, сплэш</span></div>
+            <div>│&nbsp;&nbsp;├─ Светлый режим: 11 цветов + 8 обложек</div>
+            <div>│&nbsp;&nbsp;└─ Тёмный режим: 11 цветов + 8 обложек</div>
+            <div>└─ <span class="hot">Тема читалки</span> <span class="dim">// страница, панели, меню чтения</span></div>
+            <div>&nbsp;&nbsp;&nbsp;├─ Светлая: 10 цветов</div>
+            <div>&nbsp;&nbsp;&nbsp;├─ Сепия: 10 цветов</div>
+            <div>&nbsp;&nbsp;&nbsp;└─ Тёмная: 10 цветов</div>
+          </div>
+          <div>
+            <div class="mini-card">
+              <strong>Тема приложения</strong>
+              <p>Отвечает за внешний интерфейс: фон экранов, карточки, нижнюю навигацию, поиск, кнопки, прогресс чтения в библиотеке, экран книги, настройки, запасные обложки и внутренний сплэш.</p>
+            </div>
+            <div class="mini-card" style="margin-top:12px">
+              <strong>Тема читалки</strong>
+              <p>Отвечает за сам экран чтения: цвет страницы, основной текст, верхнюю и нижнюю панели, слайдер прогресса, оглавление, поиск по книге, редактор закладки и кнопки внутри читалки.</p>
+            </div>
+            <div class="mini-card" style="margin-top:12px">
+              <strong>Важно</strong>
+              <p>У читалки всегда три пользовательских варианта: «Светлая», «Сепия», «Тёмная». Они не совпадают один в один со светлым и тёмным режимом приложения. Сепия — отдельная палитра, её тоже нужно проектировать.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="map">
+        <h2>3. Карта цветов на экранах</h2>
+        <p class="section-lead">
+          Ниже упрощенные макеты. Они показывают не композицию интерфейса, а именно цветовые зоны:
+          какой токен куда попадает. Значения в примерах взяты из текущей темы powder-rose,
+          чтобы было понятно, какую роль играет каждый цвет.
+        </p>
+
+        <div class="phone-gallery">
+          <article class="phone-card">
+            <h3>Библиотека и основной интерфейс</h3>
+            <div class="phone" aria-label="Схема цветов библиотеки">
+              <span class="phone-label" style="left:8px;top:8px">A</span>
+              <div class="library-title">Библиотека</div>
+              <div class="mock-search">Поиск по библиотеке</div>
+              <span class="phone-label" style="right:22px;top:91px">C</span>
+
+              <div class="mock-card">
+                <span class="phone-label" style="right:8px;top:8px">B</span>
+                <div class="mock-book-row">
+                  <div class="mock-cover">Тихий дом</div>
+                  <div class="mock-meta">
+                    <strong>Тихий дом</strong>
+                    <small>Прочитано 42%</small>
+                    <div class="mock-track"><div class="mock-fill"></div></div>
+                  </div>
+                </div>
+                <span class="phone-label" style="right:30px;bottom:14px">D</span>
+              </div>
+
+              <div class="cover-grid">
+                <div class="mock-cover" style="background:#9e5264">Книга</div>
+                <div class="mock-cover" style="background:#7a2e35">Книга</div>
+                <div class="mock-cover" style="background:#5b3d6d">Книга</div>
+                <div class="mock-cover" style="background:#2f5d50">Книга</div>
+              </div>
+              <span class="phone-label" style="right:24px;top:355px">J</span>
+
+              <div class="mock-nav">
+                <span class="nav-pill"></span>
+                <span></span>
+                <span style="background:#f0cba0"></span>
+                <span style="background:#6e5655"></span>
+              </div>
+              <span class="phone-label" style="left:32px;bottom:72px">C</span>
+            </div>
+
+            <ul class="legend-list">
+              <li><span class="legend-letter">A</span><span><code>canvas</code> — общий фон экрана.</span></li>
+              <li><span class="legend-letter">B</span><span><code>surface</code> — карточки, панели, модальные поверхности.</span></li>
+              <li><span class="legend-letter">C</span><span><code>accent</code> — мягкие крупные зоны: поиск, нижняя навигация, основная кнопка.</span></li>
+              <li><span class="legend-letter">D</span><span><code>active</code> — активные элементы, иконки, курсор, прогресс библиотеки.</span></li>
+              <li><span class="legend-letter">J</span><span><code>coverPalette</code> — восемь глубоких цветов запасных обложек.</span></li>
+            </ul>
+          </article>
+
+          <article class="phone-card">
+            <h3>Экран чтения</h3>
+            <div class="phone reader-phone" aria-label="Схема цветов читалки">
+              <div class="reader-top">Название книги</div>
+              <span class="phone-label" style="left:9px;top:9px">R2</span>
+              <div class="reader-page">
+                <span class="phone-label" style="right:12px;top:18px">R1</span>
+                Дождь стучал по крыше всю ночь. Герой листал страницы медленно,
+                потому что длинный текст должен читаться спокойно и без напряжения.
+                <br><br>
+                Цвет страницы, основной текст, панели и элементы управления задаются
+                отдельной палитрой читалки, а не общей темой приложения.
+              </div>
+              <div class="reader-bottom">
+                <div class="reader-slider"><span></span></div>
+                <div style="color:#7a6465;font-size:12px">Стр. 12 из 240</div>
+                <div class="reader-actions">
+                  <span>Оглавление</span><span>Вид</span><span>Поиск</span><span>Закладки</span>
+                </div>
+              </div>
+              <span class="phone-label" style="left:28px;bottom:95px">R3</span>
+            </div>
+
+            <ul class="legend-list">
+              <li><span class="legend-letter">R1</span><span><code>background</code> и <code>textPrimary</code> — страница и основной текст книги.</span></li>
+              <li><span class="legend-letter">R2</span><span><code>surface</code> и <code>border</code> — верхняя/нижняя панели и их тонкие разделители.</span></li>
+              <li><span class="legend-letter">R3</span><span><code>accent</code> — активный прогресс, текущая глава, выбранные состояния.</span></li>
+              <li><span class="legend-letter">R4</span><span><code>primary</code> и <code>onPrimary</code> — кнопки действия, сохранение закладки, плавающая кнопка выделения.</span></li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="app-tokens">
+        <h2>4. Полный набор цветов темы приложения</h2>
+        <p class="section-lead">
+          Эти значения нужны для каждого режима приложения. Если тема двойная,
+          таблица заполняется дважды: отдельно для светлого и отдельно для тёмного режима.
+          В скобках дан пример из текущей светлой powder-rose, чтобы было понятно типичное назначение.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:190px">Цвет / роль</th>
+                <th style="width:270px">За что отвечает</th>
+                <th>Где конкретно виден</th>
+                <th style="width:280px">Требования к подбору</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#F0E4E1"></span><code>canvas</code><span class="token-example">пример #F0E4E1</span></td>
+                <td>Базовый фон всего приложения.</td>
+                <td>Фон библиотеки, настроек, экрана книги, добавления книги, корзины; верхняя часть градиента внутреннего сплэша; фон за карточками.</td>
+                <td>Это самый большой цвет темы. Он задаёт настроение. На нём почти всегда лежит <code>textPrimary</code>, поэтому пара должна быть контрастной. Не делайте его слишком близким к <code>surface</code>.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#F8F0EE"></span><code>surface</code><span class="token-example">пример #F8F0EE</span></td>
+                <td>Цвет карточек и поднятых поверхностей.</td>
+                <td>Карточки книг и закладок, настройки, модальные окна, нижние шторки библиотеки, карточка продолжения чтения, плавающая пилюля выбранного пункта навигации.</td>
+                <td>Должен отличаться от <code>canvas</code> даже без тени. Обычно светлее в светлой теме и светлее/теплее фона в тёмной. Проверяйте текст на нём.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#D9A9A6"></span><code>accent</code><span class="token-example">пример #D9A9A6</span></td>
+                <td>Мягкая крупная цветная зона интерфейса.</td>
+                <td>Поле поиска, фон нижней навигации, фон primary-кнопок, большие декоративные формы сплэша, некоторые выбранные области.</td>
+                <td>Не должен быть неоновым: это большой цвет. На нём часто стоит <code>textPrimary</code>, поэтому контраст текста критичен. Обычно это приглушённый средний тон.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#8F4E55"></span><code>active</code><span class="token-example">пример #8F4E55</span></td>
+                <td>Главный фирменный активный цвет.</td>
+                <td>Иконки в настройках, выбранное состояние, курсор и фокус поиска, заполнение прогресса библиотеки, мелкий текст-метка на карточках, орбита и слово Mood в сплэше, активный сегмент выбора светлый/тёмный.</td>
+                <td>Должен быть заметен на <code>canvas</code>, <code>surface</code> и <code>bookPill</code>. В тёмной теме обычно становится светлее, а не просто инвертируется.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#F0CBA0"></span><code>highlight</code><span class="token-example">пример #F0CBA0</span></td>
+                <td>Маленький тёплый акцент и декоративное свечение.</td>
+                <td>Подсветка заметок в карточках закладок, луна и свечение сплэша, маленькие тёплые акценты. Это не основной цвет кнопок.</td>
+                <td>Может быть светлым и менее контрастным, потому что используется точечно. Но он не должен исчезать на <code>surface</code> или конфликтовать с <code>accent</code>.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#3A2A2D"></span><code>textPrimary</code><span class="token-example">пример #3A2A2D</span></td>
+                <td>Основной текст и главные иконки.</td>
+                <td>Заголовки, названия книг, основной текст, активные иконки, текст на <code>accent</code>, а также основа для теней и полупрозрачных состояний.</td>
+                <td>Критическая пара: <code>textPrimary</code> на <code>canvas</code>, <code>surface</code>, <code>accent</code>, <code>bookPill</code> — минимум 4.5:1. Не используйте чистый чёрный, если тема тёплая или мягкая.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#6E5655"></span><code>textSecondary</code><span class="token-example">пример #6E5655</span></td>
+                <td>Вторичный текст и неактивные элементы.</td>
+                <td>Авторы, проценты чтения, описания настроек, подсказки, метаданные, неактивные иконки, неактивные состояния, вторичные строки в списках.</td>
+                <td>Должен быть заметно тише <code>textPrimary</code>, но не серым «призраком». Рекомендуется контраст не ниже 4.5:1 на <code>canvas</code> и <code>surface</code>.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:rgba(58,42,45,.12)"></span><code>border</code><span class="token-example">пример #3A2A2D с alpha 12%</span></td>
+                <td>Тонкие линии, рамки и разделители.</td>
+                <td>Рамки карточек и обложек, контуры полей ввода, разделители, неактивные контуры кнопок, пунктирные рамки пустых состояний, линии верхней и нижней панелей.</td>
+                <td>Передавайте как базовый HEX + прозрачность, например <code>#3A2A2D @ 12%</code>. Обычно база совпадает с <code>textPrimary</code>, но это не обязательно.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#7B2741"></span><code>bookAction</code><span class="token-example">пример #7B2741</span></td>
+                <td>Глубокий цвет книжных действий.</td>
+                <td>Кнопка «Читать», сердце/избранное, важные действия на экране книги, прогресс на странице книги, акцент импорта, выбранная рамка темы, некоторые предупреждения и подтверждения удаления.</td>
+                <td>Должен быть насыщенным и «дорогим», но не кислотным. На нём стоит <code>onAction</code>, поэтому контраст минимум 4.5:1. Он может отличаться от <code>active</code>: <code>active</code> — системное активное состояние, <code>bookAction</code> — действие с книгой.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#E7D6D6"></span><code>bookPill</code><span class="token-example">пример #E7D6D6</span></td>
+                <td>Тихий фон вторичных кнопок и выбранных мелких элементов.</td>
+                <td>Вторичные кнопки, фон выбранной иконки, трек переключателя светлый/тёмный, небольшие капсульные элементы, спокойные выделения на экране книги и в настройках.</td>
+                <td>Должен быть ближе к <code>surface</code>, чем к <code>bookAction</code>. На нём часто стоит <code>active</code> или <code>textPrimary</code>, поэтому нельзя делать его слишком тёмным.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#FFFFFF"></span><code>onAction</code><span class="token-example">пример #FFFFFF</span></td>
+                <td>Текст и иконки поверх сильных цветов действий.</td>
+                <td>Текст на <code>bookAction</code>, текст/иконка на активном сегменте <code>active</code>, содержимое круглых кнопок, надписи важных подтверждений.</td>
+                <td>Один цвет должен работать и на <code>active</code>, и на <code>bookAction</code>. Проверяйте обе пары. В светлых темах это часто белый, в тёмных иногда тёмный.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><code>coverPalette</code><span class="token-example">8 отдельных цветов</span></td>
+                <td>Палитра запасных обложек для книг без обложки.</td>
+                <td>Плитка библиотеки, экран книги, продолжение чтения. Цвет выбирается детерминированно из этих восьми вариантов. Поверх обложки всегда белое название и автор.</td>
+                <td>Нужно ровно 8 цветов. Они должны быть глубокими и приглушёнными, разными по цветовому тону, но едиными по настроению. Каждый цвет должен давать контраст с белым текстом минимум 4.5:1.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Пример coverPalette из текущей светлой темы</h3>
+        <div class="swatch-strip" aria-label="Восемь примеров цветов обложек">
+          <span style="background:#9E5264" title="#9E5264"></span>
+          <span style="background:#7A2E35" title="#7A2E35"></span>
+          <span style="background:#7B2741" title="#7B2741"></span>
+          <span style="background:#5B3D6D" title="#5B3D6D"></span>
+          <span style="background:#6E4258" title="#6E4258"></span>
+          <span style="background:#6E1F2D" title="#6E1F2D"></span>
+          <span style="background:#435A7A" title="#435A7A"></span>
+          <span style="background:#2F5D50" title="#2F5D50"></span>
+        </div>
+
+        <div class="warning">
+          <strong>Частая ошибка:</strong> сделать тёмную тему механической инверсией светлой.
+          В тёмном режиме <code>active</code> и <code>bookAction</code> обычно должны стать светлее,
+          <code>canvas</code> — глубоким, но не чисто чёрным, а <code>surface</code> — немного светлее фона.
+        </div>
+      </section>
+
+      <section id="reader-tokens">
+        <h2>5. Полный набор цветов читалки</h2>
+        <p class="section-lead">
+          Для каждой новой темы приложения нужны три согласованные палитры чтения:
+          <strong>Светлая</strong>, <strong>Сепия</strong> и <strong>Тёмная</strong>.
+          Каждая состоит из 10 ролей. Эти цвета важнее всего для комфорта, потому что человек
+          смотрит на них длительное время.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:185px">Цвет / роль</th>
+                <th style="width:260px">За что отвечает</th>
+                <th>Где конкретно виден</th>
+                <th style="width:290px">Требования к подбору</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#F7ECE8"></span><code>background</code><span class="token-example">пример светлой #F7ECE8</span></td>
+                <td>Фон чтения и пространство вокруг книжной страницы.</td>
+                <td>Основной фон экрана EPUB/FB2/TXT, фон PDF-экрана, цвет страницы в движке чтения, фон цитаты в редакторе закладки.</td>
+                <td>Самый важный цвет для глаз. Для длинного чтения избегайте ослепительно белого и слишком тёмного серого. Тёмная читалка не должна быть чисто чёрной без необходимости.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#FCF6F3"></span><code>surface</code><span class="token-example">пример #FCF6F3</span></td>
+                <td>Панели и всплывающие поверхности читалки.</td>
+                <td>Верхняя панель, нижняя панель, шторки настроек чтения, оглавление, поиск, список закладок, редактор закладки, поля ввода.</td>
+                <td>Должен отличаться от <code>background</code>. В светлой читалке обычно чуть светлее, в тёмной — чуть светлее глубокого фона. Проверяйте читаемость текста.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#E6CFCB"></span><code>border</code><span class="token-example">пример #E6CFCB</span></td>
+                <td>Разделители и тонкие контуры внутри читалки.</td>
+                <td>Линия под верхней панелью и над нижней, рамки полей поиска, контуры пустых состояний, неактивная дорожка слайдера, разделители списков.</td>
+                <td>Может быть непрозрачным цветом. Должен быть заметен при 1 px, но не превращаться в тяжёлую сетку. Для сепии обычно тёплый.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#A24F5E"></span><code>primary</code><span class="token-example">пример #A24F5E</span></td>
+                <td>Главное действие внутри читалки.</td>
+                <td>Кнопка «Сохранить» в редакторе закладки, плавающая кнопка создания закладки из выделения, курсор в полях, рамки фокуса, активное кольцо выбора цвета, левая полоса цитаты, цвет PDF-выделения по умолчанию.</td>
+                <td>Это цвет действия. Обязателен контраст с <code>onPrimary</code> минимум 4.5:1. На фоне страницы он должен выглядеть уверенно, но не кричать.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#2E2023"></span><code>textPrimary</code><span class="token-example">пример #2E2023</span></td>
+                <td>Основной текст книги и главные элементы UI читалки.</td>
+                <td>Текст EPUB/FB2/TXT передаётся в движок именно этим цветом; заголовки шторок, иконки назад/закладка, кнопки страниц, активные подписи нижней панели.</td>
+                <td>Для длинного чтения лучше контраст 7:1 к <code>background</code>, минимум 4.5:1. Не делайте текст чисто чёрным на тёплой бумаге, если нужен мягкий характер.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#7A6465"></span><code>textSecondary</code><span class="token-example">пример #7A6465</span></td>
+                <td>Вторичный текст и спокойные элементы читалки.</td>
+                <td>Название книги в верхней панели, номер страницы, подсказки в полях, метаданные закладок, результаты поиска, неактивные кнопки листания, второстепенные строки оглавления.</td>
+                <td>Должен читаться без напряжения. Даже если это «вторичный» цвет, он не должен опускаться ниже примерно 4.5:1 на основном фоне.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#A24F5E"></span><code>focus</code><span class="token-example">в светлой часто равен primary</span></td>
+                <td>Зарезервированный цвет фокуса и акцентированного внимания.</td>
+                <td>Сейчас большая часть фокусных рамок в UI использует <code>primary</code>, но токен существует в модели и должен быть задан. В тёмной нейтральной теме он может быть светлее и холоднее для видимости.</td>
+                <td>Если нет отдельной идеи, разрешено сделать равным <code>primary</code>. В тёмной читалке проверьте видимость минимум 3:1 на <code>background</code> и <code>surface</code>.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#FFFFFF"></span><code>onPrimary</code><span class="token-example">пример #FFFFFF</span></td>
+                <td>Текст и иконки поверх <code>primary</code>.</td>
+                <td>Надпись «Сохранить», текст и иконка плавающей кнопки выделения, выбранные заполненные состояния, текст подтверждения удаления, когда оно становится заполненным.</td>
+                <td>Контраст к <code>primary</code> минимум 4.5:1. Не выбирайте его отдельно от кнопки: это всегда пара.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#A24F5E"></span><code>accent</code><span class="token-example">в powder light равен primary</span></td>
+                <td>Состояние прогресса и текущего положения.</td>
+                <td>Активная часть слайдера чтения и его ползунок, выбранная книжная закладка в верхней панели, текущая глава в оглавлении, номер главы, активные элементы настройки чтения.</td>
+                <td>Может совпадать с <code>primary</code>, но это не обязательно. Например, в нейтральной теме <code>primary</code> — серо-синий, а <code>accent</code> — медный. Если фон <code>accent</code> заполнен, поверх него используется <code>onAccent</code>.</td>
+              </tr>
+              <tr>
+                <td class="token-name"><span class="swatch" style="background:#FFFFFF"></span><code>onAccent</code><span class="token-example">пример #FFFFFF</span></td>
+                <td>Текст/цифры поверх <code>accent</code>.</td>
+                <td>Номер главы на цветном квадрате в оглавлении и другие мелкие заполненные accent-элементы.</td>
+                <td>Контраст к <code>accent</code> минимум 4.5:1. Если <code>accent</code> светлый, <code>onAccent</code> обычно тёмный; не выбирайте белый автоматически.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Различие primary и accent</h3>
+        <div class="compare">
+          <div class="compare-card">
+            <div class="sample" style="background:#f7ece8">
+              <span style="display:inline-block;background:#a24f5e;color:#fff;border-radius:999px;padding:10px 16px;font-weight:700">Сохранить</span>
+            </div>
+            <div class="caption"><code>primary</code> — действие пользователя: сохранить, создать, подтвердить.</div>
+          </div>
+          <div class="compare-card">
+            <div class="sample" style="background:#f7ece8">
+              <div style="height:6px;border-radius:99px;background:#e6cfcb"><div style="width:55%;height:100%;border-radius:inherit;background:#a24f5e"></div></div>
+              <div style="margin-top:16px;display:flex;align-items:center;gap:9px"><span style="display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:9px;background:#a24f5e;color:white;font-weight:700">3</span><span>Текущая глава</span></div>
+            </div>
+            <div class="caption"><code>accent</code> — текущее состояние: прогресс, активная глава, выбранное положение.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="not-in-theme">
+        <h2>6. Что не входит в обязательный набор новой темы</h2>
+        <p class="section-lead">
+          Эти цвета сейчас либо общие для всех тем, либо являются отдельными ассетами.
+          Дизайнеру не нужно передавать их для каждой новой темы, если не планируется
+          специально менять соответствующую часть продукта.
+        </p>
+
+        <div class="grid-2">
+          <div class="mini-card">
+            <strong>Палитра цветов закладок — общая, не тематическая</strong>
+            <p>В редакторе закладки есть 8 фиксированных цветов маркировки: #292421, #A75F37, #CA8E82, #D9B99F, #F2D6CE, #F2E7DD, #7A958F, #BAE0DA. Они одинаковы во всех темах. Менять их — отдельная задача.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Затемнение под нижними шторками</strong>
+            <p>Сейчас затемняющий слой читалки фиксированный: rgba(46, 32, 35, 0.08). Он не запрашивается у дизайнера для новой темы.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Белый текст на запасных обложках</strong>
+            <p>Название и автор на сгенерированной обложке всегда белые. Поэтому все 8 цветов <code>coverPalette</code> должны быть достаточно тёмными.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Нативный экран запуска (splash)</strong>
+            <p>До запуска приложения система не знает выбранную пользователем тему. Нативный экран следует системному светлому/тёмному режиму. Внутренний сплэш уже собирается из цветов активной темы: <code>canvas</code>, <code>surface</code>, <code>accent</code>, <code>active</code>, <code>highlight</code>, <code>textPrimary</code>, <code>textSecondary</code>.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Иконка приложения</strong>
+            <p>Не обязательна. Если для новой темы нужна отдельная иконка, дополнительно передаются цвет фона, цвет знака и мастер-изображение 1024×1024. Сейчас иконки выбираются отдельно от темы.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Всплывающие уведомления и мелкие фиксированные эффекты</strong>
+            <p>Некоторые служебные поверхности и глянец обложек сейчас имеют фиксированные цвета. Они не являются частью дизайнерского пакета новой темы, но могут быть пересмотрены отдельно, если новая палитра с ними спорит.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="quality">
+        <h2>7. Правила качества цвета</h2>
+        <p class="section-lead">
+          Цвета нужно подбирать не только по красоте, но и по парам. Один и тот же цвет может
+          выглядеть хорошо на белом и полностью исчезнуть на розовом или графитовом фоне.
+        </p>
+
+        <h3>Минимальные контрасты</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Пара</th>
+                <th>Минимум</th>
+                <th>Почему это важно</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>textPrimary</code> на <code>canvas</code> и <code>surface</code></td><td>4.5:1, лучше 7:1 для читалки</td><td>Основной текст и длительное чтение.</td></tr>
+              <tr><td><code>textPrimary</code> на <code>accent</code> и <code>bookPill</code></td><td>4.5:1</td><td>Поиск, primary-кнопки, выбранные капсульные элементы.</td></tr>
+              <tr><td><code>textSecondary</code> на <code>canvas</code> и <code>surface</code></td><td>4.5:1 рекомендуется</td><td>Метаданные не должны становиться нечитаемыми.</td></tr>
+              <tr><td><code>onAction</code> на <code>active</code> и <code>bookAction</code></td><td>4.5:1</td><td>Текст кнопок и активных сегментов.</td></tr>
+              <tr><td><code>active</code> и <code>bookAction</code> на <code>surface</code>/<code>canvas</code></td><td>минимум 3:1</td><td>Иконки, прогресс, выбранные состояния.</td></tr>
+              <tr><td><code>primary</code> + <code>onPrimary</code> в читалке</td><td>4.5:1</td><td>Кнопки сохранения и плавающее действие выделения.</td></tr>
+              <tr><td><code>accent</code> + <code>onAccent</code> в читалке</td><td>4.5:1</td><td>Номер главы и заполненные индикаторы.</td></tr>
+              <tr><td>Белый текст на каждом цвете <code>coverPalette</code></td><td>4.5:1</td><td>Название книги всегда белое.</td></tr>
+              <tr><td><code>focus</code> в читалке на фоне страницы</td><td>минимум 3:1</td><td>Фокус должен быть виден без поиска глазами.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Как передавать прозрачность border</h3>
+        <p>
+          Лучший формат: <code>#RRGGBB @ NN%</code>. Например, текущий светлый вариант можно записать
+          как <code>#3A2A2D @ 12%</code>. Не нужно вручную считать ARGB, разработчик сделает это при переносе.
+        </p>
+        <div class="table-wrap">
+          <table class="alpha-table">
+            <thead><tr><th>Прозрачность</th><th>Где обычно уместна</th><th>Комментарий</th></tr></thead>
+            <tbody>
+              <tr><td>8–10%</td><td>очень тонкие разделители</td><td>Мягко, но может пропасть на плотных фонах.</td></tr>
+              <tr><td>12–15%</td><td>основные рамки карточек и полей ввода</td><td>Хороший стандарт для Mood.</td></tr>
+              <tr><td>20–30%</td><td>важные контуры элементов управления</td><td>Использовать точечно, иначе интерфейс станет сетчатым.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Практические правила</h3>
+        <div class="grid-2">
+          <div class="mini-card">
+            <strong>Делать</strong>
+            <p>Сначала выбрать связку <code>canvas → surface → textPrimary</code>, затем акценты. Сравнивать светлый и тёмный режимы рядом. Проверять маленькие элементы на реальном телефоне, а не только на большом мониторе.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Не делать</strong>
+            <p>Не использовать один яркий цвет для всего. Не делать <code>accent</code> неоновым: это большой фон поиска и навигации. Не делать вторичный текст слишком бледным. Не передавать цвета скриншотом без HEX.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Сепия</strong>
+            <p>Сепия — не просто светлая тема с жёлтым фильтром. У неё должны быть свои <code>background</code>, <code>surface</code>, <code>border</code> и спокойный тёплый текст. Акценты могут повторять светлую читалку, если это осознанное решение.</p>
+          </div>
+          <div class="mini-card">
+            <strong>Тёмная читалка</strong>
+            <p>Тёмная читалка должна беречь глаза: умеренная яркость текста, не чистый белый, не чистый чёрный фон, акценты светлее и мягче, чем в светлой версии.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="worksheet">
+        <h2>8. Анкета для заполнения цветов</h2>
+        <p class="section-lead">
+          Ниже интерактивная анкета. Можно заполнить поля прямо в этом HTML-файле,
+          проверить основные контрасты и скопировать JSON для разработчика.
+          Для одиночной темы заполните только нужный режим приложения; для полной темы — оба.
+        </p>
+
+        <div class="worksheet-controls">
+          <label class="control-field">
+            <span>Название темы</span>
+            <input id="theme-name" type="text" placeholder="Например, Лесной туман">
+          </label>
+          <label class="control-field">
+            <span>ID латиницей</span>
+            <input id="theme-id" type="text" placeholder="forest-mist">
+          </label>
+          <label class="control-field">
+            <span>Тип темы</span>
+            <select id="theme-type">
+              <option value="dual">Двойная: светлая + тёмная</option>
+              <option value="fixed-light">Только светлая</option>
+              <option value="fixed-dark">Только тёмная</option>
+            </select>
+          </label>
+          <label class="control-field">
+            <span>Описание для настроек</span>
+            <input id="theme-note" type="text" placeholder="Короткое описание настроения темы">
+          </label>
+        </div>
+
+        <div class="button-row">
+          <button class="button secondary" type="button" id="fill-powder">Заполнить пример powder-rose</button>
+          <button class="button secondary" type="button" id="fill-neutral">Заполнить пример neutral</button>
+          <button class="button secondary" type="button" id="clear-all">Очистить анкету</button>
+        </div>
+
+        <h3>Тема приложения</h3>
+        <div class="work-grid">
+          <div class="work-panel">
+            <h3>Светлый режим приложения</h3>
+            <p>19 слотов: 11 ролей и 8 цветов обложек.</p>
+            <div id="app-light-fields"></div>
+          </div>
+          <div class="work-panel">
+            <h3>Тёмный режим приложения</h3>
+            <p>Для одиночной светлой темы можно оставить пустым.</p>
+            <div id="app-dark-fields"></div>
+          </div>
+        </div>
+
+        <h3>Читалка</h3>
+        <div class="work-grid work-grid-reader">
+          <div class="work-panel">
+            <h3>Читалка — светлая</h3>
+            <p>10 цветов для обычного светлого чтения.</p>
+            <div id="reader-light-fields"></div>
+          </div>
+          <div class="work-panel">
+            <h3>Читалка — сепия</h3>
+            <p>10 цветов для тёплой бумажной страницы.</p>
+            <div id="reader-sepia-fields"></div>
+          </div>
+          <div class="work-panel">
+            <h3>Читалка — тёмная</h3>
+            <p>10 цветов для чтения ночью.</p>
+            <div id="reader-dark-fields"></div>
+          </div>
+        </div>
+
+        <h3>Необязательная иконка темы</h3>
+        <div class="work-panel" style="max-width:720px">
+          <p>Заполнять только если у новой темы будет отдельная иконка приложения.</p>
+          <div id="icon-fields"></div>
+        </div>
+
+        <div class="button-row">
+          <button class="button" type="button" id="validate">Проверить контрасты</button>
+          <button class="button secondary" type="button" id="export-json">Сформировать JSON</button>
+          <button class="button secondary" type="button" id="copy-json">Скопировать JSON</button>
+        </div>
+
+        <div class="validation-box" id="validation-results" aria-live="polite"></div>
+        <div class="export-output" id="export-output" hidden>
+          <h3>JSON для передачи разработчику</h3>
+          <pre id="json-output"></pre>
+        </div>
+      </section>
+
+      <section id="handoff">
+        <h2>9. В каком виде передать результат</h2>
+        <p class="section-lead">
+          Если интерактивная анкета не используется, достаточно прислать таблицу в такой структуре.
+          Главное — не пропускать роли и не передавать цвета только изображением.
+        </p>
+
+        <pre>{
+  "theme": {
+    "id": "forest-mist",
+    "nameRu": "Лесной туман",
+    "noteRu": "Спокойная зелёно-серая тема для вечернего чтения",
+    "type": "dual | fixed-light | fixed-dark"
+  },
+  "app": {
+    "light": {
+      "canvas": "#......",
+      "surface": "#......",
+      "accent": "#......",
+      "active": "#......",
+      "highlight": "#......",
+      "textPrimary": "#......",
+      "textSecondary": "#......",
+      "border": { "color": "#......", "alphaPercent": 12 },
+      "bookAction": "#......",
+      "bookPill": "#......",
+      "onAction": "#......",
+      "coverPalette": ["#......", "#......", "#......", "#......", "#......", "#......", "#......", "#......"]
+    },
+    "dark": "такая же структура, если тема двойная"
+  },
+  "reader": {
+    "light": {
+      "background": "#......",
+      "surface": "#......",
+      "border": "#......",
+      "primary": "#......",
+      "textPrimary": "#......",
+      "textSecondary": "#......",
+      "focus": "#......",
+      "onPrimary": "#......",
+      "accent": "#......",
+      "onAccent": "#......"
+    },
+    "sepia": "те же 10 ролей",
+    "dark": "те же 10 ролей"
+  },
+  "optionalIcon": {
+    "background": "#......",
+    "foreground": "#......",
+    "masterAsset": "ссылка или файл 1024x1024"
+  }
+}</pre>
+
+        <div class="note">
+          <strong>Формат цветов:</strong> предпочтительно HEX <code>#RRGGBB</code>.
+          Для <code>border</code> дополнительно указать прозрачность в процентах.
+          RGBA тоже допустим, но HEX удобнее для переноса и проверки.
+        </div>
+      </section>
+
+      <section id="checklist">
+        <h2>10. Финальный чек-лист перед отправкой</h2>
+        <p class="section-lead">
+          Пройдитесь по списку после того, как палитра кажется готовой. Это убережёт от самых частых переделок.
+        </p>
+        <ul class="checklist">
+          <li>Заполнены все 11 ролей приложения и все 8 цветов <code>coverPalette</code> для каждого нужного режима.</li>
+          <li>Заполнены все 10 ролей для трёх читалок: светлой, сепии и тёмной.</li>
+          <li>Указано, является ли тема двойной, только светлой или только тёмной.</li>
+          <li>Для <code>border</code> указана не только база, но и прозрачность.</li>
+          <li>Основной текст читается на фоне, карточках, поиске и в капсульных элементах.</li>
+          <li><code>onAction</code> контрастен и к <code>active</code>, и к <code>bookAction</code>.</li>
+          <li>Каждый из 8 цветов обложек достаточно тёмный для белого названия книги.</li>
+          <li>В читалке <code>primary</code> и <code>accent</code> не перепутаны: первый отвечает за действия, второй — за прогресс и текущее состояние.</li>
+          <li>Сепия спроектирована отдельно, а не является случайным жёлтым оттенком.</li>
+          <li>Тёмные режимы проверены на реальном тексте, а не только на цветных квадратах.</li>
+          <li>Есть название темы, короткое описание и предлагаемый латинский id.</li>
+          <li>Если нужна отдельная иконка, приложены фон, цвет знака и мастер 1024×1024.</li>
+        </ul>
+      </section>
+
+      <p class="footer">
+        Mood · спецификация цветовых тем · составлено по актуальной структуре MoodThemeTokens и ReaderThemeTokens · 5 декабря 2026
+      </p>
+    </main>
+  </div>
+
+  <script>
+    const appFields = [
+      { key: 'canvas', label: 'canvas', hint: 'общий фон экрана' },
+      { key: 'surface', label: 'surface', hint: 'карточки и поднятые панели' },
+      { key: 'accent', label: 'accent', hint: 'поиск, навигация, крупные мягкие зоны' },
+      { key: 'active', label: 'active', hint: 'активные элементы, курсор, прогресс' },
+      { key: 'highlight', label: 'highlight', hint: 'тёплый мелкий акцент и свечение' },
+      { key: 'textPrimary', label: 'textPrimary', hint: 'основной текст и иконки' },
+      { key: 'textSecondary', label: 'textSecondary', hint: 'вторичный текст' },
+      { key: 'border', label: 'border', hint: 'линии и рамки; цвет + alpha', alpha: true },
+      { key: 'bookAction', label: 'bookAction', hint: 'книжные действия и чтение' },
+      { key: 'bookPill', label: 'bookPill', hint: 'тихие капсульные элементы и вторичные кнопки' },
+      { key: 'onAction', label: 'onAction', hint: 'текст поверх цветов действий' }
+    ];
+
+    const readerFields = [
+      { key: 'background', label: 'background', hint: 'фон страницы чтения' },
+      { key: 'surface', label: 'surface', hint: 'панели и шторки читалки' },
+      { key: 'border', label: 'border', hint: 'разделители и контуры' },
+      { key: 'primary', label: 'primary', hint: 'сохранить, создать, действие' },
+      { key: 'textPrimary', label: 'textPrimary', hint: 'основной текст книги' },
+      { key: 'textSecondary', label: 'textSecondary', hint: 'метаданные и подписи' },
+      { key: 'focus', label: 'focus', hint: 'видимый фокус; может равняться primary' },
+      { key: 'onPrimary', label: 'onPrimary', hint: 'текст поверх primary' },
+      { key: 'accent', label: 'accent', hint: 'прогресс и текущее состояние' },
+      { key: 'onAccent', label: 'onAccent', hint: 'текст поверх accent' }
+    ];
+
+    const powderExamples = {
+      'app-light': {
+        canvas: '#F0E4E1', surface: '#F8F0EE', accent: '#D9A9A6', active: '#8F4E55',
+        highlight: '#F0CBA0', textPrimary: '#3A2A2D', textSecondary: '#6E5655',
+        border: '#3A2A2D', borderAlpha: '12', bookAction: '#7B2741', bookPill: '#E7D6D6', onAction: '#FFFFFF',
+        coverPalette: ['#9E5264', '#7A2E35', '#7B2741', '#5B3D6D', '#6E4258', '#6E1F2D', '#435A7A', '#2F5D50']
+      },
+      'app-dark': {
+        canvas: '#241A1D', surface: '#31242A', accent: '#5A3C45', active: '#E2A0AC',
+        highlight: '#E3B98A', textPrimary: '#F1E4E0', textSecondary: '#BBA6A6',
+        border: '#F1E4E0', borderAlpha: '12', bookAction: '#D98A98', bookPill: '#4D383F', onAction: '#2A1519',
+        coverPalette: ['#A85A6D', '#8A3A42', '#8A3050', '#69477B', '#7C4D66', '#7E2838', '#4D6890', '#37695A']
+      },
+      'reader-light': {
+        background: '#F7ECE8', surface: '#FCF6F3', border: '#E6CFCB', primary: '#A24F5E',
+        textPrimary: '#2E2023', textSecondary: '#7A6465', focus: '#A24F5E', onPrimary: '#FFFFFF',
+        accent: '#A24F5E', onAccent: '#FFFFFF'
+      },
+      'reader-sepia': {
+        background: '#F3E6D3', surface: '#F9F0E2', border: '#E0CDB2', primary: '#A24F5E',
+        textPrimary: '#3E2C25', textSecondary: '#705B4E', focus: '#A24F5E', onPrimary: '#FFFFFF',
+        accent: '#A24F5E', onAccent: '#FFFFFF'
+      },
+      'reader-dark': {
+        background: '#241A1D', surface: '#31242A', border: '#4A3A40', primary: '#E2A0AC',
+        textPrimary: '#EBDDD9', textSecondary: '#B5A2A2', focus: '#E2A0AC', onPrimary: '#2A1519',
+        accent: '#E2A0AC', onAccent: '#241A1D'
+      }
+    };
+
+    const neutralExamples = {
+      'app-light': {
+        canvas: '#F5F7F9', surface: '#FFFFFF', accent: '#DDE3E9', active: '#2A3947',
+        highlight: '#A75F37', textPrimary: '#151B21', textSecondary: '#4F5B67',
+        border: '#151B21', borderAlpha: '12', bookAction: '#2A3947', bookPill: '#DDDFE2', onAction: '#FFFFFF',
+        coverPalette: ['#5B4A6B', '#3F5A6B', '#2F5D50', '#7A4B3A', '#6B3F4A', '#46525F', '#5E5A3A', '#3A3F6B']
+      },
+      'app-dark': {
+        canvas: '#0F1318', surface: '#181D24', accent: '#262D37', active: '#E6ECF2',
+        highlight: '#C8956B', textPrimary: '#EEF2F6', textSecondary: '#9AA6B2',
+        border: '#FFFFFF', borderAlpha: '10', bookAction: '#DCE5EE', bookPill: '#393E45', onAction: '#10151B',
+        coverPalette: ['#5B4A6B', '#3F5A6B', '#2F5D50', '#7A4B3A', '#6B3F4A', '#46525F', '#5E5A3A', '#3A3F6B']
+      },
+      'reader-light': {
+        background: '#F5F7F9', surface: '#FFFFFF', border: '#DDE3E9', primary: '#2A3947',
+        textPrimary: '#151B21', textSecondary: '#4F5B67', focus: '#2A3947', onPrimary: '#FFFFFF',
+        accent: '#A75F37', onAccent: '#FFFFFF'
+      },
+      'reader-sepia': {
+        background: '#F1E8DA', surface: '#F7F0E4', border: '#DDD1BD', primary: '#2A3947',
+        textPrimary: '#2E2A24', textSecondary: '#6A6256', focus: '#2A3947', onPrimary: '#FFFFFF',
+        accent: '#A75F37', onAccent: '#FFFFFF'
+      },
+      'reader-dark': {
+        background: '#0F1318', surface: '#181D24', border: '#2B333D', primary: '#DCE5EE',
+        textPrimary: '#EEF2F6', textSecondary: '#9AA6B2', focus: '#8FB4D9', onPrimary: '#10151B',
+        accent: '#C8956B', onAccent: '#14110F'
+      }
+    };
+
+    function normalizeHex(value) {
+      const trimmed = (value || '').trim();
+      if (!trimmed) return null;
+      const withoutHash = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
+      if (!/^[0-9a-fA-F]{6}$/.test(withoutHash)) return null;
+      return '#' + withoutHash.toUpperCase();
+    }
+
+    function hexToRgb(hex) {
+      const normalized = normalizeHex(hex);
+      if (!normalized) return null;
+      return {
+        r: parseInt(normalized.slice(1, 3), 16),
+        g: parseInt(normalized.slice(3, 5), 16),
+        b: parseInt(normalized.slice(5, 7), 16)
+      };
+    }
+
+    function luminance(hex) {
+      const rgb = hexToRgb(hex);
+      if (!rgb) return null;
+      const values = [rgb.r, rgb.g, rgb.b].map((value) => {
+        const channel = value / 255;
+        return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2];
+    }
+
+    function contrast(a, b) {
+      const first = luminance(a);
+      const second = luminance(b);
+      if (first === null || second === null) return null;
+      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    }
+
+    function createColorInput(group, field) {
+      const row = document.createElement('label');
+      row.className = 'color-input';
+      const alpha = field.alpha
+        ? '<input class="alpha-input" data-group="' + group + '" data-key="borderAlpha" type="number" min="0" max="100" step="1" value="12" aria-label="Прозрачность border в процентах"><span style="color:var(--muted);font-size:12px">%</span>'
+        : '';
+      row.innerHTML =
+        '<span class="color-input-meta"><code>' + field.label + '</code><small>' + field.hint + '</small></span>' +
+        '<span class="hex-control"><span class="mini-preview" data-preview-for="' + group + ':' + field.key + '"></span>' +
+        '<input data-group="' + group + '" data-key="' + field.key + '" type="text" placeholder="#RRGGBB" autocomplete="off" spellcheck="false">' + alpha + '</span>';
+      return row;
+    }
+
+    function createCoverInputs(group) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'cover-inputs';
+      for (let index = 0; index < 8; index += 1) {
+        const row = document.createElement('label');
+        row.className = 'color-input';
+        row.innerHTML =
+          '<span class="color-input-meta"><code>cover ' + (index + 1) + '</code></span>' +
+          '<span class="hex-control"><span class="mini-preview" data-preview-for="' + group + ':cover' + index + '"></span>' +
+          '<input data-group="' + group + '" data-key="cover' + index + '" type="text" placeholder="#RRGGBB" autocomplete="off" spellcheck="false"></span>';
+        wrapper.appendChild(row);
+      }
+      return wrapper;
+    }
+
+    function renderFields() {
+      for (const mode of ['light', 'dark']) {
+        const container = document.getElementById('app-' + mode + '-fields');
+        for (const field of appFields) container.appendChild(createColorInput('app-' + mode, field));
+        container.appendChild(createCoverInputs('app-' + mode));
+      }
+
+      for (const kind of ['light', 'sepia', 'dark']) {
+        const container = document.getElementById('reader-' + kind + '-fields');
+        for (const field of readerFields) container.appendChild(createColorInput('reader-' + kind, field));
+      }
+
+      const iconContainer = document.getElementById('icon-fields');
+      for (const field of [
+        { key: 'iconBackground', label: 'iconBackground', hint: 'фон иконки' },
+        { key: 'iconForeground', label: 'iconForeground', hint: 'цвет знака' }
+      ]) {
+        iconContainer.appendChild(createColorInput('icon', field));
+      }
+
+      document.querySelectorAll('input[data-group]').forEach((input) => {
+        input.addEventListener('input', () => updateInputState(input));
+        updateInputState(input);
+      });
+    }
+
+    function updateInputState(input) {
+      if (input.type === 'number') return;
+      const normalized = normalizeHex(input.value);
+      input.classList.toggle('invalid', input.value.trim() !== '' && !normalized);
+      const preview = document.querySelector('[data-preview-for="' + input.dataset.group + ':' + input.dataset.key + '"]');
+      if (preview) preview.style.background = normalized || '#f3e9e6';
+    }
+
+    function valueOf(group, key) {
+      const input = document.querySelector('input[data-group="' + group + '"][data-key="' + key + '"]');
+      return input ? normalizeHex(input.value) : null;
+    }
+
+    function alphaOf(group) {
+      const input = document.querySelector('input[data-group="' + group + '"][data-key="borderAlpha"]');
+      const value = input ? Number(input.value) : NaN;
+      return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
+    }
+
+    function collectApp(group) {
+      const result = {};
+      for (const field of appFields) {
+        if (field.key === 'border') continue;
+        result[field.key] = valueOf(group, field.key);
+      }
+      result.border = {
+        color: valueOf(group, 'border'),
+        alphaPercent: alphaOf(group)
+      };
+      result.coverPalette = [];
+      for (let index = 0; index < 8; index += 1) {
+        result.coverPalette.push(valueOf(group, 'cover' + index));
+      }
+      return result;
+    }
+
+    function collectReader(group) {
+      const result = {};
+      for (const field of readerFields) result[field.key] = valueOf(group, field.key);
+      return result;
+    }
+
+    function collectAll() {
+      return {
+        theme: {
+          id: document.getElementById('theme-id').value.trim() || null,
+          nameRu: document.getElementById('theme-name').value.trim() || null,
+          noteRu: document.getElementById('theme-note').value.trim() || null,
+          type: document.getElementById('theme-type').value
+        },
+        app: {
+          light: collectApp('app-light'),
+          dark: collectApp('app-dark')
+        },
+        reader: {
+          light: collectReader('reader-light'),
+          sepia: collectReader('reader-sepia'),
+          dark: collectReader('reader-dark')
+        },
+        optionalIcon: {
+          background: valueOf('icon', 'iconBackground'),
+          foreground: valueOf('icon', 'iconForeground')
+        }
+      };
+    }
+
+    function fillExample(examples) {
+      for (const [group, values] of Object.entries(examples)) {
+        for (const [key, value] of Object.entries(values)) {
+          if (key === 'coverPalette') {
+            value.forEach((cover, index) => setInput(group, 'cover' + index, cover));
+          } else {
+            setInput(group, key, value);
+          }
+        }
+      }
+    }
+
+    function setInput(group, key, value) {
+      const input = document.querySelector('input[data-group="' + group + '"][data-key="' + key + '"]');
+      if (!input) return;
+      input.value = value;
+      updateInputState(input);
+    }
+
+    function clearAll() {
+      document.querySelectorAll('input[data-group]').forEach((input) => {
+        if (input.type === 'number') {
+          input.value = '12';
+        } else {
+          input.value = '';
+          updateInputState(input);
+        }
+      });
+      for (const id of ['theme-id', 'theme-name', 'theme-note']) document.getElementById(id).value = '';
+      document.getElementById('validation-results').classList.remove('visible');
+      document.getElementById('export-output').hidden = true;
+    }
+
+    function pairRow(group, a, b, minimum, label) {
+      const first = valueOf(group, a);
+      const second = valueOf(group, b);
+      if (!first || !second) {
+        return { label, ratio: null, minimum, status: 'missing', text: 'нет цвета' };
+      }
+      const ratio = contrast(first, second);
+      const pass = ratio >= minimum;
+      return {
+        label,
+        ratio,
+        minimum,
+        status: pass ? 'pass' : 'fail',
+        text: pass ? 'проходит' : 'ниже нормы'
+      };
+    }
+
+    function validateContrasts() {
+      const rows = [];
+      const themeType = document.getElementById('theme-type').value;
+      const appGroups = themeType === 'dual'
+        ? ['app-light', 'app-dark']
+        : themeType === 'fixed-light'
+          ? ['app-light']
+          : ['app-dark'];
+      for (const group of appGroups) {
+        const title = group === 'app-light' ? 'app light' : 'app dark';
+        rows.push(
+          ['textPrimary / canvas', pairRow(group, 'textPrimary', 'canvas', 4.5, title + ': textPrimary / canvas')],
+          ['textPrimary / surface', pairRow(group, 'textPrimary', 'surface', 4.5, title + ': textPrimary / surface')],
+          ['textPrimary / accent', pairRow(group, 'textPrimary', 'accent', 4.5, title + ': textPrimary / accent')],
+          ['textPrimary / bookPill', pairRow(group, 'textPrimary', 'bookPill', 4.5, title + ': textPrimary / bookPill')],
+          ['textSecondary / surface', pairRow(group, 'textSecondary', 'surface', 4.5, title + ': textSecondary / surface')],
+          ['textSecondary / canvas', pairRow(group, 'textSecondary', 'canvas', 4.5, title + ': textSecondary / canvas')],
+          ['onAction / active', pairRow(group, 'onAction', 'active', 4.5, title + ': onAction / active')],
+          ['onAction / bookAction', pairRow(group, 'onAction', 'bookAction', 4.5, title + ': onAction / bookAction')],
+          ['active / surface', pairRow(group, 'active', 'surface', 3, title + ': active / surface')],
+          ['active / canvas', pairRow(group, 'active', 'canvas', 3, title + ': active / canvas')],
+          ['bookAction / surface', pairRow(group, 'bookAction', 'surface', 3, title + ': bookAction / surface')],
+          ['bookAction / canvas', pairRow(group, 'bookAction', 'canvas', 3, title + ': bookAction / canvas')]
+        );
+        for (let index = 0; index < 8; index += 1) {
+          const cover = valueOf(group, 'cover' + index);
+          if (!cover) {
+            rows.push(['cover ' + (index + 1), { label: title + ': белый / cover ' + (index + 1), ratio: null, minimum: 4.5, status: 'missing', text: 'нет цвета' }]);
+          } else {
+            const ratio = contrast('#FFFFFF', cover);
+            rows.push(['cover ' + (index + 1), {
+              label: title + ': белый / cover ' + (index + 1),
+              ratio,
+              minimum: 4.5,
+              status: ratio >= 4.5 ? 'pass' : 'fail',
+              text: ratio >= 4.5 ? 'проходит' : 'ниже нормы'
+            }]);
+          }
+        }
+      }
+
+      for (const group of ['reader-light', 'reader-sepia', 'reader-dark']) {
+        const title = group.replace('reader-', 'reader ');
+        rows.push(
+          ['reader text', pairRow(group, 'textPrimary', 'background', 7, title + ': textPrimary / background')],
+          ['reader text on panels', pairRow(group, 'textPrimary', 'surface', 4.5, title + ': textPrimary / surface')],
+          ['reader secondary', pairRow(group, 'textSecondary', 'background', 4.5, title + ': textSecondary / background')],
+          ['reader secondary on panels', pairRow(group, 'textSecondary', 'surface', 4.5, title + ': textSecondary / surface')],
+          ['reader primary', pairRow(group, 'onPrimary', 'primary', 4.5, title + ': onPrimary / primary')],
+          ['reader accent', pairRow(group, 'onAccent', 'accent', 4.5, title + ': onAccent / accent')],
+          ['reader focus', pairRow(group, 'focus', 'background', 3, title + ': focus / background')]
+        );
+      }
+
+      const flat = rows.map((row) => row[1]);
+      const missing = flat.filter((row) => row.status === 'missing').length;
+      const failed = flat.filter((row) => row.status === 'fail').length;
+      const passed = flat.filter((row) => row.status === 'pass').length;
+
+      const htmlRows = flat.map((row) => {
+        const ratio = row.ratio === null ? '—' : row.ratio.toFixed(2) + ':1';
+        return '<tr><td>' + row.label + '</td><td>' + ratio + '</td><td>' + row.minimum + ':1</td><td class="' + row.status + '">' + row.text + '</td></tr>';
+      }).join('');
+
+      const box = document.getElementById('validation-results');
+      box.innerHTML =
+        '<h3 style="margin-top:0">Результат проверки</h3>' +
+        '<p><span class="pass">Проходит: ' + passed + '</span> · <span class="fail">Ниже нормы: ' + failed + '</span> · <span class="missing">Не заполнено: ' + missing + '</span></p>' +
+        '<div class="table-wrap"><table><thead><tr><th>Пара</th><th>Контраст</th><th>Норма</th><th>Статус</th></tr></thead><tbody>' + htmlRows + '</tbody></table></div>' +
+        '<p style="color:var(--muted);font-size:13px;margin-bottom:0">Пустые строки не считаются ошибкой: проверка показывает, какие пары ещё нужно заполнить. Неиспользуемый режим одиночной темы в проверку не включается.</p>';
+      box.classList.add('visible');
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function exportJson() {
+      const output = JSON.stringify(collectAll(), null, 2);
+      document.getElementById('json-output').textContent = output;
+      document.getElementById('export-output').hidden = false;
+      return output;
+    }
+
+    async function copyJson() {
+      const output = exportJson();
+      try {
+        await navigator.clipboard.writeText(output);
+        const button = document.getElementById('copy-json');
+        const original = button.textContent;
+        button.textContent = 'JSON скопирован';
+        setTimeout(() => { button.textContent = original; }, 1600);
+      } catch (error) {
+        document.getElementById('export-output').hidden = false;
+      }
+    }
+
+    renderFields();
+
+    document.getElementById('fill-powder').addEventListener('click', () => fillExample(powderExamples));
+    document.getElementById('fill-neutral').addEventListener('click', () => fillExample(neutralExamples));
+    document.getElementById('clear-all').addEventListener('click', clearAll);
+    document.getElementById('validate').addEventListener('click', validateContrasts);
+    document.getElementById('export-json').addEventListener('click', exportJson);
+    document.getElementById('copy-json').addEventListener('click', copyJson);
+  </script>
+</body>
+</html>
