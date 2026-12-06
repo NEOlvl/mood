@@ -62,7 +62,6 @@ class MainActivity : FlutterActivity() {
 
     private fun enabledIconSlot(): String {
         val components = mapOf(
-            "default" to ".IconAliasDefault",
             "light" to ".IconAliasLight",
             "dark" to ".IconAliasDark",
         )
@@ -74,12 +73,11 @@ class MainActivity : FlutterActivity() {
             }
         }
         // Nothing explicitly enabled: fresh install, the manifest default wins.
-        return "default"
+        return "light"
     }
 
     private fun setLauncherIcon(slot: String) {
         val components = mapOf(
-            "default" to ".IconAliasDefault",
             "light" to ".IconAliasLight",
             "dark" to ".IconAliasDark",
         )
