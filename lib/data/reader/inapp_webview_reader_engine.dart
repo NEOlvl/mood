@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -162,6 +163,7 @@ class InAppWebViewReaderEngine implements ReaderEngineController {
       disableVerticalScroll: lockOuterScroll,
       disableHorizontalScroll: lockOuterScroll,
       supportZoom: false,
+      isInspectable: kDebugMode,
       javaScriptEnabled: true,
       domStorageEnabled: false,
       // All reader resources are local and are served through

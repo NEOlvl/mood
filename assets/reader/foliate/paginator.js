@@ -229,6 +229,7 @@ class View {
     #column = true
     #size
     #layout = {}
+    #cancelLoad = null
     constructor({ container, onExpand }) {
         this.container = container
         this.onExpand = onExpand
@@ -264,7 +265,9 @@ class View {
     async load(src, afterLoad, beforeRender) {
         if (typeof src !== 'string') throw new Error(`${src} is not string`)
         return new Promise(resolve => {
+            this.#cancelLoad = resolve
             this.#iframe.addEventListener('load', () => {
+                this.#cancelLoad = null
                 const doc = this.document
                 afterLoad?.(doc)
 
@@ -438,6 +441,10 @@ class View {
     }
     destroy() {
         if (this.document) this.#observer.unobserve(this.document.body)
+        // A view removed while its iframe is still loading never fires
+        // `load`; settle the pending promise so callers cannot hang forever.
+        this.#cancelLoad?.()
+        this.#cancelLoad = null
     }
 }
 
@@ -833,6 +840,7 @@ export class Paginator extends HTMLElement {
         const offset = this.#getViewOffset(index)
         const position = this.#continuousPosition()
         const beforeViewport = index < this.#primaryIndex && offset + size <= position + 1
+        view.moodCancelled = true
         view.destroy()
         view.element.remove()
         this.#views.delete(index)
@@ -864,6 +872,7 @@ export class Paginator extends HTMLElement {
     }
     #adoptCurrentViewIntoContinuous() {
         if (!this.scrolled || !this.#view || this.#index < 0 || this.#views.size) return
+        this.#view.moodRendered = true
         this.#views.set(this.#index, this.#view)
         this.#viewSizes.set(this.#index,
             this.#view.element.getBoundingClientRect()[this.sideProp])
@@ -909,6 +918,7 @@ export class Paginator extends HTMLElement {
                     this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 }
                 await view.load(src, afterLoad, this.#beforeRender.bind(this))
+                if (view.moodCancelled || this.#views.get(index) !== view) return null
                 if (generation !== this.#continuousGeneration || !this.scrolled) {
                     this.#releaseContinuousView(index)
                     return null
@@ -933,25 +943,42 @@ export class Paginator extends HTMLElement {
         this.#loadingViews.set(index, promise)
         return promise
     }
+    #continuousViewEnd(index) {
+        const view = this.#views.get(index)
+        if (!view) return 0
+        return this.#getViewOffset(index) + view.element.getBoundingClientRect()[this.sideProp]
+    }
+    // The set is always a contiguous run of sections around the primary one:
+    // the immediate neighbours, extended only while the loaded strip leaves
+    // less than two screens of content before/after the viewport. A section
+    // that is part of the run can never be dropped just because a farther one
+    // became wanted, which used to make short chapters load and unload each
+    // other forever and starve the strip of scrollable height.
     #desiredContinuousIndices() {
         const desired = new Set()
         const primary = this.#primaryIndex
         if (!this.#canGoToIndex(primary)) return desired
         desired.add(primary)
-        const previous = this.#adjacentIndex(-1, primary)
-        const next = this.#adjacentIndex(1, primary)
-        if (previous != null) desired.add(previous)
-        if (next != null) desired.add(next)
-        const known = [...new Set([...this.#views.keys(), ...this.#loadingViews.keys()])]
-            .sort((a, b) => a - b)
-        if (!known.length) return desired
-        if (this.#continuousPosition() < this.size * 2) {
-            const before = this.#adjacentIndex(-1, known[0])
-            if (before != null) desired.add(before)
+        const lookahead = this.size * 2
+        const rendered = index => !!this.#views.get(index)?.moodRendered
+        const position = this.#continuousPosition()
+        let hi = primary
+        for (let step = 0; step < 8; step++) {
+            const next = this.#adjacentIndex(1, hi)
+            if (next == null) break
+            if (step > 0 && !(rendered(hi)
+                && this.#continuousViewEnd(hi) - (position + this.size) < lookahead)) break
+            desired.add(next)
+            hi = next
         }
-        if (this.#continuousEndDistance() < this.size * 2) {
-            const after = this.#adjacentIndex(1, known[known.length - 1])
-            if (after != null) desired.add(after)
+        let lo = primary
+        for (let step = 0; step < 6; step++) {
+            const prev = this.#adjacentIndex(-1, lo)
+            if (prev == null) break
+            if (step > 0 && !(rendered(lo)
+                && position - this.#getViewOffset(lo) < lookahead)) break
+            desired.add(prev)
+            lo = prev
         }
         return desired
     }
@@ -970,10 +997,16 @@ export class Paginator extends HTMLElement {
             return this.#fillPromise
         }
         this.#fillPromise = (async () => {
-            do {
+            // Each pass may reveal that the strip is still shorter than the
+            // lookahead, which only becomes known once the sections requested
+            // by the previous pass have been measured.
+            for (let pass = 0; pass < 12 && this.scrolled; pass++) {
                 this.#fillAgain = false
                 await this.#fillContinuousWindowOnce()
-            } while (this.#fillAgain && this.scrolled)
+                const pending = [...this.#desiredContinuousIndices()]
+                    .some(index => !this.#views.get(index)?.moodRendered)
+                if (!this.#fillAgain && !pending) break
+            }
         })().finally(() => {
             this.#fillPromise = null
         })
@@ -984,7 +1017,8 @@ export class Paginator extends HTMLElement {
         const desired = this.#desiredContinuousIndices()
         desired.add(this.#primaryIndex)
         for (const index of [...this.#views.keys()])
-            if (!desired.has(index)) this.#releaseContinuousView(index)
+            if (!desired.has(index) && !this.#loadingViews.has(index))
+                this.#releaseContinuousView(index)
     }
     #onContinuousExpand(index) {
         const view = this.#views.get(index)
