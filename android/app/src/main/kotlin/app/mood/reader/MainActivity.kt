@@ -63,7 +63,6 @@ class MainActivity : FlutterActivity() {
     private fun enabledIconSlot(): String {
         val components = mapOf(
             "default" to ".IconAliasDefault",
-            "powder-alt" to ".IconAliasPowderAlt",
             "light" to ".IconAliasLight",
             "dark" to ".IconAliasDark",
         )
@@ -81,7 +80,6 @@ class MainActivity : FlutterActivity() {
     private fun setLauncherIcon(slot: String) {
         val components = mapOf(
             "default" to ".IconAliasDefault",
-            "powder-alt" to ".IconAliasPowderAlt",
             "light" to ".IconAliasLight",
             "dark" to ".IconAliasDark",
         )

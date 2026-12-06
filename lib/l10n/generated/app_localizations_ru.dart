@@ -724,9 +724,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsIconDefault => 'Основная';
 
   @override
-  String get settingsIconPowderAlt => 'Пудровая';
-
-  @override
   String get settingsIconLight => 'Светлая';
 
   @override

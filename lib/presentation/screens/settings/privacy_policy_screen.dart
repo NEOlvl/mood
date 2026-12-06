@@ -31,7 +31,7 @@ Mood — полностью автономное («offline-first») прило�
 Актуальная версия политики всегда доступна внутри приложения.
 
 8. Контакты
-По вопросам конфиденциальности: support@mood.app
+По вопросам конфиденциальности: vlad.k.o.262@yandex.ru
 ''';
 
 class PrivacyPolicyScreen extends StatelessWidget {

@@ -290,7 +290,7 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining('полностью автономное'), findsOneWidget);
-    expect(find.textContaining('support@mood.app'), findsOneWidget);
+    expect(find.textContaining('vlad.k.o.262@yandex.ru'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

@@ -1360,12 +1360,6 @@ abstract class AppLocalizations {
   /// **'Основная'**
   String get settingsIconDefault;
 
-  /// No description provided for @settingsIconPowderAlt.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пудровая'**
-  String get settingsIconPowderAlt;
-
   /// No description provided for @settingsIconLight.
   ///
   /// In ru, this message translates to:

@@ -10,7 +10,7 @@ void main() {
   ) async {
     final service = LauncherIconService();
 
-    for (final slot in ['dark', 'powder-alt', 'light', 'default']) {
+    for (final slot in ['dark', 'light', 'default']) {
       await service.apply(slot);
       expect(
         await service.enabledSlot(),

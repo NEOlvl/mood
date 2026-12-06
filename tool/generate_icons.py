@@ -308,7 +308,7 @@ def main():
     os.makedirs(SLOTS_DIR, exist_ok=True)
 
     # Per-slot masters + foregrounds, for present and future icon switching.
-    for slot_id in ("default", "powder-alt", "light", "dark"):
+    for slot_id in ("default", "light", "dark"):
         master = render_master(slot_id, 1024)
         master.save(os.path.join(SLOTS_DIR, f"icon-{slot_id}-1024.png"))
         # The foreground deliberately reaches the canvas edges: the launcher
@@ -345,8 +345,8 @@ def main():
 
 # Non-default icon slots need their own adaptive/legacy resources so the
 # AndroidManifest activity-aliases can reference them. Slot ids are converted
-# to resource-safe names (powder-alt -> powder_alt).
-ALIAS_SLOTS = ("powder-alt", "light", "dark")
+# to resource-safe names (e.g. powder-alt -> powder_alt).
+ALIAS_SLOTS = ("light", "dark")
 FOREGROUND_DENSITIES = {
     "mdpi": 108,
     "hdpi": 162,

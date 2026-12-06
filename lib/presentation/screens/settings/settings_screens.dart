@@ -126,7 +126,6 @@ class SettingsThemesScreen extends ConsumerWidget {
                           selected: appThemeSettings.iconId == definition.id,
                           tokens: tokens,
                           label: switch (definition.id) {
-                            'powder-alt' => l10n.settingsIconPowderAlt,
                             'light' => l10n.settingsIconLight,
                             'dark' => l10n.settingsIconDark,
                             _ => l10n.settingsIconDefault,

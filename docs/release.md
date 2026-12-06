@@ -65,7 +65,7 @@ grep keyAlias      android/key.properties | cut -d= -f2 | gh secret set KEY_ALIA
 Текст готов: `docs/privacy-policy.md` и `docs/privacy-policy.html`
 (синхронизированы с текстом внутри приложения). Что нужно сделать владельцу:
 
-1. **Заменить заглушку контакта** `support@mood.app` на реальный адрес —
+1. **Заменить временный контакт** `vlad.k.o.262@yandex.ru` (личная почта) на отдельный адрес —
    в трёх местах: `docs/privacy-policy.md`, `docs/privacy-policy.html` и
    `lib/presentation/screens/settings/privacy_policy_screen.dart`.
 2. **Разместить HTML по публичному URL**. Проще всего — GitHub Pages из этого
