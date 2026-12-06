@@ -24,7 +24,7 @@ Then re-remove the inset wrappers in mipmap-anydpi-v26/ic_launcher.xml (the
 foreground is already edge-to-edge adaptive artwork).
 """
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 import os
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
@@ -38,9 +38,11 @@ SLOTS = {
     "powder-alt": ("#D9A9A6", "#C89694", "#7B2741"),
     "light": ("#FFFFFF", "#F0E9E2", "#A75F37"),
     "dark": ("#1B1D22", "#26292F", "#F4F4F5"),
-    # Not a launcher slot: powder-rose dark composition for the Android 12+
-    # dark-mode native splash (spec: splash follows the system brightness).
-    "splash-dark": ("#241A1D", "#3A2A30", "#E2A0AC"),
+    # Native splash compositions in the current cool application palette.
+    # These are intentionally separate from launcher-icon slots: changing the
+    # splash must not silently change the user's selected launcher artwork.
+    "splash-light": ("#F5F7F9", "#DCE5EE", "#2A3947"),
+    "splash-dark": ("#0F1318", "#1D2833", "#DCE5EE"),
 }
 
 
@@ -178,6 +180,129 @@ def write_round_densities(master):
         print(f"wrote {os.path.relpath(path, ROOT)} ({size}x{size})")
 
 
+def splash_spark_points(center, radius):
+    cx, cy = center
+    points = spark_polygon(1024)
+    scale = radius / 192.0
+    return [(cx + (x - 512) * scale, cy + (y - 512) * scale) for x, y in points]
+
+
+def vertical_gradient(size, top, bottom):
+    width, height = size
+    image = Image.new("RGB", size)
+    draw = ImageDraw.Draw(image)
+    c0, c1 = hex2rgb(top), hex2rgb(bottom)
+    for y in range(height):
+        ratio = y / max(1, height - 1)
+        color = tuple(round(c0[i] * (1 - ratio) + c1[i] * ratio) for i in range(3))
+        draw.line((0, y, width, y), fill=color)
+    return image
+
+
+def draw_glow(draw, center, radius, color, alpha):
+    r, g, b = hex2rgb(color)
+    for step in range(18, 0, -1):
+        rr = radius * step / 18
+        aa = round(alpha * (step / 18) ** 2)
+        x, y = center
+        draw.ellipse((x - rr, y - rr, x + rr, y + rr), fill=(r, g, b, aa))
+
+
+def render_splash_portrait(mode, width=852, height=1846):
+    """Full-window static splash artwork in Mood's cool ice/blue-night palette."""
+    dark = mode == "dark"
+    scale = 2
+    w, h = width * scale, height * scale
+    if dark:
+        top, bottom = "#0F1318", "#151D26"
+        blob_a, blob_b = "#1D2833", "#263647"
+        line, primary = "#52677C", "#DCE5EE"
+        moon, moon_cut = "#DCE5EE", "#0F1318"
+        quiet_star = "#EEF4FA"
+        word_stroke = "#0F1318"
+    else:
+        top, bottom = "#F5F7F9", "#E8EEF4"
+        blob_a, blob_b = "#D7E2EB", "#C5D4E0"
+        line, primary = "#71879B", "#2A3947"
+        moon, moon_cut = "#FAFCFE", "#E4ECF3"
+        quiet_star = "#FFFFFF"
+        word_stroke = "#F5F7F9"
+    copper = "#C8956B" if dark else "#A75F37"
+    image = vertical_gradient((w, h), top, bottom).convert("RGBA")
+
+    def layer():
+        return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+
+    # Cool tonal drifts replace the former rose clouds.
+    blobs = layer()
+    bd = ImageDraw.Draw(blobs)
+    def rgba(hex_color, alpha):
+        return (*hex2rgb(hex_color), alpha)
+    bd.ellipse((-180*scale, -120*scale, 360*scale, 390*scale), fill=rgba(blob_a, 118 if dark else 145))
+    bd.ellipse((-240*scale, -80*scale, 430*scale, 430*scale), fill=rgba(blob_b, 82 if dark else 105))
+    bd.ellipse((520*scale, 1080*scale, 1060*scale, 1570*scale), fill=rgba(blob_a, 94 if dark else 120))
+    bd.ellipse((180*scale, 1380*scale, 650*scale, 1900*scale), fill=rgba(blob_b, 86 if dark else 110))
+    bd.ellipse((610*scale, 1510*scale, 1050*scale, 1930*scale), fill=rgba(blob_a, 92 if dark else 110))
+    image.alpha_composite(blobs)
+
+    line_layer = layer()
+    ld = ImageDraw.Draw(line_layer)
+    # Fine orbital contours, kept quiet so the wordmark remains dominant.
+    ld.arc((-60*scale, 20*scale, 600*scale, 470*scale), 280, 92, fill=rgba(line, 150), width=3*scale)
+    ld.arc((430*scale, 1375*scale, 950*scale, 1870*scale), 105, 300, fill=rgba(line, 130), width=3*scale)
+    image.alpha_composite(line_layer)
+
+    # Crescent moon and cool glow near the lower right.
+    moon_layer = layer()
+    md = ImageDraw.Draw(moon_layer)
+    draw_glow(md, (492*scale, 1415*scale), 220*scale, moon, 92 if dark else 112)
+    md.ellipse((352*scale, 1281*scale, 632*scale, 1561*scale), fill=rgba(moon, 225))
+    md.ellipse((416*scale, 1262*scale, 676*scale, 1522*scale), fill=rgba(moon_cut, 235))
+    image.alpha_composite(moon_layer)
+
+    stars = layer()
+    sd = ImageDraw.Draw(stars)
+    star_data = [
+        ((732, 510), 26, primary, 235), ((700, 1105), 18, primary, 205),
+        ((127, 1495), 26, primary, 220), ((103, 665), 18, primary, 190),
+        ((227, 157), 15, quiet_star, 220), ((628, 330), 10, quiet_star, 190),
+        ((133, 797), 10, quiet_star, 180), ((178, 1226), 10, quiet_star, 180),
+        ((672, 1371), 10, quiet_star, 190), ((755, 1189), 9, quiet_star, 175),
+        ((310, 1672), 9, quiet_star, 175), ((512, 404), 7, quiet_star, 170),
+    ]
+    for (x, y), radius, color, alpha in star_data:
+        pts = [(px*scale, py*scale) for px, py in splash_spark_points((x, y), radius)]
+        sd.polygon(pts, fill=rgba(color, alpha))
+    # Copper is only a pinpoint warm accent inside the cold composition.
+    for x, y, r in [(688, 208, 5), (158, 496, 4), (143, 1116, 4), (253, 1297, 4), (805, 648, 3)]:
+        sd.ellipse(((x-r)*scale, (y-r)*scale, (x+r)*scale, (y+r)*scale), fill=rgba(copper, 190))
+    image.alpha_composite(stars)
+
+    # Wordmark, thin orbit, and the brand spark. The canvas coordinates mirror
+    # docs/design/mood-splash.html, but the palette is now generated rather
+    # than baked into a one-off screenshot.
+    word_layer = layer()
+    wd = ImageDraw.Draw(word_layer)
+    orbit = Image.new("RGBA", (560*scale, 190*scale), (0, 0, 0, 0))
+    od = ImageDraw.Draw(orbit)
+    od.ellipse((28*scale, 48*scale, 532*scale, 142*scale), outline=rgba(line, 190), width=3*scale)
+    orbit = orbit.rotate(-8, expand=True, resample=Image.BICUBIC)
+    word_layer.alpha_composite(orbit, (140*scale, 650*scale))
+    font_path = os.path.join(ROOT, "assets", "fonts", "CormorantGaramond-Variable.ttf")
+    font = ImageFont.truetype(font_path, 126*scale)
+    text = "Mood"
+    bbox = wd.textbbox((0, 0), text, font=font, stroke_width=8*scale)
+    tx = (w - (bbox[2] - bbox[0])) // 2
+    ty = 690*scale
+    wd.text((tx, ty), text, font=font, fill=rgba(primary, 255),
+            stroke_width=8*scale, stroke_fill=rgba(word_stroke, 230))
+    pts = [(px*scale, py*scale) for px, py in splash_spark_points((594, 728), 15)]
+    wd.polygon(pts, fill=rgba(primary, 255))
+    image.alpha_composite(word_layer)
+
+    return image.resize((width, height), Image.LANCZOS).convert("RGB")
+
+
 def main():
     os.makedirs(BRAND_DIR, exist_ok=True)
     os.makedirs(SLOTS_DIR, exist_ok=True)
@@ -204,8 +329,10 @@ def main():
         "splash-icon.png": fitted_plate(default_rounded, 1152, 0.72),
         # Android 12 applies its own circular mask. Full-bleed artwork keeps
         # the central spark legible instead of shrinking the icon twice.
-        "splash-icon-android12.png": default_master.resize((1152, 1152), Image.LANCZOS),
+        "splash-icon-android12.png": render_master("splash-light", 1152),
         "splash-icon-android12-dark.png": render_master("splash-dark", 1152),
+        "splash-screen-portrait.png": render_splash_portrait("light"),
+        "splash-screen-portrait-dark.png": render_splash_portrait("dark"),
     }
     for name, image in outputs.items():
         path = os.path.join(BRAND_DIR, name)

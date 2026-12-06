@@ -1,28 +1,27 @@
 # Native splash generation for Mood.
-# The pre-Android-12 artwork is the full-screen design captured from
-# docs/design/mood-splash.html. Android 12+ is constrained by the platform to a
-# centred icon, so it uses the smaller brand artwork instead.
+# The pre-Android-12 artwork is generated as a full-screen cool ice/blue-night
+# composition by tool/generate_icons.py. Android 12+ is constrained by the
+# platform to a centred icon, so it uses the smaller brand artwork instead.
 # Regenerate with: dart run flutter_native_splash:create
 flutter_native_splash:
-  color: "#F0E4E1"
+  color: "#F5F7F9"
   image: "assets/brand/splash-screen-portrait.png"
-  # Dark mode: the pre-Android-12 artwork is the same full-screen brand scene
-  # (it covers the whole window); Android 12+ gets the dark powder-rose icon
-  # composition per the design spec.
-  color_dark: "#241A1D"
-  image_dark: "assets/brand/splash-screen-portrait.png"
+  # Dark mode uses the blue-night variant of the same full-screen composition;
+  # Android 12+ gets the matching dark icon composition.
+  color_dark: "#0F1318"
+  image_dark: "assets/brand/splash-screen-portrait-dark.png"
 
   android: true
   ios: true
   web: false
 
   android_12:
-    color: "#F0E4E1"
+    color: "#F5F7F9"
     image: "assets/brand/splash-icon-android12.png"
-    icon_background_color: "#F4E8E6"
-    color_dark: "#241A1D"
+    icon_background_color: "#F5F7F9"
+    color_dark: "#0F1318"
     image_dark: "assets/brand/splash-icon-android12-dark.png"
-    icon_background_color_dark: "#241A1D"
+    icon_background_color_dark: "#0F1318"
 
   android_gravity: fill
   ios_content_mode: scaleAspectFill
