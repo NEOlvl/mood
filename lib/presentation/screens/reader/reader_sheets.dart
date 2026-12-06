@@ -503,15 +503,23 @@ class ViewSheetContent extends StatelessWidget {
           label: l10n.readerReadingModeLabel,
           child: Row(
             children: [
-              // Scroll mode is withdrawn: chaining separate chapter documents
-              // never felt seamless no matter how the transition was tuned.
               Expanded(
                 child: _SheetChip(
                   key: const Key('reader-reading-mode-pages'),
                   label: l10n.readerReadingModePages,
-                  selected: true,
+                  selected: settings.readingMode == ReaderReadingMode.pages,
                   tokens: controlTokens,
                   onTap: () => onReadingMode(ReaderReadingMode.pages),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SheetChip(
+                  key: const Key('reader-reading-mode-scroll'),
+                  label: l10n.readerReadingModeScroll,
+                  selected: settings.readingMode == ReaderReadingMode.scroll,
+                  tokens: controlTokens,
+                  onTap: () => onReadingMode(ReaderReadingMode.scroll),
                 ),
               ),
             ],

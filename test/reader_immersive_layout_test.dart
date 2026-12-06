@@ -27,33 +27,44 @@ void main() {
     expect(sheets, contains('MediaQuery.viewInsetsOf(context).bottom'));
   });
 
-  test('continuous scrolling continues past bottom images into next section', () {
+  test('continuous scrolling uses a real multi-section strip', () {
     final paginator = normalizedSource('assets/reader/foliate/paginator.js');
+    final bridge = normalizedSource('assets/reader/reader_bridge.js');
+    final sheets = normalizedSource(
+      'lib/presentation/screens/reader/reader_sheets.dart',
+    );
+    final providers = normalizedSource(
+      'lib/application/reader/reader_providers.dart',
+    );
 
-    // Fractional scaled images can leave the theoretical end a few pixels
-    // beyond the last reachable scroll offset. Boundary checks must use the
-    // container's own clamped scroll geometry (scrollHeight/clientHeight):
-    // comparing against fractional rect math deadlocks those chapters, because
-    // the chain fires next() while scrollNext keeps trying to scroll to an
-    // unreachable position instead of navigating.
-    expect(paginator, contains('get maxReachableStart()'));
-    expect(paginator, contains('reachedScrolledEnd('));
-    expect(paginator, contains('reachedScrolledStart('));
-    // The scroll-settle chain and the deliberate upward drag at the boundary
-    // both load the next linear section.
-    expect(paginator, contains('drag > 32'));
-    expect(paginator, contains('state.boundaryNavigated = true'));
-    expect(paginator, contains('this.next()'));
-    // Chaining must be armed by genuine user scroll gestures rather than the
-    // old one-shot justAnchored swallow, which ate the first scroll settle
-    // after every chained navigation and stranded the reader at section
-    // boundaries in short-chaptered books.
-    expect(paginator, contains('#userScrollSinceNav'));
-    expect(paginator, isNot(contains('justAnchored')));
-    // scrollNext/scrollPrev must treat the reachable boundary as the end so
-    // turnPage navigates instead of scrolling toward an unreachable offset.
-    expect(paginator, isNot(contains('this.viewSize - this.end > 2')));
-    expect(paginator, isNot(contains('this.viewSize - this.end <= 12')));
+    expect(paginator, contains('#views = new Map()'));
+    expect(paginator, contains('#loadingViews = new Map()'));
+    expect(paginator, contains('#primaryIndex = -1'));
+    expect(paginator, contains('this.size * 2'));
+    expect(paginator, contains('#createContinuousView(index)'));
+    expect(paginator, contains('insertBefore(view.element'));
+    expect(paginator, contains('#onContinuousExpand(index)'));
+    expect(
+      paginator,
+      contains('this.#setContinuousPosition(position + size - previous)'),
+    );
+    expect(paginator, contains('#releaseContinuousView(index)'));
+    expect(paginator, contains('#scheduleContinuousScrollSync()'));
+    expect(paginator, contains('#getContinuousVisibleRange()'));
+    expect(
+      paginator,
+      contains('this.#fractionInContinuousSection(index)'),
+    );
+    expect(paginator, contains('moodRendered'));
+
+    expect(paginator, isNot(contains('#userScrollSinceNav')));
+    expect(paginator, isNot(contains('moodAttemptBoundaryChain')));
+    expect(bridge, isNot(contains('moodSectionFadeIn')));
+    expect(sheets, contains("Key('reader-reading-mode-scroll')"));
+    expect(
+      providers,
+      isNot(contains('stored.copyWith(readingMode: ReaderReadingMode.pages)')),
+    );
   });
 
   test('pdf pages are original bitmaps and reader chrome uses reading theme', () {

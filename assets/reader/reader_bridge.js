@@ -68,15 +68,7 @@ const buildCSS = cfg => `
         background: ${cfg.background} !important;
         color: ${cfg.text} !important;
         font-family: ${FONT_FAMILIES[cfg.fontFamily] ?? FONT_FAMILIES.literata} !important;
-        /* A section swap is a document replacement, not a scroll continuation:
-           the brief fade masks the visual snap of the fresh chapter being
-           painted. It runs once per document load, so reading within the
-           section is unaffected. */
-        animation: moodSectionFadeIn .16s ease-out;
     }
-    @keyframes moodSectionFadeIn {
-        from { opacity: 0 }
-        to { opacity: 1 }
     }
     p, li, blockquote, dd, td, div, span {
         line-height: ${cfg.lineHeight} !important;

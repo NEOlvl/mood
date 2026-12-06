@@ -33,11 +33,6 @@ class ReaderSettingsController extends Notifier<ReaderSettings> {
 
   Future<void> _restore() async {
     var stored = await ref.read(readerSettingsRepositoryProvider).load();
-    // Scroll mode is withdrawn; anyone who had it selected lands back on
-    // pages instead of staying in a mode the UI no longer offers.
-    if (stored.readingMode != ReaderReadingMode.pages) {
-      stored = stored.copyWith(readingMode: ReaderReadingMode.pages);
-    }
     if (stored != state) {
       state = stored;
     }

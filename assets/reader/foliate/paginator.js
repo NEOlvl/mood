@@ -455,22 +455,19 @@ export class Paginator extends HTMLElement {
     #header
     #footer
     #view
+    #views = new Map()
+    #loadingViews = new Map()
+    #viewSizes = new Map()
+    #primaryIndex = -1
+    #fillPromise = null
+    #fillAgain = false
+    #continuousScrollFrame = null
+    #continuousGeneration = 0
     #vertical = false
     #rtl = false
     #margin = 0
     #index = -1
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
-    // Chaining across section boundaries is only armed once the user has
-    // performed a genuine scroll gesture since the last navigation. This
-    // replaces the old one-shot post-anchor settle swallow, which ate the first
-    // scroll settle after every navigation: in books with short chapters a
-    // single fling reaches the end of a freshly loaded section and the
-    // swallowed settle left the user stranded at the boundary. Programmatic
-    // anchor scrolls never arm chaining, so backward navigation landing at a
-    // section end still cannot bounce forward by itself.
-    #userScrollSinceNav = false
-    #scrollSamples = []
-    #navigatedAt = 0
     #locked = false // while true, prevent any further navigation
     #styles
     #styleMap = new WeakMap()
@@ -542,6 +539,15 @@ export class Paginator extends HTMLElement {
             grid-column: 2 / 5;
             grid-row: 2;
             overflow: hidden;
+            display: flex;
+            flex-direction: row;
+            overflow-anchor: none;
+        }
+        :host([dir="rtl"]) #container {
+            flex-direction: row-reverse;
+        }
+        #container.vertical {
+            flex-direction: column;
         }
         :host([flow="scrolled"]) #container {
             grid-column: 1 / -1;
@@ -552,6 +558,10 @@ export class Paginator extends HTMLElement {
                translucent top and progress chrome. */
             grid-row: 2;
             overflow: auto;
+            flex-direction: column;
+        }
+        :host([flow="scrolled"]) #container.vertical {
+            flex-direction: row-reverse;
         }
         #header {
             grid-column: 3 / 4;
@@ -604,39 +614,12 @@ export class Paginator extends HTMLElement {
             // notification caused by that native gesture.
             if (!this.scrolled && this.#selectionActive && this.#selectionLockRequired)
                 this.#enforceSelectionLock()
+            if (this.scrolled) this.#scheduleContinuousScrollSync()
             this.dispatchEvent(new Event('scroll'))
         })
         this.#container.addEventListener('scroll', debounce(() => {
             if (this.scrolled) this.#afterScroll('scroll')
         }, 150))
-        // A hard fling reaching the end of a section chains immediately
-        // instead of waiting for the scroll-settle debounce: the swap happens
-        // while the motion still reads as continuous. Slow deliberate
-        // scrolling never triggers this — the reader pausing on the final
-        // screen to finish the chapter is only chained after settling.
-        this.#container.addEventListener('scroll', () => {
-            if (!this.scrolled) return
-            const now = performance.now()
-            const pos = Math.abs(this.#container[this.scrollProp])
-            const samples = this.#scrollSamples
-            samples.push({ pos, t: now })
-            while (samples.length > 1 && now - samples[0].t > 150) samples.shift()
-            const first = samples[0]
-            const dt = now - first.t
-            if (dt < 20 || samples.length < 2) return
-            const velocity = (pos - first.pos) / dt
-            if (!this.#userScrollSinceNav || this.#locked) return
-            if (now - this.#navigatedAt < 400) return
-            if (velocity > 2 && this.reachedScrolledEnd()
-                && this.#adjacentIndex(1) != null) {
-                this.#scrollSamples = []
-                this.next()
-            } else if (velocity < -2 && this.reachedScrolledStart()
-                && this.#adjacentIndex(-1) != null) {
-                this.#scrollSamples = []
-                this.prev()
-            }
-        })
 
         const opts = { passive: false }
         this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
@@ -767,7 +750,366 @@ export class Paginator extends HTMLElement {
                     `break-${x}: ${y ?? ''}column`))
         })
     }
+
+    #continuousPosition() {
+        return Math.abs(this.#container[this.scrollProp] || 0)
+    }
+    #setContinuousPosition(offset) {
+        const clamped = Math.max(0, offset)
+        this.#container[this.scrollProp] = this.scrolled && this.#vertical ? -clamped : clamped
+    }
+    #getViewOffset(index) {
+        let offset = 0
+        for (const [i, view] of [...this.#views.entries()].sort(([a], [b]) => a - b)) {
+            if (i === index) return offset
+            offset += view.element.getBoundingClientRect()[this.sideProp]
+        }
+        return offset
+    }
+    #continuousStripSize() {
+        let total = 0
+        for (const [, view] of this.#views)
+            total += view.element.getBoundingClientRect()[this.sideProp]
+        return total
+    }
+    #continuousEndDistance() {
+        return this.#continuousStripSize() - (this.#continuousPosition() + this.size)
+    }
+    #scheduleContinuousScrollSync() {
+        if (!this.scrolled || this.#continuousScrollFrame != null) return
+        this.#continuousScrollFrame = requestAnimationFrame(() => {
+            this.#continuousScrollFrame = null
+            if (!this.scrolled) return
+            this.#detectPrimaryView()
+            this.#scheduleContinuousFill()
+        })
+    }
+    #detectPrimaryView() {
+        if (!this.#views.size) return
+        const position = this.#continuousPosition()
+        const probe = position + Math.min(8, Math.max(1, this.size * .02))
+        let offset = 0
+        let chosen = null
+        for (const [index, view] of [...this.#views.entries()].sort(([a], [b]) => a - b)) {
+            const size = view.element.getBoundingClientRect()[this.sideProp]
+            if (size > 0 && chosen == null) chosen = index
+            if (size > 0 && probe < offset + size) {
+                chosen = index
+                break
+            }
+            if (size > 0) chosen = index
+            offset += size
+        }
+        if (chosen == null || chosen === this.#primaryIndex) return
+        this.#primaryIndex = chosen
+        this.#index = chosen
+        this.#view = this.#views.get(chosen) ?? this.#view
+    }
+    #createContinuousView(index) {
+        const existing = this.#views.get(index)
+        if (existing) return existing
+        const view = new View({
+            container: this,
+            onExpand: () => this.#onContinuousExpand(index),
+        })
+        view.moodRendered = false
+        const side = this.sideProp
+        const otherSide = side === 'height' ? 'width' : 'height'
+        view.element.style[side] = '0px'
+        view.element.style[otherSide] = '100%'
+        this.#views.set(index, view)
+        this.#viewSizes.set(index, 0)
+        const sorted = [...this.#views.keys()].sort((a, b) => a - b)
+        const next = sorted.find(i => i > index)
+        if (next != null) this.#container.insertBefore(view.element, this.#views.get(next).element)
+        else this.#container.append(view.element)
+        return view
+    }
+    #releaseContinuousView(index) {
+        const view = this.#views.get(index)
+        if (!view) return
+        const size = view.element.getBoundingClientRect()[this.sideProp]
+            || this.#viewSizes.get(index) || 0
+        const offset = this.#getViewOffset(index)
+        const position = this.#continuousPosition()
+        const beforeViewport = index < this.#primaryIndex && offset + size <= position + 1
+        view.destroy()
+        view.element.remove()
+        this.#views.delete(index)
+        this.#viewSizes.delete(index)
+        if (beforeViewport) this.#setContinuousPosition(position - size)
+        if (!view.moodSectionUnloaded) {
+            view.moodSectionUnloaded = true
+            this.sections[index]?.unload?.()
+        }
+    }
+    #clearContinuousViewsExcept(keep) {
+        for (const index of [...this.#views.keys()])
+            if (!keep.has(index)) this.#releaseContinuousView(index)
+    }
+    #collapseContinuousViews() {
+        if (!this.#views.size) return
+        const primary = this.#views.get(this.#primaryIndex) ?? null
+        for (const [index, view] of [...this.#views.entries()])
+            if (view !== primary) this.#releaseContinuousView(index)
+        if (primary) {
+            this.#view = primary
+            if (this.#primaryIndex >= 0) this.#index = this.#primaryIndex
+            primary.onExpand = () => this.#scrollToAnchor(this.#anchor)
+            if (!primary.element.isConnected) this.#container.append(primary.element)
+        }
+        this.#views.clear()
+        this.#viewSizes.clear()
+        this.#continuousGeneration++
+    }
+    #adoptCurrentViewIntoContinuous() {
+        if (!this.scrolled || !this.#view || this.#index < 0 || this.#views.size) return
+        this.#views.set(this.#index, this.#view)
+        this.#viewSizes.set(this.#index,
+            this.#view.element.getBoundingClientRect()[this.sideProp])
+        const index = this.#index
+        this.#view.onExpand = () => this.#onContinuousExpand(index)
+        this.#primaryIndex = index
+    }
+    #loadContinuousSection(index) {
+        if (!this.#canGoToIndex(index) || this.sections[index]?.linear === 'no')
+            return Promise.resolve(null)
+        const pending = this.#loadingViews.get(index)
+        if (pending) return pending
+        const existing = this.#views.get(index)
+        if (existing?.moodRendered) return Promise.resolve(existing)
+        const generation = this.#continuousGeneration
+        let promise
+        promise = (async () => {
+            const section = this.sections[index]
+            let src
+            try {
+                src = await section.load()
+            } catch (error) {
+                console.warn(error)
+                console.warn(new Error(`Failed to load section ${index}`))
+                return null
+            }
+            if (!src) return null
+            if (generation !== this.#continuousGeneration || !this.scrolled) {
+                section.unload?.()
+                return null
+            }
+            const view = this.#createContinuousView(index)
+            try {
+                const afterLoad = doc => {
+                    if (doc.head) {
+                        const $styleBefore = doc.createElement('style')
+                        doc.head.prepend($styleBefore)
+                        const $style = doc.createElement('style')
+                        doc.head.append($style)
+                        this.#styleMap.set(doc, [$styleBefore, $style])
+                    }
+                    this.setStyles(this.#styles)
+                    this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
+                }
+                await view.load(src, afterLoad, this.#beforeRender.bind(this))
+                if (generation !== this.#continuousGeneration || !this.scrolled) {
+                    this.#releaseContinuousView(index)
+                    return null
+                }
+                view.moodRendered = true
+                this.dispatchEvent(new CustomEvent('create-overlayer', {
+                    detail: {
+                        doc: view.document, index,
+                        attach: overlayer => view.overlayer = overlayer,
+                    },
+                }))
+                return view
+            } catch (error) {
+                console.warn(error)
+                console.warn(new Error(`Failed to render section ${index}`))
+                this.#releaseContinuousView(index)
+                return null
+            }
+        })().finally(() => {
+            if (this.#loadingViews.get(index) === promise) this.#loadingViews.delete(index)
+        })
+        this.#loadingViews.set(index, promise)
+        return promise
+    }
+    #desiredContinuousIndices() {
+        const desired = new Set()
+        const primary = this.#primaryIndex
+        if (!this.#canGoToIndex(primary)) return desired
+        desired.add(primary)
+        const previous = this.#adjacentIndex(-1, primary)
+        const next = this.#adjacentIndex(1, primary)
+        if (previous != null) desired.add(previous)
+        if (next != null) desired.add(next)
+        const known = [...new Set([...this.#views.keys(), ...this.#loadingViews.keys()])]
+            .sort((a, b) => a - b)
+        if (!known.length) return desired
+        if (this.#continuousPosition() < this.size * 2) {
+            const before = this.#adjacentIndex(-1, known[0])
+            if (before != null) desired.add(before)
+        }
+        if (this.#continuousEndDistance() < this.size * 2) {
+            const after = this.#adjacentIndex(1, known[known.length - 1])
+            if (after != null) desired.add(after)
+        }
+        return desired
+    }
+    async #fillContinuousWindowOnce() {
+        if (!this.scrolled || !this.#canGoToIndex(this.#primaryIndex)) return
+        const desired = this.#desiredContinuousIndices()
+        const ordered = [...desired].sort((a, b) => a === this.#primaryIndex ? -1
+            : b === this.#primaryIndex ? 1 : a - b)
+        await Promise.all(ordered.map(index => this.#loadContinuousSection(index)))
+        this.#trimContinuousViews()
+    }
+    #scheduleContinuousFill() {
+        if (!this.scrolled || this.#primaryIndex < 0) return Promise.resolve()
+        if (this.#fillPromise) {
+            this.#fillAgain = true
+            return this.#fillPromise
+        }
+        this.#fillPromise = (async () => {
+            do {
+                this.#fillAgain = false
+                await this.#fillContinuousWindowOnce()
+            } while (this.#fillAgain && this.scrolled)
+        })().finally(() => {
+            this.#fillPromise = null
+        })
+        return this.#fillPromise
+    }
+    #trimContinuousViews() {
+        if (!this.scrolled || !this.#views.size) return
+        const desired = this.#desiredContinuousIndices()
+        desired.add(this.#primaryIndex)
+        for (const index of [...this.#views.keys()])
+            if (!desired.has(index)) this.#releaseContinuousView(index)
+    }
+    #onContinuousExpand(index) {
+        const view = this.#views.get(index)
+        if (!view) return
+        const size = view.element.getBoundingClientRect()[this.sideProp]
+        const previous = this.#viewSizes.get(index)
+        this.#viewSizes.set(index, size)
+        if (previous != null && Math.abs(size - previous) > .5 && index < this.#primaryIndex) {
+            const position = this.#continuousPosition()
+            const offset = this.#getViewOffset(index)
+            if (offset + previous <= position + 1)
+                this.#setContinuousPosition(position + size - previous)
+        }
+        this.#scheduleContinuousFill()
+    }
+    #prepareContinuousTarget(index) {
+        const keep = new Set([index])
+        for (const dir of [-1, 1]) {
+            let cursor = index
+            for (let step = 0; step < 2; step++) {
+                const adjacent = this.#adjacentIndex(dir, cursor)
+                if (adjacent == null || !this.#views.has(adjacent)) break
+                keep.add(adjacent)
+                cursor = adjacent
+            }
+        }
+        this.#clearContinuousViewsExcept(keep)
+    }
+    async #displayContinuous({ index, anchor, select } = {}) {
+        if (!this.#canGoToIndex(index)) return
+        this.#prepareContinuousTarget(index)
+        this.#primaryIndex = index
+        this.#index = index
+        const hasFocus = this.#view?.document?.hasFocus()
+        const nextIndex = this.#adjacentIndex(1, index)
+        const targetPromise = this.#loadContinuousSection(index)
+        const nextPromise = nextIndex != null ? this.#loadContinuousSection(nextIndex) : null
+        const view = await targetPromise
+        if (!view) return
+        this.#view = view
+        this.#primaryIndex = index
+        this.#index = index
+        try {
+            const resolvedAnchor = (typeof anchor === 'function'
+                ? anchor(view.document) : anchor) ?? 0
+            await this.scrollToAnchor(resolvedAnchor, select)
+        } catch (e) {
+            console.warn('Could not resolve navigation anchor; using section start', e)
+            await this.scrollToAnchor(0, select)
+        }
+        if (nextPromise && this.#continuousEndDistance() < this.size * 2) await nextPromise
+        if (hasFocus) this.focusView()
+        this.#scheduleContinuousFill()
+    }
+    #getContinuousVisibleRange() {
+        if (!this.#views.size) return null
+        const viewportStart = this.#continuousPosition()
+        const viewportEnd = viewportStart + this.size
+        const probe = viewportStart + Math.min(8, Math.max(1, this.size * .02))
+        const candidates = []
+        let offset = 0
+        for (const [index, view] of [...this.#views.entries()].sort(([a], [b]) => a - b)) {
+            const size = view.element.getBoundingClientRect()[this.sideProp]
+            if (size > 0 && offset + size > viewportStart && offset < viewportEnd) {
+                candidates.push({
+                    index, view, offset, size,
+                    coversProbe: probe >= offset && probe < offset + size,
+                })
+            }
+            offset += size
+        }
+        candidates.sort((a, b) => (b.coversProbe ? 1 : 0) - (a.coversProbe ? 1 : 0)
+            || a.offset - b.offset)
+        let collapsed = null
+        for (const candidate of candidates) {
+            const doc = candidate.view.document
+            if (!doc?.body) continue
+            const localStart = Math.max(0, Math.min(candidate.size, viewportStart - candidate.offset))
+            const localEnd = Math.max(0, Math.min(candidate.size, viewportEnd - candidate.offset))
+            if (localEnd <= localStart) continue
+            const range = getVisibleRange(doc, localStart, localEnd,
+                this.#getRectMapper(candidate.view))
+            if (!range) continue
+            if (!range.collapsed) return { range, index: candidate.index }
+            collapsed ??= { range, index: candidate.index }
+        }
+        return collapsed
+    }
+    #fractionInContinuousSection(index) {
+        const view = this.#views.get(index)
+        if (!view) return 0
+        const viewSize = view.element.getBoundingClientRect()[this.sideProp]
+        const scrollable = Math.max(1, viewSize - this.size)
+        const local = Math.max(0, Math.min(scrollable,
+            this.#continuousPosition() - this.#getViewOffset(index)))
+        return Math.max(0, Math.min(1, local / scrollable))
+    }
+    async #continuousScrollStep(dir, distance) {
+        const amount = distance ?? this.size
+        const position = this.#continuousPosition()
+        if (dir > 0) {
+            const max = this.maxReachableStart
+            if (position < max - 1)
+                return this.#scrollTo(Math.min(max, position + amount), null, true)
+            const sorted = [...this.#views.keys()].sort((a, b) => a - b)
+            const nextIndex = this.#adjacentIndex(1, sorted[sorted.length - 1] ?? this.#primaryIndex)
+            if (nextIndex == null) return
+            await this.#loadContinuousSection(nextIndex)
+            const newPosition = this.#continuousPosition()
+            const newMax = this.maxReachableStart
+            if (newPosition < newMax - 1)
+                return this.#scrollTo(Math.min(newMax, newPosition + amount), null, true)
+            return
+        }
+        if (position > 1)
+            return this.#scrollTo(Math.max(0, position - amount), null, true)
+        const sorted = [...this.#views.keys()].sort((a, b) => a - b)
+        const prevIndex = this.#adjacentIndex(-1, sorted[0] ?? this.#primaryIndex)
+        if (prevIndex == null) return
+        await this.#loadContinuousSection(prevIndex)
+        const newPosition = this.#continuousPosition()
+        return this.#scrollTo(Math.max(0, newPosition - amount), null, true)
+    }
     #createView() {
+        if (this.#views.size) this.#collapseContinuousViews()
         if (this.#view) {
             this.#view.destroy()
             this.#container.removeChild(this.#view.element)
@@ -783,6 +1125,7 @@ export class Paginator extends HTMLElement {
         this.#vertical = vertical
         this.#rtl = rtl
         this.#top.classList.toggle('vertical', vertical)
+        this.#container.classList.toggle('vertical', vertical)
 
         // set background to `doc` background
         // this is needed because the iframe does not fill the whole element
@@ -856,6 +1199,20 @@ export class Paginator extends HTMLElement {
         return { height, width, margin, gap, columnWidth }
     }
     render() {
+        if (this.scrolled) {
+            this.#adoptCurrentViewIntoContinuous()
+            if (!this.#view) return
+            const layout = this.#beforeRender({
+                vertical: this.#vertical,
+                rtl: this.#rtl,
+            })
+            for (const [, view] of this.#views)
+                if (view.document) view.render(layout)
+            this.#scrollToAnchor(this.#anchor)
+            this.#scheduleContinuousFill()
+            return
+        }
+        if (this.#views.size) this.#collapseContinuousViews()
         if (!this.#view) return
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
@@ -880,12 +1237,17 @@ export class Paginator extends HTMLElement {
         return this.#container.getBoundingClientRect()[this.sideProp]
     }
     get viewSize() {
-        return this.#view.element.getBoundingClientRect()[this.sideProp]
+        return this.#view?.element?.getBoundingClientRect?.()[this.sideProp] ?? 0
     }
     get scrollableSize() {
         return Math.max(1, this.viewSize - this.size)
     }
     get start() {
+        if (this.scrolled && this.#views.size) {
+            const viewSize = this.viewSize
+            const local = this.#continuousPosition() - this.#getViewOffset(this.#primaryIndex)
+            return Math.max(0, Math.min(viewSize, local))
+        }
         return Math.abs(this.#container[this.scrollProp])
     }
     get end() {
@@ -906,10 +1268,14 @@ export class Paginator extends HTMLElement {
         return Math.max(0, max)
     }
     reachedScrolledEnd(epsilon = 8) {
-        return this.start >= this.maxReachableStart - epsilon
+        const position = this.scrolled && this.#views.size
+            ? this.#continuousPosition() : this.start
+        return position >= this.maxReachableStart - epsilon
     }
     reachedScrolledStart(epsilon = 4) {
-        return this.start <= epsilon
+        const position = this.scrolled && this.#views.size
+            ? this.#continuousPosition() : this.start
+        return position <= epsilon
     }
     get page() {
         return Math.floor(((this.start + this.end) / 2) / this.size)
@@ -954,7 +1320,6 @@ export class Paginator extends HTMLElement {
             this.#touchScrolled = false
             return
         }
-        this.#userScrollSinceNav = true
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
             startY: touch?.screenY,
@@ -965,40 +1330,13 @@ export class Paginator extends HTMLElement {
     #onTouchMove(e) {
         const state = this.#touchState
         if (!state) return
-        this.#userScrollSinceNav = true
         if (state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
         if (this.scrolled) {
             if (!state.pinched) {
                 const touch = e.changedTouches[0]
-                const y = touch.screenY
-                // Native scrolling cannot move beyond the top of a section, so
-                // no scroll event is generated there. An intentional downward
-                // pull at the top is the backward continuation gesture: load
-                // the previous linear section at its end. The one-shot flag
-                // prevents a long finger drag from queueing multiple sections.
-                const drag = state.startY == null ? 0 : state.startY - y
-                if (!this.#locked && !state.boundaryNavigated
-                    && drag < -32
-                    && this.reachedScrolledStart() && this.#adjacentIndex(-1) != null) {
-                    state.boundaryNavigated = true
-                    this.prev()
-                }
-                // At the bottom native scrolling simply stops producing events,
-                // especially when the last element is a large image whose scaled
-                // height makes the final scroll offset fractional. Treat a
-                // deliberate continued upward drag near the bottom as the same
-                // continuation gesture: load the next linear section instead of
-                // trapping the user on the image or forcing a side tap.
-                if (!this.#locked && !state.boundaryNavigated
-                    && drag > 32
-                    && this.reachedScrolledEnd()
-                    && this.#adjacentIndex(1) != null) {
-                    state.boundaryNavigated = true
-                    this.next()
-                }
                 state.x = touch.screenX
-                state.y = y
+                state.y = touch.screenY
                 state.t = e.timeStamp
             }
             return
@@ -1071,9 +1409,9 @@ export class Paginator extends HTMLElement {
         })
     }
     // allows one to process rects as if they were LTR and horizontal
-    #getRectMapper() {
+    #getRectMapper(view = this.#view) {
         if (this.scrolled) {
-            const size = this.viewSize
+            const size = view?.element?.getBoundingClientRect?.()[this.sideProp] ?? this.viewSize
             return this.#vertical
                 ? ({ left, right }) =>
                     ({ left: size - right, right: size - left })
@@ -1089,8 +1427,9 @@ export class Paginator extends HTMLElement {
     }
     async #scrollToRect(rect, reason) {
         if (this.scrolled) {
-            const offset = this.#getRectMapper()(rect).left
-            return this.#scrollTo(offset, reason)
+            const localOffset = this.#getRectMapper(this.#view)(rect).left
+            const viewOffset = this.#views.size ? this.#getViewOffset(this.#primaryIndex) : 0
+            return this.#scrollTo(viewOffset + localOffset, reason)
         }
         const offset = this.#getRectMapper()(rect).left
         return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
@@ -1140,7 +1479,8 @@ export class Paginator extends HTMLElement {
         }
         // if anchor is a fraction
         if (this.scrolled) {
-            await this.#scrollTo(anchor * this.scrollableSize, reason)
+            const viewOffset = this.#views.size ? this.#getViewOffset(this.#primaryIndex) : 0
+            await this.#scrollTo(viewOffset + anchor * this.scrollableSize, reason)
             return
         }
         const { pages } = this
@@ -1157,16 +1497,34 @@ export class Paginator extends HTMLElement {
             this.start - size, this.end - size, this.#getRectMapper())
     }
     #afterScroll(reason) {
-        const range = this.#getVisibleRange()
+        let range
+        let index = this.#index
+        if (this.scrolled && this.#views.size) {
+            if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
+                this.#detectPrimaryView()
+            const visible = this.#getContinuousVisibleRange()
+            range = visible?.range
+            index = visible?.index ?? this.#primaryIndex
+            if (visible?.index != null && visible.index !== this.#primaryIndex) {
+                this.#primaryIndex = visible.index
+                this.#index = visible.index
+                this.#view = this.#views.get(visible.index) ?? this.#view
+            }
+        } else {
+            range = this.#getVisibleRange()
+        }
+        if (!range) return
         this.#lastVisibleRange = range
         // don't set new anchor if relocation was to scroll to anchor
         if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
             this.#anchor = range
 
-        const index = this.#index
         const detail = { reason, range, index }
-        if (this.scrolled) detail.fraction = this.start / this.scrollableSize
-        else if (this.pages > 0) {
+        if (this.scrolled) {
+            detail.fraction = this.#views.size
+                ? this.#fractionInContinuousSection(index)
+                : this.start / this.scrollableSize
+        } else if (this.pages > 0) {
             const { page, pages } = this
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'
             detail.fraction = (page - 1) / (pages - 2)
@@ -1180,28 +1538,12 @@ export class Paginator extends HTMLElement {
             index,
             offset: this.#container[this.scrollProp],
         }
-        // Scrolled mode is chapter-by-chapter in foliate's single-iframe
-        // renderer. Chain the next linear section when the user's scroll
-        // settles at the bottom so the mode behaves like continuous reading
-        // rather than requiring a page-turn tap at every chapter boundary.
-        if (this.scrolled && reason === 'scroll' && !this.#locked
-            && this.#userScrollSinceNav) {
-            if (this.reachedScrolledEnd()
-                && this.#adjacentIndex(1) != null) {
-                this.next()
-            }
-            else if (this.reachedScrolledStart()
-                && this.#adjacentIndex(-1) != null) {
-                this.prev()
-            }
-        }
     }
     async #display(promise) {
-        const { index, src, anchor, onLoad, select } = await promise
+        const result = await promise
+        if (this.scrolled) return this.#displayContinuous(result)
+        const { index, src, anchor, onLoad, select } = result
         this.#index = index
-        this.#userScrollSinceNav = false
-        this.#scrollSamples = []
-        this.#navigatedAt = performance.now()
         const hasFocus = this.#view?.document?.hasFocus()
         if (src) {
             const view = this.#createView()
@@ -1243,6 +1585,7 @@ export class Paginator extends HTMLElement {
         return index >= 0 && index <= this.sections.length - 1
     }
     async #goTo({ index, anchor, select}) {
+        if (this.scrolled) return this.#displayContinuous({ index, anchor, select })
         if (index === this.#index) await this.#display({ index, anchor, select })
         else {
             const oldIndex = this.#index
@@ -1267,35 +1610,37 @@ export class Paginator extends HTMLElement {
     }
     #scrollPrev(distance) {
         if (!this.#view) return true
-        if (this.scrolled) {
-            if (!this.reachedScrolledStart()) return this.#scrollTo(
-                Math.max(0, this.start - (distance ?? this.size)), null, true)
-            return true
-        }
+        if (this.scrolled) return this.#continuousScrollStep(-1, distance)
         if (this.atStart) return
         const page = this.page - 1
         return this.#scrollToPage(page, 'page', true).then(() => page <= 0)
     }
     #scrollNext(distance) {
         if (!this.#view) return true
-        if (this.scrolled) {
-            if (!this.reachedScrolledEnd()) return this.#scrollTo(
-                Math.min(this.viewSize, distance ? this.start + distance : this.end), null, true)
-            return true
-        }
+        if (this.scrolled) return this.#continuousScrollStep(1, distance)
         if (this.atEnd) return
         const page = this.page + 1
         const pages = this.pages
         return this.#scrollToPage(page, 'page', true).then(() => page >= pages - 1)
     }
     get atStart() {
+        if (this.scrolled && this.#views.size) {
+            const first = [...this.#views.keys()].sort((a, b) => a - b)[0] ?? this.#primaryIndex
+            return this.#adjacentIndex(-1, first) == null && this.#continuousPosition() <= 1
+        }
         return this.#adjacentIndex(-1) == null && this.page <= 1
     }
     get atEnd() {
+        if (this.scrolled && this.#views.size) {
+            const sorted = [...this.#views.keys()].sort((a, b) => a - b)
+            const last = sorted[sorted.length - 1] ?? this.#primaryIndex
+            return this.#adjacentIndex(1, last) == null
+                && this.#continuousPosition() >= this.maxReachableStart - 1
+        }
         return this.#adjacentIndex(1) == null && this.page >= this.pages - 2
     }
-    #adjacentIndex(dir) {
-        for (let index = this.#index + dir; this.#canGoToIndex(index); index += dir)
+    #adjacentIndex(dir, fromIndex = this.#index) {
+        for (let index = fromIndex + dir; this.#canGoToIndex(index); index += dir)
             if (this.sections[index]?.linear !== 'no') return index
     }
     async #turnPage(dir, distance) {
@@ -1303,7 +1648,7 @@ export class Paginator extends HTMLElement {
         this.#locked = true
         const prev = dir === -1
         const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-        if (shouldGo) await this.#goTo({
+        if (!this.scrolled && shouldGo) await this.#goTo({
             index: this.#adjacentIndex(dir),
             anchor: prev ? () => 1 : () => 0,
         })
@@ -1331,6 +1676,17 @@ export class Paginator extends HTMLElement {
         return this.goTo({ index })
     }
     getContents() {
+        if (this.scrolled && this.#views.size) {
+            const contents = []
+            for (const [index, view] of [...this.#views.entries()].sort(([a], [b]) => a - b)) {
+                if (view.moodRendered && view.document?.body) contents.push({
+                    index,
+                    overlayer: view.overlayer,
+                    doc: view.document,
+                })
+            }
+            return contents
+        }
         if (this.#view) return [{
             index: this.#index,
             overlayer: this.#view.overlayer,
@@ -1340,30 +1696,39 @@ export class Paginator extends HTMLElement {
     }
     setStyles(styles) {
         this.#styles = styles
-        const $$styles = this.#styleMap.get(this.#view?.document)
-        if (!$$styles) return
-        const [$beforeStyle, $style] = $$styles
-        if (Array.isArray(styles)) {
-            const [beforeStyle, style] = styles
-            $beforeStyle.textContent = beforeStyle
-            $style.textContent = style
-        } else $style.textContent = styles
+        const views = this.scrolled && this.#views.size
+            ? [...this.#views.values()] : this.#view ? [this.#view] : []
+        for (const view of views) {
+            const $$styles = this.#styleMap.get(view.document)
+            if ($$styles) {
+                const [$beforeStyle, $style] = $$styles
+                if (Array.isArray(styles)) {
+                    const [beforeStyle, style] = styles
+                    $beforeStyle.textContent = beforeStyle
+                    $style.textContent = style
+                } else $style.textContent = styles
+            }
+            // needed because the resize observer doesn't work in Firefox
+            view.document?.fonts?.ready?.then(() => view.expand())
+        }
 
         // NOTE: needs `requestAnimationFrame` in Chromium
-        requestAnimationFrame(() =>
+        if (this.#view?.document) requestAnimationFrame(() =>
             this.#background.style.background = getBackground(this.#view.document))
-
-        // needed because the resize observer doesn't work in Firefox
-        this.#view?.document?.fonts?.ready?.then(() => this.#view.expand())
     }
     focusView() {
-        this.#view.document.defaultView.focus()
+        this.#view?.document?.defaultView?.focus()
     }
     destroy() {
         this.#observer.unobserve(this)
-        this.#view.destroy()
+        this.#continuousGeneration++
+        if (this.#views.size) {
+            for (const index of [...this.#views.keys()]) this.#releaseContinuousView(index)
+        } else {
+            this.#view?.destroy?.()
+            this.sections[this.#index]?.unload?.()
+        }
         this.#view = null
-        this.sections[this.#index]?.unload?.()
         this.#mediaQuery.removeEventListener('change', this.#mediaQueryListener)
     }
 }
