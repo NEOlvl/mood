@@ -1,0 +1,3 @@
+# Upstream Markdown skill files may use two trailing spaces as intentional hard line breaks.
+# Keep copied skills byte-comparable with skills-lock.json instead of normalizing them away.
+.agents/skills/**/*.md whitespace=-trailing-space

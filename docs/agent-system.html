@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f0e4e1">
+  <title>Автономная система разработки Mood</title>
+  <style>
+    :root {
+      --canvas: #f0e4e1;
+      --surface: #f8f0ee;
+      --surface-strong: #fffaf7;
+      --ink: #3a2a2d;
+      --muted: #6e5655;
+      --wine: #7b2741;
+      --wine-deep: #571b31;
+      --rose: #d9a9a6;
+      --rose-soft: #ead0ce;
+      --amber: #f0cba0;
+      --plum: #5b3d6d;
+      --green: #2f5d50;
+      --blue: #435a7a;
+      --line: rgba(58, 42, 45, .16);
+      --line-strong: rgba(58, 42, 45, .32);
+      --shadow: 0 24px 70px rgba(87, 27, 49, .12);
+      --serif: "Lora", "Iowan Old Style", Georgia, serif;
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 14% 8%, rgba(240, 203, 160, .34), transparent 28rem),
+        radial-gradient(circle at 88% 0%, rgba(217, 169, 166, .34), transparent 26rem),
+        linear-gradient(180deg, #f3e8e5 0%, var(--canvas) 34rem);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .42;
+      background-image:
+        linear-gradient(rgba(58, 42, 45, .026) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(58, 42, 45, .018) 1px, transparent 1px);
+      background-size: 42px 42px, 42px 42px;
+      mask-image: linear-gradient(to bottom, black, transparent 78%);
+    }
+
+    [id] { scroll-margin-top: 5.25rem; }
+
+    a {
+      color: var(--wine);
+      text-decoration-thickness: .08em;
+      text-underline-offset: .18em;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(123, 39, 65, .16);
+    }
+    a:hover { color: var(--wine-deep); }
+    a:focus-visible, button:focus-visible, summary:focus-visible {
+      outline: 3px solid var(--wine);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: .75rem;
+      z-index: 20;
+      transform: translateY(-180%);
+      padding: .65rem .9rem;
+      border-radius: 999px;
+      color: white;
+      background: var(--wine);
+      text-decoration: none;
+      transition: transform .18s ease;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    header.hero {
+      position: relative;
+      min-height: 76vh;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, .72fr);
+      gap: clamp(2rem, 5vw, 5rem);
+      align-items: center;
+      padding: clamp(4.5rem, 8vw, 7rem) 0 clamp(3rem, 6vw, 5rem);
+    }
+
+    .hero-copy { max-width: 720px; min-width: 0; }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: .65rem;
+      margin: 0 0 1.25rem;
+      color: var(--wine);
+      font-size: .86rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    .kicker::before {
+      content: "";
+      width: 2.6rem;
+      height: 1px;
+      background: var(--wine);
+    }
+
+    h1, h2, h3 {
+      font-family: var(--serif);
+      font-weight: 650;
+      line-height: 1.05;
+      margin: 0;
+      text-wrap: balance;
+    }
+
+    h1 {
+      max-width: 11ch;
+      font-size: clamp(3.4rem, 9vw, 7.7rem);
+      letter-spacing: -.055em;
+    }
+
+    .hero-subtitle {
+      max-width: 40rem;
+      margin: 1.6rem 0 0;
+      color: var(--muted);
+      font-family: var(--serif);
+      font-size: clamp(1.18rem, 2vw, 1.48rem);
+      line-height: 1.48;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .8rem;
+      margin-top: 2.2rem;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: .75rem 1.05rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      color: var(--ink);
+      background: rgba(255, 250, 247, .48);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .button.primary {
+      border-color: var(--wine);
+      color: white;
+      background: var(--wine);
+    }
+
+    .loop-panel {
+      position: relative;
+      min-width: 0;
+      min-height: 520px;
+      border: 1px solid var(--line);
+      border-radius: 34px;
+      background: linear-gradient(145deg, rgba(255,250,247,.72), rgba(248,240,238,.34));
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .loop-panel::before {
+      content: "";
+      position: absolute;
+      inset: 13%;
+      border: 1px solid rgba(123, 39, 65, .32);
+      border-radius: 50%;
+    }
+
+    .loop-panel::after {
+      content: "";
+      position: absolute;
+      inset: 24%;
+      border: 1px dashed rgba(123, 39, 65, .28);
+      border-radius: 50%;
+    }
+
+    .loop-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 9.5rem;
+      height: 9.5rem;
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: white;
+      background: var(--wine);
+      text-align: center;
+      font-family: var(--serif);
+      font-size: 1.13rem;
+      line-height: 1.18;
+      box-shadow: 0 18px 45px rgba(87, 27, 49, .28);
+    }
+
+    .orbit-note {
+      position: absolute;
+      width: 10.5rem;
+      padding: .9rem .95rem;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 250, 247, .86);
+      box-shadow: 0 10px 28px rgba(58, 42, 45, .08);
+      font-size: .88rem;
+      line-height: 1.42;
+    }
+    .orbit-note strong {
+      display: block;
+      margin-bottom: .2rem;
+      color: var(--wine);
+      font-family: var(--serif);
+      font-size: 1.02rem;
+    }
+    .orbit-note:nth-of-type(1) { left: 6%; top: 7%; }
+    .orbit-note:nth-of-type(2) { right: 6%; top: 7%; }
+    .orbit-note:nth-of-type(3) { right: 6%; bottom: 10%; }
+    .orbit-note:nth-of-type(4) { left: 6%; bottom: 10%; }
+
+    .loop-caption {
+      position: absolute;
+      left: 1.4rem;
+      right: 1.4rem;
+      bottom: 1.1rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: .82rem;
+      text-align: center;
+    }
+
+    nav.toc {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      margin: 0;
+      padding: .75rem .35rem;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      border-radius: 0 0 22px 22px;
+      background: rgba(240, 228, 225, .9);
+      backdrop-filter: blur(16px);
+    }
+
+    .toc-inner {
+      display: flex;
+      gap: .35rem;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .toc a {
+      flex: 0 0 auto;
+      padding: .48rem .72rem;
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: .88rem;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .toc a:hover { color: var(--wine); background: rgba(255, 250, 247, .7); }
+
+    main { position: relative; z-index: 1; }
+
+    section.chapter {
+      display: grid;
+      grid-template-columns: 170px minmax(0, 1fr);
+      gap: clamp(1.5rem, 4vw, 4rem);
+      padding: clamp(3.4rem, 7vw, 6rem) 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .chapter-marker {
+      position: sticky;
+      top: 5.2rem;
+      align-self: start;
+      color: var(--wine);
+    }
+
+    .chapter-marker .number {
+      display: block;
+      font-family: var(--serif);
+      font-size: 4.3rem;
+      line-height: .9;
+      letter-spacing: -.06em;
+    }
+
+    .chapter-marker .label {
+      display: block;
+      max-width: 9rem;
+      margin-top: .8rem;
+      color: var(--muted);
+      font-size: .82rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .chapter-content { max-width: 880px; }
+
+    h2 {
+      max-width: 15ch;
+      font-size: clamp(2.25rem, 5vw, 4.5rem);
+      letter-spacing: -.045em;
+    }
+
+    .lead {
+      max-width: 46rem;
+      margin: 1.15rem 0 0;
+      color: var(--muted);
+      font-family: var(--serif);
+      font-size: 1.23rem;
+      line-height: 1.55;
+    }
+
+    .prose {
+      max-width: 72ch;
+      margin-top: 1.5rem;
+    }
+
+    .prose p { margin: 0 0 1rem; }
+    .prose ul, .prose ol { padding-left: 1.3rem; }
+    .prose li + li { margin-top: .45rem; }
+
+    code {
+      padding: .12em .32em;
+      border: 1px solid rgba(123, 39, 65, .16);
+      border-radius: .4em;
+      color: var(--wine-deep);
+      background: rgba(255, 250, 247, .68);
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+      overflow-wrap: anywhere;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .card {
+      position: relative;
+      padding: 1.25rem;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255, 250, 247, .56);
+    }
+
+    .card h3 {
+      margin-bottom: .55rem;
+      font-size: 1.35rem;
+      letter-spacing: -.02em;
+    }
+
+    .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+    .card .tag {
+      display: inline-flex;
+      margin-bottom: .8rem;
+      padding: .25rem .55rem;
+      border-radius: 999px;
+      color: var(--wine);
+      background: rgba(217, 169, 166, .34);
+      font-size: .75rem;
+      font-weight: 800;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: .9rem;
+      margin-top: 2.2rem;
+    }
+
+    .flow-step {
+      position: relative;
+      min-height: 10.5rem;
+      padding: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: rgba(255, 250, 247, .58);
+    }
+
+    .flow-step strong {
+      display: block;
+      margin-bottom: .45rem;
+      color: var(--wine);
+      font-family: var(--serif);
+      font-size: 1.12rem;
+      line-height: 1.2;
+    }
+
+    .flow-step span {
+      color: var(--muted);
+      font-size: .9rem;
+      line-height: 1.45;
+    }
+
+    .layer-stack {
+      margin-top: 2.2rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 28px;
+      overflow: hidden;
+      background: rgba(255, 250, 247, .48);
+    }
+
+    .layer {
+      display: grid;
+      grid-template-columns: 210px 1fr;
+      gap: 1.5rem;
+      padding: 1.35rem;
+    }
+    .layer + .layer { border-top: 1px solid var(--line); }
+    .layer strong {
+      color: var(--wine);
+      font-family: var(--serif);
+      font-size: 1.25rem;
+    }
+    .layer p { margin: 0; color: var(--muted); }
+
+    table {
+      width: 100%;
+      margin-top: 2rem;
+      border-collapse: collapse;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255, 250, 247, .54);
+      font-size: .94rem;
+    }
+
+    th, td {
+      padding: .9rem .95rem;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--wine);
+      background: rgba(217, 169, 166, .22);
+      font-family: var(--serif);
+      font-size: 1.02rem;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+    td:first-child { font-weight: 750; white-space: nowrap; }
+    td { color: var(--muted); }
+
+    details {
+      margin-top: .8rem;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 250, 247, .5);
+    }
+
+    summary {
+      cursor: pointer;
+      padding: 1rem 1.1rem;
+      color: var(--wine);
+      font-weight: 800;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(123, 39, 65, .16);
+    }
+
+    details .details-body {
+      padding: 0 1.1rem 1.1rem;
+      color: var(--muted);
+    }
+
+    .scenario {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 1.2rem;
+      padding: 1.1rem 0;
+      border-top: 1px solid var(--line);
+    }
+    .scenario:first-of-type { margin-top: 1.6rem; }
+    .scenario strong {
+      color: var(--wine);
+      font-family: var(--serif);
+      font-size: 1.15rem;
+    }
+    .scenario p { margin: 0; color: var(--muted); }
+
+    .command-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .8rem;
+      margin-top: 1.7rem;
+    }
+
+    .command {
+      padding: .9rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #3a2a2d;
+      color: #f8f0ee;
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .86rem;
+      overflow-x: auto;
+    }
+
+    .note {
+      margin-top: 1.6rem;
+      padding: 1rem 1.1rem;
+      border-left: 4px solid var(--amber);
+      border-radius: 0 18px 18px 0;
+      background: rgba(240, 203, 160, .18);
+      color: var(--muted);
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .person {
+      padding: 1.35rem;
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: rgba(255, 250, 247, .56);
+    }
+    .person h3 { font-size: 1.55rem; margin-bottom: .8rem; }
+    .person ul { margin: 0; padding-left: 1.15rem; color: var(--muted); }
+    .person li + li { margin-top: .5rem; }
+
+    footer {
+      padding: 3rem 0 4rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    footer .fin {
+      margin: 0 0 .8rem;
+      color: var(--wine);
+      font-family: var(--serif);
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    @media (max-width: 960px) {
+      header.hero {
+        min-height: auto;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .loop-panel { min-height: 470px; }
+      section.chapter { grid-template-columns: minmax(0, 1fr); }
+      .chapter-marker {
+        position: static;
+        display: flex;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .chapter-marker .number { font-size: 3rem; }
+      .chapter-marker .label { margin-top: 0; }
+      .grid, .flow { grid-template-columns: 1fr; }
+      .flow-step { min-height: auto; }
+    }
+
+    @media (max-width: 680px) {
+      .page { width: min(1180px, calc(100% - 24px)); }
+      h1 { font-size: clamp(2.35rem, 11.5vw, 4.7rem); }
+
+      .loop-panel {
+        min-height: auto;
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+        padding: 1rem;
+        border-radius: 24px;
+      }
+      .loop-panel::before, .loop-panel::after { content: none; }
+      .loop-center {
+        position: relative;
+        left: auto;
+        top: auto;
+        width: 8.5rem;
+        height: 8.5rem;
+        margin: .2rem auto .55rem;
+        transform: none;
+        order: -1;
+      }
+      .orbit-note {
+        position: static;
+        width: auto;
+        font-size: .9rem;
+      }
+      .loop-caption {
+        position: static;
+        margin: .35rem 0 0;
+      }
+
+      .layer, .scenario, .split, .command-list { grid-template-columns: 1fr; }
+      table { display: block; overflow-x: auto; }
+      td:first-child { white-space: normal; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+
+    @media print {
+      body { background: white; }
+      body::before, nav.toc, .hero-actions { display: none; }
+      header.hero { min-height: auto; grid-template-columns: 1fr; }
+      .loop-panel, .card, .layer-stack, table, details { box-shadow: none; break-inside: avoid; }
+      section.chapter { break-inside: avoid-page; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+
+  <div class="page">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="kicker">Mood · внутренняя система агента</p>
+        <h1>Разработка с памятью</h1>
+        <p class="hero-subtitle">Это не набор случайных подсказок. Это управляемая система, которая выбирает нужный опыт для задачи, проверяет результат и превращает ваши замечания в постоянные правила проекта.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#flow">Как проходит задача</a>
+          <a class="button" href="#inventory">Карта скилов</a>
+          <a class="button" href="#your-role">Что делаете вы</a>
+        </div>
+      </div>
+
+      <div class="loop-panel" role="group" aria-label="Цикл системы: задача, маршрутизация, реализация, проверка и обучение">
+        <div class="orbit-note"><strong>Задача</strong>Вы описываете продуктовую цель обычным языком.</div>
+        <div class="orbit-note"><strong>Маршрут</strong>Система выбирает нужные проектные и внешние скилы.</div>
+        <div class="orbit-note"><strong>Проверка</strong>Агент запускает релевантные тесты и честно сообщает, что именно проверено.</div>
+        <div class="orbit-note"><strong>Память</strong>Каждое замечание может стать тестом, правилом, скилом или документацией.</div>
+        <div class="loop-center">код<br>+ память<br>+ контроль</div>
+        <p class="loop-caption">Цикл не заканчивается на ответе агента: он сохраняет уроки в репозитории.</p>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Содержание">
+      <div class="toc-inner">
+        <a href="#flow">Путь задачи</a>
+        <a href="#layers">Слои системы</a>
+        <a href="#inventory">Скилы</a>
+        <a href="#learning">Обучение</a>
+        <a href="#verification">Проверка</a>
+        <a href="#safety">Границы</a>
+        <a href="#scenarios">Сценарии</a>
+        <a href="#your-role">Ваша роль</a>
+        <a href="#files">Файлы</a>
+      </div>
+    </nav>
+
+    <main id="main">
+      <section class="chapter" id="flow">
+        <div class="chapter-marker"><span class="number">01</span><span class="label">Путь одной задачи</span></div>
+        <div class="chapter-content">
+          <h2>Вы формулируете цель. Система выбирает способ.</h2>
+          <p class="lead">Вам не нужно помнить названия скилов. Достаточно сказать, что не работает, что нужно построить или какое качество не устраивает. Маршрутизация уже описана в репозитории.</p>
+
+          <div class="flow" aria-label="Пять этапов обработки задачи">
+            <div class="flow-step"><strong>1. Понять</strong><span>Агент читает запрос, TZ, AGENTS.md и ближайший код. Продуктовые требования важнее общих рекомендаций.</span></div>
+            <div class="flow-step"><strong>2. Направить</strong><span>Правило <code>agent-operating-system.md</code> выбирает доменные скилы: reader, PDF, import, database, visual, performance или release.</span></div>
+            <div class="flow-step"><strong>3. Реализовать</strong><span><code>mood-implementation</code> держит архитектуру, локализацию, темы, изоляцию тяжёлой работы и стиль проекта.</span></div>
+            <div class="flow-step"><strong>4. Проверить</strong><span><code>mood-verify</code> выбирает минимальную, но достаточную матрицу проверки: analyze, unit/widget/migration/reader/PDF/performance.</span></div>
+            <div class="flow-step"><strong>5. Запомнить</strong><span>Если вы поправили агента, <code>mood-feedback-loop</code> превращает замечание в тест, правило, скил или документацию.</span></div>
+          </div>
+
+          <div class="note">Важно: скилы не заменяют мышление. Они задают дисциплину: какие инварианты нельзя нарушать, какие файлы читать, какие проверки считать доказательством.</div>
+        </div>
+      </section>
+
+      <section class="chapter" id="layers">
+        <div class="chapter-marker"><span class="number">02</span><span class="label">Слои под капотом</span></div>
+        <div class="chapter-content">
+          <h2>Иерархия истины</h2>
+          <p class="lead">При конфликте рекомендаций система не усредняет их, а поднимается по иерархии источников.</p>
+
+          <div class="layer-stack">
+            <div class="layer"><strong>1. Продукт</strong><p><code>TZ.md</code>, решения владельца, прототип <code>mood.html</code> и дизайн-документы. Это верхний уровень: офлайн-first, русская UI, приватность, Organic Editorial, производительность.</p></div>
+            <div class="layer"><strong>2. Проектные инварианты</strong><p><code>AGENTS.md</code> хранит короткие стабильные правила: слои архитектуры, ARB-локализация, Drift codegen, токены тем, авторитетный <code>pubspec.lock</code>.</p></div>
+            <div class="layer"><strong>3. Операционная система</strong><p><code>.devin/rules/agent-operating-system.md</code> решает, какие скилы вызывать, какие исключены и когда запускать feedback loop или evolution review.</p></div>
+            <div class="layer"><strong>4. Проектные playbooks</strong><p><code>.devin/skills/</code> содержит конкретные процедуры Mood. Они знают архитектуру читалки, PDF, импорт, миграции, performance budgets и release constraints.</p></div>
+            <div class="layer"><strong>5. Внешние специалисты</strong><p><code>.agents/skills/</code> — официальные Flutter/Dart-скилы. Это справочные специалисты, а не авторитет продукта. При конфликте они проигрывают проектным правилам.</p></div>
+            <div class="layer"><strong>6. Общие скилы</strong><p><code>frontend-design</code>, <code>accessibility</code>, <code>web-design-guidelines</code> применяются только через призму Mood. PyQt и ознакомительные скилы исключены.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="inventory">
+        <div class="chapter-marker"><span class="number">03</span><span class="label">Карта скилов</span></div>
+        <div class="chapter-content">
+          <h2>Двадцать ролей, одна система</h2>
+          <p class="lead">Сейчас в проекте 13 собственных Mood-playbooks и 7 официальных Flutter/Dart-скилов. У каждого есть узкая ответственность.</p>
+
+          <h3 style="margin-top:2rem;font-size:1.7rem">Проектные скилы Mood</h3>
+          <table>
+            <thead><tr><th>Скил</th><th>Когда включается</th><th>Что защищает</th></tr></thead>
+            <tbody>
+              <tr><td><code>mood-implementation</code></td><td>Любая Flutter/Dart-реализация</td><td>Архитектуру слоёв, локализацию, темы, тестируемость, документацию API</td></tr>
+              <tr><td><code>mood-design-review</code></td><td>UI, темы, иконки, тексты и элементы читалки</td><td>Organic Editorial, токены, типографику, состояния и сдержанную мобильную UX</td></tr>
+              <tr><td><code>mood-accessibility-review</code></td><td>Интерактивный и пользовательский UI</td><td>Семантику, контраст, размеры целей касания, масштабирование текста и reduced motion</td></tr>
+              <tr><td><code>mood-verify</code></td><td>Перед завершением нетривиальной работы</td><td>Честные доказательства: какие проверки запущены и что осталось непроверенным</td></tr>
+              <tr><td><code>mood-feedback-loop</code></td><td>Вы поправили, раскритиковали или повторили требование</td><td>Превращение замечания в постоянное исправление, а не в одноразовое извинение</td></tr>
+              <tr><td><code>mood-evolution-review</code></td><td>После важных этапов и накопления уроков</td><td>Консолидацию системы без раздувания и противоречий</td></tr>
+              <tr><td><code>mood-reader-engine</code></td><td>EPUB/FB2/TXT, foliate, WebView, CFI, selection, search</td><td>CFI как источник истины, локальный bridge, отменяемый поиск и корректную семантику глав</td></tr>
+              <tr><td><code>mood-pdf-engine</code></td><td>pdfrx, OCR, текстовый слой, PDF highlights/search</td><td>Page-based locations, normalized rects, контролируемые ошибки и оригинальное отображение скана</td></tr>
+              <tr><td><code>mood-import-formats</code></td><td>Импорт книг, метаданные, обложки, дубликаты, повреждённые/DRM-файлы</td><td>SHA-256-дубликаты, выполнение в isolate, очистку после ошибки и понятные русские сообщения</td></tr>
+              <tr><td><code>mood-db-migrations</code></td><td>Drift-схема, репозитории, формат backup-данных</td><td>Сохранность прогресса, закладок, цитат, настроек и ссылочной целостности</td></tr>
+              <tr><td><code>mood-visual-regression</code></td><td>Golden-тесты, скриншоты, сравнение с прототипом</td><td>Детерминированные snapshot-тесты и дисциплину обновления эталонов</td></tr>
+              <tr><td><code>mood-performance-budget</code></td><td>Старт, открытие книги, перелистывание, импорт больших файлов</td><td>Бюджеты TZ: ≤2 сек холодный старт, ≤1.5 сек открытие, 60fps, 5MB+ без блокировки UI</td></tr>
+              <tr><td><code>mood-release-readiness</code></td><td>Release candidate, подпись, CI, privacy, готовность магазинов</td><td>Секреты, versionCode, privacy policy, store assets и границу между действиями агента и владельца</td></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top:2.2rem;font-size:1.7rem">Официальные Flutter/Dart-скилы</h3>
+          <div class="grid">
+            <div class="card"><span class="tag">unit</span><h3>dart-add-unit-test</h3><p>Помогает создавать маленькие регрессионные тесты для чистой логики.</p></div>
+            <div class="card"><span class="tag">analysis</span><h3>dart-run-static-analysis</h3><p>Формализует работу с <code>dart analyze</code> и механическими исправлениями.</p></div>
+            <div class="card"><span class="tag">widget</span><h3>flutter-add-widget-test</h3><p>Покрывает отдельные компоненты, отрисовку и пользовательские события.</p></div>
+            <div class="card"><span class="tag">flow</span><h3>flutter-add-integration-test</h3><p>Помогает превращать пользовательские сценарии в постоянные integration-тесты.</p></div>
+            <div class="card"><span class="tag">layout</span><h3>flutter-build-responsive-layout</h3><p>Поддерживает планшет, landscape и адаптивные constraints без поломки phone-first UI.</p></div>
+            <div class="card"><span class="tag">debug</span><h3>flutter-fix-layout-issues</h3><p>Даёт дисциплину для overflow, unbounded height/width и RenderFlex-ошибок.</p></div>
+            <div class="card"><span class="tag">data</span><h3>flutter-implement-json-serialization</h3><p>Полезен для простых JSON-моделей, например backup/export структур.</p></div>
+          </div>
+
+          <div class="note">Внешние скилы установлены копиями и закреплены в <code>skills-lock.json</code> на конкретном коммите. Это делает окружение воспроизводимым и позволяет проверять целостность через <code>npx skills install --dry-run</code>.</div>
+        </div>
+      </section>
+
+      <section class="chapter" id="learning">
+        <div class="chapter-marker"><span class="number">04</span><span class="label">Как система учится</span></div>
+        <div class="chapter-content">
+          <h2>Замечание не исчезает в чате</h2>
+          <p class="lead">Самая важная часть системы — не генерация кода, а память о качестве. Если вы один раз поправили агента, система должна сделать повторение ошибки менее вероятным.</p>
+
+          <div class="prose">
+            <p>Когда вы пишете что-то вроде «ты опять не проверил», «это не соответствует прототипу», «не трогай миграции так» или «почему строка не в ARB», запускается следующий процесс:</p>
+            <ol>
+              <li><strong>Классификация.</strong> Это bug, UX-ошибка, пробел в проверке, нарушение архитектуры, проблема документации или конфликт правил?</li>
+              <li><strong>Причина.</strong> Агент ищет корень проблемы, а не только исправляет симптом.</li>
+              <li><strong>Минимальное постоянное исправление.</strong> Выбирается самый маленький долговечный артефакт: regression-тест, scoped rule, обновление skill, invariant в AGENTS.md или документация.</li>
+              <li><strong>Запись в журнал.</strong> В <code>docs/agent-improvement/feedback-log.md</code> фиксируются триггер, контекст, гипотеза о причине, исправление и защита от повторения.</li>
+              <li><strong>Проверка защиты.</strong> Если урок можно превратить в исполняемую проверку, он не должен оставаться только прозой.</li>
+            </ol>
+          </div>
+
+          <details open>
+            <summary>Пример уже записанного урока</summary>
+            <div class="details-body">
+              <p>Во время установки внешних скилов whitespace-normalization изменил upstream-копии. Казалось бы, это безобидная правка, но <code>skills-lock.json</code> перестал считать их соответствующими lock-файлу.</p>
+              <p>Урок был не просто исправлен: в <code>mood-evolution-review</code> добавлено правило не вносить Mood-specific изменения в <code>.agents/skills</code>, а в <code>mood-verify</code> добавлена проверка <code>npx skills install --dry-run</code>.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>Зачем нужен evolution review</summary>
+            <div class="details-body">
+              <p>Если записывать каждое замечание как новое правило, система быстро станет противоречивой и раздутой. <code>mood-evolution-review</code> периодически смотрит на журнал, объединяет повторяющиеся уроки, удаляет устаревшее и оставляет в <code>AGENTS.md</code> только короткие стабильные инварианты.</p>
+              <p>То есть feedback loop захватывает урок сразу, а evolution review следит за здоровьем всей системы со временем.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="chapter" id="verification">
+        <div class="chapter-marker"><span class="number">05</span><span class="label">Проверка и доказательства</span></div>
+        <div class="chapter-content">
+          <h2>«Готово» должно что-то значить</h2>
+          <p class="lead">Агент обязан различать код, который компилируется, код, который прошёл тесты, и поведение, которое реально проверено на устройстве. Это разные уровни доказательства.</p>
+
+          <table>
+            <thead><tr><th>Тип изменения</th><th>Минимальная проверка</th></tr></thead>
+            <tbody>
+              <tr><td>Любой Dart-код</td><td><code>flutter analyze</code> и точечные тесты изменённого поведения</td></tr>
+              <tr><td>Bug fix</td><td>Regression-тест или точная проверка воспроизведения, затем точечные тесты</td></tr>
+              <tr><td>UI/widget</td><td>Widget-тесты; визуальный скриншот, golden или ручная проверка, если доступно</td></tr>
+              <tr><td>User-facing strings</td><td>Правка ARB, <code>flutter gen-l10n</code>, analyze/test затронутого UI</td></tr>
+              <tr><td>Drift schema</td><td><code>dart run build_runner build</code>, migration/repository-тесты и объяснение сохранности данных</td></tr>
+              <tr><td>Import/parser</td><td>Тесты на fixtures/corpus, включая повреждённые, дублирующиеся и большие файлы, когда это относится к задаче</td></tr>
+              <tr><td>EPUB/FB2 reader</td><td>Reader-тесты плюс проверка на реалистичном контенте, когда доступно</td></tr>
+              <tr><td>PDF</td><td>PDF-тесты плюс типичные текстовые/сканированные варианты, когда доступно</td></tr>
+              <tr><td>Agent instructions</td><td>JSON/YAML validation, обнаружение скилов, <code>npx skills install --dry-run</code>, <code>git diff --check</code></td></tr>
+              <tr><td>Изменение, влияющее на релиз</td><td>Debug APK build, если практично</td></tr>
+            </tbody>
+          </table>
+
+          <div class="command-list" aria-label="Базовые команды проекта">
+            <div class="command">flutter analyze</div>
+            <div class="command">flutter test</div>
+            <div class="command">flutter gen-l10n</div>
+            <div class="command">dart run build_runner build</div>
+            <div class="command">flutter test test/&lt;targeted_test&gt;.dart</div>
+            <div class="command">npx skills install --dry-run</div>
+          </div>
+
+          <div class="note">Если агент не проверял реальное устройство, screen reader, iOS или визуальный результат, он обязан прямо это сказать. Нельзя округлять «не проверено» до «работает».</div>
+        </div>
+      </section>
+
+      <section class="chapter" id="safety">
+        <div class="chapter-marker"><span class="number">06</span><span class="label">Границы и безопасность</span></div>
+        <div class="chapter-content">
+          <h2>Автономность без потери контроля</h2>
+          <p class="lead">Система должна двигаться быстро, но не должна молча выполнять опасные действия. Поэтому разрешения разделены на три зоны.</p>
+
+          <div class="grid">
+            <div class="card"><span class="tag">allow</span><h3>Можно свободно</h3><p>Анализ, тесты, codegen, локализация, debug build, read-only git и проверка lock-файла. Это безопасная рабочая зона.</p></div>
+            <div class="card"><span class="tag">ask</span><h3>Нужно спросить</h3><p>Добавление зависимостей, установка/обновление skills, коммиты и push. Здесь меняется долгоживущее состояние проекта.</p></div>
+            <div class="card"><span class="tag">deny</span><h3>Запрещено</h3><p>Разрушительные shell-команды, запись секретов, key properties, keystore/JKS и другие действия с высоким риском.</p></div>
+          </div>
+
+          <div class="prose">
+            <p>Отдельная граница — реальные внешние эффекты. Публикация в магазине, загрузка артефактов, ротация секретов, отправка данных, платежи и разрушительные операции с базой не являются частью обычной автономии. Даже если технически команда доступна, агент должен остановиться и спросить.</p>
+            <p>При этом система не должна быть хрупкой от паранойи. Она разрешает нормальную разработку: analyze, tests, codegen, build и чтение git-истории.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="scenarios">
+        <div class="chapter-marker"><span class="number">07</span><span class="label">Как это выглядит в работе</span></div>
+        <div class="chapter-content">
+          <h2>Один запрос — разные специалисты</h2>
+          <p class="lead">Вам не нужно знать, какой playbook вызвать. Но полезно видеть, что происходит внутри.</p>
+
+          <div class="scenario"><strong>Сломался CFI после смены шрифта</strong><p>Агент использует <code>mood-reader-engine</code>: проверяет CFI/quote fallback, chapterIndex vs tocItemId, bridge replay, forward/backward navigation. Затем добавляет regression-тест и запускает reader-тесты.</p></div>
+          <div class="scenario"><strong>Поиск в скане PDF</strong><p>Включается <code>mood-pdf-engine</code>: отделяет текстовый слой от OCR, проверяет cache key, normalized rects и cancellation. Скан не перерисовывается — OCR остаётся аналитическим слоем.</p></div>
+          <div class="scenario"><strong>Новое поле в закладках</strong><p><code>mood-db-migrations</code> требует увеличения schema version, ветки миграции, build_runner и теста, который стартует со старой SQLite-схемы и доказывает сохранность пользовательских строк.</p></div>
+          <div class="scenario"><strong>Поменялся вид empty state</strong><p><code>mood-design-review</code> проверяет Organic Editorial, тексты и состояния; <code>mood-accessibility-review</code> — semantics, contrast и text scaling; <code>mood-visual-regression</code> решает, нужен ли golden-тест или осознанное обновление эталона.</p></div>
+          <div class="scenario"><strong>Импорт большой FB2 стал медленным</strong><p><code>mood-import-formats</code> и <code>mood-performance-budget</code> разделяют корректность и стоимость: isolate, progress, duplicate behavior, corpus benchmark, затем честный отчёт о среде измерения.</p></div>
+          <div class="scenario"><strong>Подготовка release candidate</strong><p><code>mood-release-readiness</code> проверяет versionCode, privacy URL, CI secrets naming, store assets и блокеры, которые может снять только владелец. Публикация всё равно остаётся действием владельца.</p></div>
+        </div>
+      </section>
+
+      <section class="chapter" id="your-role">
+        <div class="chapter-marker"><span class="number">08</span><span class="label">Разделение труда</span></div>
+        <div class="chapter-content">
+          <h2>Вы ведёте продукт. Система держит дисциплину.</h2>
+          <p class="lead">Автономная система не отменяет вашу роль владельца. Она уменьшает цену контроля качества и повторяющихся объяснений.</p>
+
+          <div class="split">
+            <div class="person">
+              <h3>Вы делаете</h3>
+              <ul>
+                <li>ставите продуктовые цели и приоритеты;</li>
+                <li>оцениваете, нравится ли результат как продукт;</li>
+                <li>поправляете агента, когда он ошибся;</li>
+                <li>принимаете решения о коммитах, релизах, публикации и секретах;</li>
+                <li>выполняете в Google Play, RuStore и App Store шаги, доступные только владельцу;</li>
+              </ul>
+            </div>
+            <div class="person">
+              <h3>Система делает</h3>
+              <ul>
+                <li>выбирает релевантные правила и специализированные скилы;</li>
+                <li>держит архитектуру, локализацию, токены и форматные инварианты;</li>
+                <li>запускает подходящие проверки и честно сообщает доказательства;</li>
+                <li>превращает замечания в тесты, правила, скилы и документацию;</li>
+                <li>следит за целостностью внешних skills через lock-файл.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="note">Самый полезный ваш вклад — конкретная обратная связь. Фраза «это не по прототипу: отступ и визуальный вес кнопки не те» даже ценнее, чем просто «плохо», потому что её можно превратить в постоянное правило дизайна или regression-тест.</div>
+        </div>
+      </section>
+
+      <section class="chapter" id="files">
+        <div class="chapter-marker"><span class="number">09</span><span class="label">Где что лежит</span></div>
+        <div class="chapter-content">
+          <h2>Карта файлов</h2>
+          <p class="lead">Система намеренно живёт в репозитории, а не в памяти одного чата. Её можно читать, ревьюить, коммитить и развивать как обычный код.</p>
+
+          <table>
+            <thead><tr><th>Путь</th><th>Назначение</th></tr></thead>
+            <tbody>
+              <tr><td><code>AGENTS.md</code></td><td>Короткие стабильные правила проекта и основные команды.</td></tr>
+              <tr><td><code>.devin/config.json</code></td><td>Permissions, отключение посторонних конфигов, разрешённые/запрещённые команды.</td></tr>
+              <tr><td><code>.devin/rules/agent-operating-system.md</code></td><td>Маршрутизация скилов, исключения и политика саморазвития.</td></tr>
+              <tr><td><code>.devin/skills/</code></td><td>13 проектных playbooks Mood. Здесь живут адаптации именно под этот продукт.</td></tr>
+              <tr><td><code>.agents/skills/</code></td><td>7 официальных Flutter/Dart-скилов, установленных как копии.</td></tr>
+              <tr><td><code>skills-lock.json</code></td><td>Воспроизводимая фиксация источника и коммита внешних skills.</td></tr>
+              <tr><td><code>.gitattributes</code></td><td>Разрешает намеренные Markdown hard breaks в upstream-копиях skills, чтобы whitespace-очистка не разрушала целостность lock-файла.</td></tr>
+              <tr><td><code>docs/agent-improvement/feedback-log.md</code></td><td>Память обратной связи: триггер, причина, постоянное исправление и защита от повторения.</td></tr>
+              <tr><td><code>docs/agent-system.html</code></td><td>Этот визуальный документ.</td></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top:2rem;font-size:1.7rem">Простые правила поддержки</h3>
+          <div class="prose">
+            <ul>
+              <li>Не редактируйте внешние <code>.agents/skills</code> под Mood. Проектные уточнения добавляйте в <code>.devin/skills</code>.</li>
+              <li>После изменения agent instructions запускайте validation и lock check.</li>
+              <li>Не раздувайте <code>AGENTS.md</code>: подробные процедуры должны жить в skills.</li>
+              <li>Если правило можно проверить командой или тестом, постепенно превращайте его в executable check.</li>
+              <li>После крупных milestones запускайте evolution review и удаляйте устаревшие инструкции.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="fin">Mood agent system</p>
+      <p>Документ описывает состояние системы на момент установки: 13 проектных скилов, 7 внешних Flutter/Dart-скилов, routing rules, permissions и feedback memory. Источник истины — репозиторий, а не этот HTML: при расхождении читайте файлы в <code>.devin/</code>, <code>.agents/</code> и <code>docs/agent-improvement/</code>.</p>
+    </footer>
+  </div>
+</body>
+</html>

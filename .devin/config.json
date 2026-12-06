@@ -1,0 +1,48 @@
+{
+  "read_config_from": {
+    "cursor": false,
+    "windsurf": false,
+    "copilot": false,
+    "codex": false,
+    "kiro": false,
+    "opencode": false,
+    "zed": false
+  },
+  "permissions": {
+    "allow": [
+      "Exec(flutter analyze)",
+      "Exec(flutter test)",
+      "Exec(flutter gen-l10n)",
+      "Exec(flutter pub get)",
+      "Exec(flutter build apk --debug)",
+      "Exec(flutter build ios --debug --no-codesign)",
+      "Exec(dart analyze)",
+      "Exec(dart format)",
+      "Exec(dart run build_runner build)",
+      "Exec(git status)",
+      "Exec(git diff)",
+      "Exec(git log)",
+      "Exec(git show)",
+      "Exec(npx skills install --dry-run)",
+      "Exec(npx skills install --dry-run --json)",
+      "Exec(npx skills list)",
+      "Exec(npx skills list --json)"
+    ],
+    "ask": [
+      "Exec(flutter pub add)",
+      "Exec(dart pub add)",
+      "Exec(npx skills add)",
+      "Exec(npx skills update)",
+      "Exec(git commit)",
+      "Exec(git push)"
+    ],
+    "deny": [
+      "Exec(rm)",
+      "Exec(sudo)",
+      "Write(.env*)",
+      "Write(android/key.properties)",
+      "Write(**/*.keystore)",
+      "Write(**/*.jks)"
+    ]
+  }
+}

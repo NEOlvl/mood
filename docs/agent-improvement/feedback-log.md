@@ -1,0 +1,42 @@
+# Mood agent feedback log
+
+This log is the memory of the project's self-improving development system. It records user corrections and quality remarks, then tracks what durable artifact changed because of them: tests, skills, rules, documentation, or verification steps.
+
+Every entry must lead to one of three outcomes:
+
+1. a durable improvement was applied;
+2. the item is open and needs a decision;
+3. the item was intentionally not promoted to permanent guidance, with a reason.
+
+## Open improvements
+
+_None yet._
+
+## Promoted or applied improvements
+
+- 2026-12-06 — Initial self-improvement system created at the user's request. Canonical playbooks live in `.devin/skills/`; routing and exclusion rules live in `.devin/rules/agent-operating-system.md` and `AGENTS.md`. `/mood-feedback-loop` captures lessons as they happen; `/mood-evolution-review` consolidates them over time.
+- 2026-12-06 — Domain playbooks added for reader/PDF/import/database/visual/performance/release work, and official Flutter/Dart specialist skills were installed project-locally in `.agents/skills/` with `skills-lock.json`. External skills are routing references, while Mood-specific adaptations remain in `.devin/` so upstream copies can be compared or updated.
+
+## Entries
+
+Add newest entries at the top using the format from `.devin/skills/mood-feedback-loop/SKILL.md`.
+
+### 2026-12-06 — external skill copies must remain lock-verifiable
+
+- Trigger: internal validation during installation; whitespace normalization made five `.agents/skills` copies differ from `skills-lock.json`
+- Context: project-level installation of official Flutter/Dart skills
+- Type: verification gap / dependency integrity
+- Root cause hypothesis: upstream skill files contain formatting details that are part of the lock verification input, so even harmless whitespace edits make installed copies diverge
+- Durable fix: restored exact upstream copies, added the rule that Mood-specific adaptations belong in `.devin/` rather than upstream copies, and added `npx skills install --dry-run` to `/mood-verify`
+- Recurrence guard: after installing or updating external skills, verify lock integrity before reporting completion
+- Status: applied
+
+### 2026-12-06 — accessibility skill was not discoverable
+
+- Trigger: internal validation during bootstrap; `mood-accessibility-review` did not appear in skill search results
+- Context: initial creation of `.devin/skills/`
+- Type: skill gap / verification gap
+- Root cause hypothesis: the YAML description contained an unquoted colon followed by a space, so the frontmatter was not parsed as intended
+- Durable fix: rewrote the description without the problematic colon and added agent-instruction validation to `/mood-verify`
+- Recurrence guard: validate YAML frontmatter, JSON config, skill discovery, and `git diff --check` after changing `.devin` instructions
+- Status: applied

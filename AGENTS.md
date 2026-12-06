@@ -28,3 +28,10 @@ On this Windows machine the SDK was installed outside the repository at `C:\dev\
 - Do not use raw colors in screens. Use `MoodThemeTokens`, `ReaderThemeTokens` and `MoodLayoutTokens`.
 - Direct dependency versions must be released at least 7 days before adoption; `pubspec.lock` is authoritative for reproducible installs.
 - EPUB/FB2/PDF engine dependencies are intentionally deferred until their implementation stages.
+
+## Agent operating system
+
+- Follow `.devin/rules/agent-operating-system.md` in every session. Canonical project playbooks live in `.devin/skills/`; invoke them when relevant rather than relying on memory. If slash invocation is unavailable, read the relevant `SKILL.md` directly.
+- Use `context7-mcp` for current library/API documentation. Use `frontend-design` and `accessibility` as source checklists, applied through the Mood-specific project skills. Use `web-design-guidelines` only for `mood.html` or other actual web artifacts.
+- Do not use `pyqt6-ui-development-rules` or `hi-i-m-devin` in this project unless explicitly asked about those skills.
+- Treat every user correction as a defect in the development system, not only in the immediate output: invoke `mood-feedback-loop`, log the feedback, and improve the smallest appropriate rule, skill, test, or documentation artifact in the same turn unless the user says not to.
