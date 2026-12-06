@@ -35,3 +35,10 @@ On this Windows machine the SDK was installed outside the repository at `C:\dev\
 - Use `context7-mcp` for current library/API documentation. Use `frontend-design` and `accessibility` as source checklists, applied through the Mood-specific project skills. Use `web-design-guidelines` only for `mood.html` or other actual web artifacts.
 - Do not use `pyqt6-ui-development-rules` or `hi-i-m-devin` in this project unless explicitly asked about those skills.
 - Treat every user correction as a defect in the development system, not only in the immediate output: invoke `mood-feedback-loop`, log the feedback, and improve the smallest appropriate rule, skill, test, or documentation artifact in the same turn unless the user says not to.
+
+## Android notes
+
+- Emulator: AVD `mood_api34` (`%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe -avd mood_api34`). In Git Bash set `MSYS_NO_PATHCONV=1` before `adb push/shell` with `/sdcard/...` paths.
+- Release signing: copy `upload-keystore.jks` and `key.properties` into `android/` (gitignored). The keystore is PKCS12, so `keyPassword` must equal `storePassword`.
+- Launcher icons: only `IconAliasLight` (manifest default) and `IconAliasDark` exist. Never make the alias used for the first launch disabled at startup, or the task drops to the home screen.
+- `allowBackup` is `false` (privacy policy: data stays on device; use the in-app backup export).
