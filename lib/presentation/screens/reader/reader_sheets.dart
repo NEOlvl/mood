@@ -350,7 +350,10 @@ class ViewSheetContent extends StatelessWidget {
     // theme itself (light/sepia/dark), not the app-theme-adapted variant:
     // the copper/slate application accents read as foreign inside the
     // reader's own warm palette.
-    final controlTokens = ReaderThemeTokens.forKind(settings.themeKind, appThemeId: appThemeId);
+    final controlTokens = ReaderThemeTokens.forKind(
+      settings.themeKind,
+      appThemeId: appThemeId,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,7 +465,10 @@ class ViewSheetContent extends StatelessWidget {
                     ReaderThemeKind.sepia => l10n.readerThemeSepia,
                     ReaderThemeKind.dark => l10n.readerThemeDark,
                   },
-                  swatch: ReaderThemeTokens.forKind(kind, appThemeId: appThemeId),
+                  swatch: ReaderThemeTokens.forKind(
+                    kind,
+                    appThemeId: appThemeId,
+                  ),
                   selected: settings.themeKind == kind,
                   tokens: controlTokens,
                   onTap: () => onThemeKind(kind),

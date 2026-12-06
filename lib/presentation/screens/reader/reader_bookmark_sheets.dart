@@ -201,7 +201,9 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
                     onTap: () {
                       setState(() {
                         _selectedColorOrNull =
-                            MoodBookmarkPalette.canonicalStoredColor(option.hex);
+                            MoodBookmarkPalette.canonicalStoredColor(
+                              option.hex,
+                            );
                       });
                     },
                   ),
@@ -295,7 +297,8 @@ class _BookmarkEditorSheetState extends State<BookmarkEditorSheet> {
 
   bool get _showsColorPicker => widget.onSaveWithColor != null;
 
-  bool get _usesDarkSwatches => widget.tokens.background.computeLuminance() < 0.35;
+  bool get _usesDarkSwatches =>
+      widget.tokens.background.computeLuminance() < 0.35;
 
   bool _isSelected(BookmarkColorOption option) {
     final selected = _selectedColorOrNull;
