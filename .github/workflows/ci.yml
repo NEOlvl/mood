@@ -106,6 +106,13 @@ jobs:
       - name: Generate Drift code
         run: dart run build_runner build
 
+      - name: Update CocoaPods specs
+        # The runner image caches CDN shards of the trunk specs repo and they
+        # are only re-validated during a repo update. Without this step pod
+        # install resolves against stale shards and fails with "specs
+        # repository is too out-of-date".
+        run: pod repo update
+
       - name: Build iOS app without signing
         run: flutter build ios --debug --no-codesign
 
