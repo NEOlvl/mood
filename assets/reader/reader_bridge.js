@@ -69,7 +69,6 @@ const buildCSS = cfg => `
         color: ${cfg.text} !important;
         font-family: ${FONT_FAMILIES[cfg.fontFamily] ?? FONT_FAMILIES.literata} !important;
     }
-    }
     p, li, blockquote, dd, td, div, span {
         line-height: ${cfg.lineHeight} !important;
         color: ${cfg.text} !important;

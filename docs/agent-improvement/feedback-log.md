@@ -40,3 +40,13 @@ Add newest entries at the top using the format from `.devin/skills/mood-feedback
 - Durable fix: rewrote the description without the problematic colon and added agent-instruction validation to `/mood-verify`
 - Recurrence guard: validate YAML frontmatter, JSON config, skill discovery, and `git diff --check` after changing `.devin` instructions
 - Status: applied
+
+### 2026-12-07 — line-height setting did nothing because of a stray CSS brace
+
+- Trigger: user report; "Плотно/Обычно/Свободно" in the reader had no visible effect
+- Context: reader typography settings in `assets/reader/reader_bridge.js` `buildCSS`
+- Type: product bug / verification gap
+- Root cause hypothesis: a stray closing brace after the `body` block glued into the `p, li, ...` selector, making it invalid, so the CSS parser dropped the entire rule carrying `line-height`
+- Durable fix: removed the stray brace; added `test/reader_css_test.dart`, which scans the buildCSS template and requires balanced braces plus the line-height rule; negative control confirmed the test fails with the stray brace present
+- Recurrence guard: reader CSS/JS template edits must be followed by `flutter test test/reader_css_test.dart` and an emulator check of the affected setting
+- Status: applied
