@@ -475,6 +475,9 @@ export class Paginator extends HTMLElement {
     #margin = 0
     #index = -1
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
+    #anchorViewIndex = null
+    #layoutSettleUntil = 0
+    #layoutSettleTimer = null
     #locked = false // while true, prevent any further navigation
     #styles
     #styleMap = new WeakMap()
@@ -1020,6 +1023,25 @@ export class Paginator extends HTMLElement {
             if (!desired.has(index) && !this.#loadingViews.has(index))
                 this.#releaseContinuousView(index)
     }
+    // After a relayout the exact same text must stay under the same viewport
+    // line even though the sections around it keep changing height. Re-apply
+    // the anchor whenever a section re-measures, debounced, until the layout
+    // has been quiet or the deadline passes. A deliberate user scroll cancels
+    // the settle so reading is never yanked back.
+    #armLayoutSettle() {
+        if (!this.scrolled) return
+        this.#layoutSettleUntil = performance.now() + 2500
+        this.#scheduleLayoutSettle()
+    }
+    #scheduleLayoutSettle() {
+        if (!this.scrolled || this.#layoutSettleTimer != null) return
+        if (performance.now() > this.#layoutSettleUntil) return
+        this.#layoutSettleTimer = setTimeout(() => {
+            this.#layoutSettleTimer = null
+            if (!this.scrolled || performance.now() > this.#layoutSettleUntil) return
+            this.#scrollToAnchor(this.#anchor, 'anchor')
+        }, 120)
+    }
     #onContinuousExpand(index) {
         const view = this.#views.get(index)
         if (!view) return
@@ -1033,6 +1055,7 @@ export class Paginator extends HTMLElement {
                 this.#setContinuousPosition(position + size - previous)
         }
         this.#scheduleContinuousFill()
+        this.#scheduleLayoutSettle()
     }
     #prepareContinuousTarget(index) {
         const keep = new Set([index])
@@ -1243,6 +1266,11 @@ export class Paginator extends HTMLElement {
             for (const [, view] of this.#views)
                 if (view.document) view.render(layout)
             this.#scrollToAnchor(this.#anchor)
+            // The sections re-measure asynchronously after a relayout
+            // (webfonts, images, resize observers). The first anchor scroll
+            // above therefore lands on intermediate geometry; keep re-anchoring
+            // as the strip settles or the text visibly drifts up/down.
+            this.#armLayoutSettle()
             this.#scheduleContinuousFill()
             return
         }
@@ -1348,6 +1376,7 @@ export class Paginator extends HTMLElement {
         })
     }
     #onTouchStart(e) {
+        this.#layoutSettleUntil = 0
         const touch = e.changedTouches[0]
         if (isScreenEdgeGesture(touch?.screenX)) {
             this.#touchState = null
@@ -1461,8 +1490,13 @@ export class Paginator extends HTMLElement {
     }
     async #scrollToRect(rect, reason) {
         if (this.scrolled) {
-            const localOffset = this.#getRectMapper(this.#view)(rect).left
-            const viewOffset = this.#views.size ? this.#getViewOffset(this.#primaryIndex) : 0
+            // The anchor range can live in a section other than the primary
+            // one (near a chapter boundary); measuring against the wrong
+            // section pushes the text up or down by the height difference.
+            const index = this.#anchorViewIndex ?? this.#primaryIndex
+            const view = (this.#views.size ? this.#views.get(index) : null) ?? this.#view
+            const localOffset = this.#getRectMapper(view)(rect).left
+            const viewOffset = this.#views.size ? this.#getViewOffset(index) : 0
             return this.#scrollTo(viewOffset + localOffset, reason)
         }
         const offset = this.#getRectMapper()(rect).left
@@ -1550,8 +1584,10 @@ export class Paginator extends HTMLElement {
         if (!range) return
         this.#lastVisibleRange = range
         // don't set new anchor if relocation was to scroll to anchor
-        if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
+        if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor') {
             this.#anchor = range
+            this.#anchorViewIndex = this.scrolled ? index : null
+        }
 
         const detail = { reason, range, index }
         if (this.scrolled) {
