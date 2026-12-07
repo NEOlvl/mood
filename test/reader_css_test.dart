@@ -17,7 +17,6 @@ void main() {
 
     var depth = 0;
     var i = start + marker.length;
-    var sawLineHeight = false;
     final buffer = StringBuffer();
     while (i < source.length) {
       final ch = source[i];
