@@ -13,7 +13,7 @@ trigger: always_on
 - When the user corrects, criticizes, rejects, or repeats a requirement, immediately use `/mood-feedback-loop`.
 - After significant milestones, before release-quality passes, or when the feedback log accumulates related entries, use `/mood-evolution-review` to consolidate the instruction system.
 - For library, framework, platform, or package API uncertainty, use `context7-mcp` before coding; do not guess APIs.
-- Use `frontend-design` and `accessibility` as source checklists, but apply them through the Mood-specific skills above. Use `web-design-guidelines` only for actual web artifacts such as `mood.html`.
+- Use `frontend-design` and `accessibility` as source checklists, but apply them through the Mood-specific skills above. Use `web-design-guidelines` only for actual web artifacts such as `docs/prototype/mood.html`.
 - If slash invocation is unavailable because the workspace was opened from the parent directory, read the corresponding `.devin/skills/<name>/SKILL.md` file and follow it directly.
 
 ## Domain routing

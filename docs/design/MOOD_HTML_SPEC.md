@@ -1,6 +1,6 @@
-# Спецификация прототипа `mood.html`
+# Спецификация прототипа `docs/prototype/mood.html`
 
-`mood.html` — один самодостаточный файл на 3055 строк: HTML, встроенный `<style>` и встроенный `<script>`. Отдельных `.css` и `.js` файлов нет. Внешние ресурсы только два: Google Fonts и обложки Open Library. Ниже полное описание, по которому можно воспроизвести прототип.
+`docs/prototype/mood.html` — один самодостаточный файл на 3055 строк: HTML, встроенный `<style>` и встроенный `<script>`. Отдельных `.css` и `.js` файлов нет. Внешние ресурсы только два: Google Fonts и обложки Open Library. Ниже полное описание, по которому можно воспроизвести прототип.
 
 ---
 
@@ -327,8 +327,8 @@
 # 10. Внешние файлы проекта, связанные с прототипом
 В корне репозитория рядом лежат:
 - `TZ.md` и `README.md` — техническое задание и описание (не разбирались при составлении этой спецификации);
-- `make_shots.py` и папка `shots/` — скриншоты прототипа;
-- `lib/` и `pubspec.yaml` — Flutter-реализация. Приложение Mood на Flutter 3.50, слои `presentation/application/domain/data`, Drift для БД, локализация `lib/l10n/app_ru.arb`. Цвета там берутся из токенов `MoodThemeTokens`, `ReaderThemeTokens`, `MoodLayoutTokens`, а не задаются «сырыми» значениями (см. `AGENTS.md`). `mood.html` служит дизайн-эталоном для неё.
+- `docs/prototype/make_shots.py` и папка `shots/` — скриншоты прототипа;
+- `lib/` и `pubspec.yaml` — Flutter-реализация. Приложение Mood на Flutter 3.50, слои `presentation/application/domain/data`, Drift для БД, локализация `lib/l10n/app_ru.arb`. Цвета там берутся из токенов `MoodThemeTokens`, `ReaderThemeTokens`, `MoodLayoutTokens`, а не задаются «сырыми» значениями (см. `AGENTS.md`). `docs/prototype/mood.html` служит дизайн-эталоном для неё.
 
 ---
 

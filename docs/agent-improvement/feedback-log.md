@@ -60,3 +60,13 @@ Add newest entries at the top using the format from `.devin/skills/mood-feedback
 - Durable fix: iOS job now runs on workflow_dispatch/tags only, with the blocker documented in the workflow; documented fix path (plugin fork with SPM layout) for when iOS becomes a real target
 - Recurrence guard: re-enable per-push iOS builds only after the plugin SPM layout is fixed and verified green
 - Status: applied
+
+### 2026-12-07 — scroll regression automation deferred deliberately
+
+- Trigger: backlog item "regression coverage for continuous-scroll thrashing"
+- Context: the bug was a dynamic interaction (async section loading vs trim races), not a pure-function error
+- Type: verification gap / cost-benefit decision
+- Root cause hypothesis: meaningful coverage requires browser-level or emulator-in-CI infrastructure the project does not have yet; extracting pure helpers would cover only index arithmetic and requires risky refactoring of the just-fixed pager
+- Durable fix: documented manual QA script `docs/qa/reader-scroll-regression.md` covering thrashing, style-change position stability, and selection/bookmarks in scroll mode
+- Recurrence guard: run the script after every paginator/bridge change; revisit automation when emulator-in-CI lands
+- Status: applied (manual coverage), automation deferred

@@ -3,9 +3,10 @@
 import pathlib
 from playwright.sync_api import sync_playwright
 
-OUT = pathlib.Path(r'C:\dev\moode\shots\new')
+HERE = pathlib.Path(__file__).resolve().parent
+OUT = HERE / 'shots' / 'new'
 OUT.mkdir(parents=True, exist_ok=True)
-URL = 'file:///C:/dev/moode/mood.html'
+URL = (HERE / 'mood.html').as_uri()
 
 with sync_playwright() as p:
     browser = p.chromium.launch()

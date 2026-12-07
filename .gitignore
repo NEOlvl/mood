@@ -36,7 +36,7 @@ coverage/
 __pycache__/
 
 # Local verification screenshots
-/shots/
+/docs/prototype/shots/
 
 # Symbolication / obfuscation
 app.*.symbols

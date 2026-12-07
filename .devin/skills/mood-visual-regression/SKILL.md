@@ -24,7 +24,7 @@ The TZ asks for golden tests, but the project does not yet have broad `matchesGo
 
 Useful references:
 
-- Prototype/spec: `mood.html`, `docs/design/MOOD_HTML_SPEC.md`, `docs/design/theme-spec.md`
+- Prototype/spec: `docs/prototype/mood.html`, `docs/design/MOOD_HTML_SPEC.md`, `docs/design/theme-spec.md`
 - Theme tokens: `lib/presentation/theme/mood_theme_tokens.dart`, `lib/presentation/theme/reader_theme_tokens.dart`
 - Existing widget tests in `test/`
 
