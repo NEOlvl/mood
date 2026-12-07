@@ -86,6 +86,14 @@ jobs:
 
   ios-debug:
     name: iOS debug build
+    # Manual/tag-only: the build is currently blocked upstream. tesseract_ocr
+    # 0.6.0 declares iOS SPM support in its README, but neither the pub.dev
+    # archive nor the git repo ships ios/tesseract_ocr/Package.swift, so
+    # Flutter falls back to CocoaPods, where the custom SwiftyTesseract401
+    # podspec is unresolvable without a deprecated manual binary dance. The
+    # fix path is a plugin fork with the SPM layout or an upstream release;
+    # until then the job is a manual tripwire instead of a per-push failure.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: analyze-test
     runs-on: macos-latest
     steps:

@@ -50,3 +50,13 @@ Add newest entries at the top using the format from `.devin/skills/mood-feedback
 - Durable fix: removed the stray brace; added `test/reader_css_test.dart`, which scans the buildCSS template and requires balanced braces plus the line-height rule; negative control confirmed the test fails with the stray brace present
 - Recurrence guard: reader CSS/JS template edits must be followed by `flutter test test/reader_css_test.dart` and an emulator check of the affected setting
 - Status: applied
+
+### 2026-12-07 — iOS CI job descoped to manual runs
+
+- Trigger: repeated CI failures on the iOS debug build
+- Context: tesseract_ocr 0.6.0 lacks the ios/tesseract_ocr/Package.swift layout Flutter requires for SPM, and the CocoaPods fallback depends on an unpublished custom podspec
+- Type: CI reliability / dependency integrity
+- Root cause hypothesis: upstream packaging bug; README claims SPM support but the layout was never shipped
+- Durable fix: iOS job now runs on workflow_dispatch/tags only, with the blocker documented in the workflow; documented fix path (plugin fork with SPM layout) for when iOS becomes a real target
+- Recurrence guard: re-enable per-push iOS builds only after the plugin SPM layout is fixed and verified green
+- Status: applied
