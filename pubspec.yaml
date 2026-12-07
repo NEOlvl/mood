@@ -30,7 +30,7 @@ dependencies:
   app_links: 7.2.2
   charset: 2.0.1
   flutter_inappwebview: 6.2.0-beta.3
-  pdfrx: 3.1.0
+  pdfrx: 3.2.0
   tesseract_ocr: 0.6.0
   ffi: 2.2.0
   package_info_plus: 10.2.2
