@@ -28,6 +28,16 @@ Useful references:
 - Theme tokens: `lib/presentation/theme/mood_theme_tokens.dart`, `lib/presentation/theme/reader_theme_tokens.dart`
 - Existing widget tests in `test/`
 
+## Font decision (settled 2026-12)
+
+Text in goldens renders with the flutter_test fallback font (tofu boxes), not
+the bundled Inter/Lora. Experiments showed the variable TTFs do not resolve
+reliably inside widget tests, while fallback glyphs are byte-stable across
+Windows and Linux. Goldens therefore verify layout, color and structure — not
+typeface shapes. Icon fonts (lucide) are loaded explicitly in the test harness
+because icons otherwise render as tofu too. Revisit real-font goldens only
+with a proven harness, never ad hoc per test.
+
 ## Golden-test principles
 
 1. Goldens must be deterministic: fixed surface size, fixed test fonts or bundled fonts, fixed clock/data, no network images, no random ordering.

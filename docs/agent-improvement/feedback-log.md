@@ -70,3 +70,14 @@ Add newest entries at the top using the format from `.devin/skills/mood-feedback
 - Durable fix: documented manual QA script `docs/qa/reader-scroll-regression.md` covering thrashing, style-change position stability, and selection/bookmarks in scroll mode
 - Recurrence guard: run the script after every paginator/bridge change; revisit automation when emulator-in-CI lands
 - Status: applied (manual coverage), automation deferred
+
+
+### 2026-12-07 — golden tests use the test fallback font deliberately
+
+- Trigger: first golden test rendered text as tofu despite FontLoader wiring
+- Context: variable TTFs (Inter-Variable) do not resolve reliably in widget tests; plain text rendered while component text did not, and even explicit DefaultTextStyle did not fix it consistently
+- Type: verification infrastructure decision
+- Root cause hypothesis: variable-font instantiation inside the test engine is unreliable; the fallback font is the deterministic path
+- Durable fix: goldens accept fallback-font text, load only the lucide icon font, decision recorded in the visual-regression skill
+- Recurrence guard: do not add ad-hoc font loading per test; follow the skill
+- Status: applied
