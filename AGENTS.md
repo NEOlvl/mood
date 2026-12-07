@@ -29,6 +29,10 @@ On this Windows machine the SDK was installed outside the repository at `C:\dev\
 - Direct dependency versions must be released at least 7 days before adoption; `pubspec.lock` is authoritative for reproducible installs.
 - Reader engines are implemented: foliate in `flutter_inappwebview` for EPUB/FB2/TXT, `pdfrx` (+ `tesseract_ocr` fallback) for PDF.
 
+## Product stakeholders
+
+- The end user and product owner is the developer's partner ("заказчица") — she tests the app and her feedback constitutes product requirements. Treat her reported issues and change requests as customer requirements, not casual suggestions: triage each as bug / product change / open question and confirm interpretation before large rework.
+
 ## Agent operating system
 
 - Follow `.devin/rules/agent-operating-system.md` in every session. Canonical project playbooks live in `.devin/skills/`; invoke them when relevant rather than relying on memory. If slash invocation is unavailable, read the relevant `SKILL.md` directly.

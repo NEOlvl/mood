@@ -81,3 +81,14 @@ Add newest entries at the top using the format from `.devin/skills/mood-feedback
 - Durable fix: goldens accept fallback-font text, load only the lucide icon font, decision recorded in the visual-regression skill
 - Recurrence guard: do not add ad-hoc font loading per test; follow the skill
 - Status: applied
+
+
+### 2026-12-07 — cross-platform goldens need a tolerance comparator
+
+- Trigger: the first golden test passed locally on Windows but failed on Linux CI with a 0.67% pixel diff
+- Context: even the flutter_test fallback font rasterizes differently across host platforms (FreeType antialiasing); byte-identical goldens across OSes are not achievable
+- Type: verification infrastructure defect
+- Root cause: assumption that fallback-font text is byte-stable cross-platform — wrong, subpixel antialiasing differs per host
+- Durable fix: test/flutter_test_config.dart installs a tolerance comparator (2%) that absorbs rasterization noise while catching real layout/color regressions
+- Recurrence guard: any new golden workflow must assume tolerance-based comparison, never byte equality
+- Status: applied

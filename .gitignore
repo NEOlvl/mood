@@ -35,8 +35,15 @@ coverage/
 
 __pycache__/
 
-# Local verification screenshots
-/docs/prototype/shots/
+# Local verification screenshots — except the canonical prototype shots
+# referenced by README.md, which are tracked deliberately.
+/docs/prototype/shots/*
+!/docs/prototype/shots/r1_home.png
+!/docs/prototype/shots/r2_sheet.png
+!/docs/prototype/shots/r3_dark.png
+!/docs/prototype/shots/3_add.png
+!/docs/prototype/shots/4_reader.png
+!/docs/prototype/shots/8_sepia_reader.png
 
 # Symbolication / obfuscation
 app.*.symbols
